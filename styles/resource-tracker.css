@@ -1790,7 +1790,7 @@
   flex-direction: column;
 }
 
-.pf2e-resource-widget-container.dragging {
+.pf2e-resource-widget-window.dragging .pf2e-resource-widget-container {
   border-color: var(--pf2e-gm-pink) !important;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.88), 0 0 16px rgba(var(--pf2e-gm-pink-rgb), 0.4) !important;
   cursor: grabbing !important;

@@ -236,8 +236,7 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
     // Split DC by Level into two side-by-side 13-row columns (0–12 and 13–25)
     const dcRows = DC_BY_LEVEL.map(row => ({
       ...row,
-      isActive: row.level === lvl,
-      isNearby: Math.abs(row.level - lvl) === 1
+      isActive: row.level === lvl
     }));
     const dcByLevelPaired = [];
     for (let i = 0; i < 13; i++) {

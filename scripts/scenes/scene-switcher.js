@@ -83,9 +83,9 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
 
     this._isCompact = false;
 
-    // Hook listeners setup
+    // Hook listeners setup (bound lazily on render and cleanly unbound on close)
+    this._hooksRegistered = false;
     this._boundOnHookUpdate = foundry.utils.debounce(this._onHookUpdate.bind(this), 150);
-    this._registerHooks();
   }
 
   static DEFAULT_OPTIONS = {
@@ -141,6 +141,8 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
    * Register system hooks to automatically refresh UI on scene changes.
    */
   _registerHooks() {
+    if (this._hooksRegistered) return;
+    this._hooksRegistered = true;
     Hooks.on("canvasReady", this._boundOnHookUpdate);
     Hooks.on("updateScene", this._boundOnHookUpdate);
     Hooks.on("deleteScene", this._boundOnHookUpdate);
@@ -157,10 +159,13 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
       window.removeEventListener("keydown", this._onKeyDownBound);
       this._onKeyDownBound = null;
     }
-    // Unhook when window is closed to save cycles
-    Hooks.off("canvasReady", this._boundOnHookUpdate);
-    Hooks.off("updateScene", this._boundOnHookUpdate);
-    Hooks.off("deleteScene", this._boundOnHookUpdate);
+    // Unhook when window is closed to save cycles; re-registered in _onRender on reopen
+    if (this._hooksRegistered) {
+      Hooks.off("canvasReady", this._boundOnHookUpdate);
+      Hooks.off("updateScene", this._boundOnHookUpdate);
+      Hooks.off("deleteScene", this._boundOnHookUpdate);
+      this._hooksRegistered = false;
+    }
     super._onClose(options);
   }
 
@@ -287,6 +292,7 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
 
   _onRender(context, options) {
     super._onRender(context, options);
+    this._registerHooks();
     const root = this.element;
     if (!root) return;
 

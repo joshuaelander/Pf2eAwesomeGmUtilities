@@ -12,10 +12,16 @@
 import { MODULE_ID } from "../constants.js";
 import {
   TRADITION_LABELS,
-  analyzeCharacter,
+  buildFeatSnapshot,
   capitalize,
+  indexSpellUuidsAndNames,
+  isDedicationFeat,
+  isLikelyCompendiumOrItemUuid,
+  normalizeSlug
+} from "./pf2e-helpers.js";
+import {
+  analyzeCharacter,
   collectCandidateActors,
-  normalizeSlug,
   resolveSpellDocumentByUuid
 } from "./character-checker-engine.js";
 import {
@@ -128,7 +134,7 @@ async function inspectDocumentByUuid(uuid) {
 /* SHARED LIGHTWEIGHT QUICK PICK DIALOGS (REUSED BY PLANNER & CHECKLIST)     */
 /* ------------------------------------------------------------------------- */
 
-export function openQuickPickerDialog({
+function openQuickPickerDialog({
   title,
   icon,
   width = 650,
@@ -1124,11 +1130,8 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
         const optEl = e.target.selectedOptions?.[0];
         const label = String(optEl?.textContent || val).trim();
-        const isUuid = /^(?:Compendium\.[^.]+\.[^.]+\.|Item\.)/i.test(val);
-        let featSnap = null;
-        if (isUuid) {
-          featSnap = await warmPlannerItemMeta(val);
-        }
+        const isUuid = isLikelyCompendiumOrItemUuid(val);
+        const featSnap = isUuid ? await warmPlannerItemMeta(val) : null;
 
         await updatePlannedLevelData(actor, levelNum, (entry) => {
           const fObj = entry.feats?.[slotKey];
@@ -1140,7 +1143,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
             img: featSnap?.img || "systems/pf2e/icons/default-icons/feat.svg",
             level: featSnap?.level ?? null,
             isFeat: Boolean(isUuid),
-            isDedication: Boolean(featSnap?.traits?.includes("dedication") || /\bdedication\b/i.test(featSnap?.name || "")),
+            isDedication: isDedicationFeat(featSnap),
             prerequisites: []
           };
         });
@@ -1452,73 +1455,71 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /* DRAG & DROP HANDLERS                                                    */
   /* ----------------------------------------------------------------------- */
 
-  async _handleFeatDrop(event, zone) {
+  async _resolveFutureDrop(event, zone, { acceptDoc, warnMessage }) {
     const actor = this._getSelectedActor();
-    if (!actor || (!game.user?.isGM && !actor.isOwner)) return;
-
+    if (!actor || (!game.user?.isGM && !actor.isOwner)) return null;
     const levelNum = Number(zone.dataset.level);
-    const slotKey = zone.dataset.slotKey;
-    const slotLabel = zone.dataset.slotLabel || "Feat Slot";
-    if (!levelNum || !slotKey || levelNum <= (actor.level || 1)) return;
+    if (!levelNum || levelNum <= (actor.level || 1)) return null;
 
-    const dropData = extractDropData(event);
-    const doc = await resolveDroppedItem(dropData);
-    if (!doc || doc.type !== "feat") {
-      ui.notifications?.warn("Drop a PF2e Feat onto a planned feat slot.");
-      return;
+    const doc = await resolveDroppedItem(extractDropData(event));
+    if (!doc || !acceptDoc(doc)) {
+      ui.notifications?.warn(warnMessage);
+      return null;
     }
+    return { actor, levelNum, doc };
+  }
 
-    const docTraits = Array.isArray(doc.system?.traits?.value) ? doc.system.traits.value.map(normalizeSlug) : [];
-    const snapshot = {
-      uuid: doc.uuid,
-      name: doc.name,
-      img: doc.img || "systems/pf2e/icons/default-icons/feat.svg",
-      level: Number(doc.system?.level?.value ?? 0),
-      category: doc.system?.category || "",
-      isDedication: docTraits.includes("dedication") || /\bdedication\b/i.test(doc.name || ""),
-      prerequisites: (doc.system?.prerequisites?.value || []).map(p => p?.value || p).filter(Boolean)
-    };
+  async _appendPlannedSpell(actor, levelNum, snapshot) {
+    await updatePlannedLevelData(actor, levelNum, (entry) => {
+      const exists = entry.spells.some(s => s.uuid === snapshot.uuid && Number(s.rank) === snapshot.rank);
+      if (!exists) entry.spells.push(snapshot);
+    });
+  }
 
-    await setPlannedFeatSnapshot(actor, levelNum, slotKey, snapshot);
+  async _appendPlannedFormula(actor, levelNum, snapshot) {
+    await updatePlannedLevelData(actor, levelNum, (entry) => {
+      const exists = (entry.formulas || []).some(f => f.uuid === snapshot.uuid);
+      if (!exists) entry.formulas.push(snapshot);
+    });
+  }
+
+  async _handleFeatDrop(event, zone) {
+    const slotKey = zone.dataset.slotKey;
+    if (!slotKey) return;
+    const dropped = await this._resolveFutureDrop(event, zone, {
+      acceptDoc: doc => doc.type === "feat",
+      warnMessage: "Drop a PF2e Feat onto a planned feat slot."
+    });
+    if (!dropped) return;
+
+    const { actor, levelNum, doc } = dropped;
+    await setPlannedFeatSnapshot(actor, levelNum, slotKey, buildFeatSnapshot(doc));
     await warmPlannerItemMeta(doc.uuid);
 
-    ui.notifications?.info(`Planned "${doc.name}" for Level ${levelNum} (${slotLabel}).`);
+    ui.notifications?.info(`Planned "${doc.name}" for Level ${levelNum} (${zone.dataset.slotLabel || "Feat Slot"}).`);
     this.render({ force: false });
   }
 
   async _handleSpellDrop(event, zone) {
-    const actor = this._getSelectedActor();
-    if (!actor || (!game.user?.isGM && !actor.isOwner)) return;
+    const dropped = await this._resolveFutureDrop(event, zone, {
+      acceptDoc: doc => doc.type === "spell",
+      warnMessage: "Drop a PF2e Spell onto the Spell Planning area."
+    });
+    if (!dropped) return;
 
-    const levelNum = Number(zone.dataset.level);
-    const defaultTrad = zone.dataset.tradition || "";
-    const defaultEntryKey = zone.dataset.entryKey || "";
-    if (!levelNum || levelNum <= (actor.level || 1)) return;
-
-    const dropData = extractDropData(event);
-    const doc = await resolveDroppedItem(dropData);
-    if (!doc || doc.type !== "spell") {
-      ui.notifications?.warn("Drop a PF2e Spell onto the Spell Planning area.");
-      return;
-    }
-
+    const { actor, levelNum, doc } = dropped;
     const traits = Array.isArray(doc.system?.traits?.value) ? doc.system.traits.value : [];
     const rawTrads = doc.system?.traits?.traditions ?? doc.system?.traditions?.value ?? doc.system?.traditions;
     const docTrads = Array.isArray(rawTrads) ? rawTrads : (rawTrads instanceof Set ? Array.from(rawTrads) : []);
-    const snapshot = {
+    await this._appendPlannedSpell(actor, levelNum, {
       id: foundry.utils.randomID(8),
       uuid: doc.uuid,
       name: doc.name,
       img: doc.img || "systems/pf2e/icons/default-icons/spell.svg",
       rank: Number(doc.system?.level?.value ?? 1),
       isCantrip: traits.includes("cantrip"),
-      tradition: defaultTrad || docTrads[0] || "",
-      entryKey: defaultEntryKey
-    };
-
-    await updatePlannedLevelData(actor, levelNum, (entry) => {
-      const exists = entry.spells.some(s => s.uuid === snapshot.uuid && Number(s.rank) === snapshot.rank);
-      if (!exists) entry.spells.push(snapshot);
+      tradition: zone.dataset.tradition || docTrads[0] || "",
+      entryKey: zone.dataset.entryKey || ""
     });
 
     ui.notifications?.info(`Planned spell "${doc.name}" for Level ${levelNum}.`);
@@ -1526,30 +1527,19 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async _handleFormulaDrop(event, zone) {
-    const actor = this._getSelectedActor();
-    if (!actor || (!game.user?.isGM && !actor.isOwner)) return;
+    const dropped = await this._resolveFutureDrop(event, zone, {
+      acceptDoc: doc => FORMULA_CRAFTABLE_TYPES.has(doc.type),
+      warnMessage: "Drop a PF2e alchemical or craftable item onto the Alchemist Formulas panel."
+    });
+    if (!dropped) return;
 
-    const levelNum = Number(zone.dataset.level);
-    if (!levelNum || levelNum <= (actor.level || 1)) return;
-
-    const dropData = extractDropData(event);
-    const doc = await resolveDroppedItem(dropData);
-    if (!doc || !FORMULA_CRAFTABLE_TYPES.has(doc.type)) {
-      ui.notifications?.warn("Drop a PF2e alchemical or craftable item onto the Alchemist Formulas panel.");
-      return;
-    }
-
-    const snapshot = {
+    const { actor, levelNum, doc } = dropped;
+    await this._appendPlannedFormula(actor, levelNum, {
       id: foundry.utils.randomID(8),
       uuid: doc.uuid,
       name: doc.name,
       img: doc.img || "systems/pf2e/icons/default-icons/consumable.svg",
       level: Number(doc.system?.level?.value ?? 0)
-    };
-
-    await updatePlannedLevelData(actor, levelNum, (entry) => {
-      const exists = (entry.formulas || []).some(f => f.uuid === snapshot.uuid);
-      if (!exists) entry.formulas.push(snapshot);
     });
 
     ui.notifications?.info(`Planned formula "${doc.name}" for Level ${levelNum}.`);
@@ -1560,24 +1550,11 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /* LIGHTWEIGHT INLINE QUICK PICK MODALS                                    */
   /* ----------------------------------------------------------------------- */
 
-  _openQuickPickerDialog(config) {
-    return openQuickPickerDialog(config);
-  }
-
   async _openFeatQuickPicker(actor, levelNum, slot, rawPrereqState = null) {
     return openFeatQuickPickerDialog(actor, levelNum, slot, {
       prereqState: rawPrereqState,
       onSelectFeat: async (chosen, { dialog }) => {
-        const snapshot = {
-          uuid: chosen.uuid,
-          name: chosen.name,
-          img: chosen.img,
-          level: chosen.level,
-          category: chosen.category,
-          isDedication: Boolean(chosen.traits?.includes("dedication") || /\bdedication\b/i.test(chosen.name || "")),
-          prerequisites: chosen.prerequisites || []
-        };
-        await setPlannedFeatSnapshot(actor, levelNum, slot.slotKey, snapshot);
+        await setPlannedFeatSnapshot(actor, levelNum, slot.slotKey, buildFeatSnapshot(chosen));
         await warmPlannerItemMeta(chosen.uuid);
         ui.notifications?.info(`Planned "${chosen.name}" for Level ${levelNum} (${slot.groupLabel}).`);
         dialog.close();
@@ -1591,18 +1568,19 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       prereqState: rawPrereqState,
       choiceSetSpec,
       onSelectFeat: async (chosen, { dialog }) => {
+        const snap = buildFeatSnapshot(chosen);
         await updatePlannedLevelData(actor, levelNum, (entry) => {
           const fObj = entry.feats?.[slot.slotKey];
           if (!fObj) return;
           if (!fObj.choices || typeof fObj.choices !== "object") fObj.choices = {};
           fObj.choices[choiceSetSpec.flag] = {
             value: chosen.uuid,
-            name: chosen.name,
-            img: chosen.img,
-            level: chosen.level,
+            name: snap.name,
+            img: snap.img,
+            level: snap.level,
             isFeat: true,
-            isDedication: Boolean(chosen.traits?.includes("dedication") || /\bdedication\b/i.test(chosen.name || "")),
-            prerequisites: chosen.prerequisites || []
+            isDedication: snap.isDedication,
+            prerequisites: snap.prerequisites
           };
         });
         await warmPlannerItemMeta(chosen.uuid);
@@ -1630,7 +1608,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       )
     ];
 
-    this._openQuickPickerDialog({
+    openQuickPickerDialog({
       title: `Plan Spells — Level ${levelNum}`,
       icon: "fa-solid fa-hat-wizard",
       showGoal: true,
@@ -1667,13 +1645,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         };
         updateGoalBanner();
 
-        const knownSpellUuids = new Set();
-        const knownSpellNames = new Set();
-        for (const sp of actor.itemTypes?.spell || []) {
-          const src = sp._stats?.compendiumSource || sp.flags?.core?.sourceId;
-          if (src) knownSpellUuids.add(src);
-          if (sp.name) knownSpellNames.add(String(sp.name).toLowerCase());
-        }
+        const { uuids: knownSpellUuids, names: knownSpellNames } = indexSpellUuidsAndNames(actor.itemTypes?.spell);
         const levelPlan = getActorLevelPlan(actor).levels[String(levelNum)];
         const addedUuids = new Set((levelPlan?.spells || []).map(s => s?.uuid).filter(Boolean));
         return { updateGoalBanner, knownSpellUuids, knownSpellNames, addedUuids };
@@ -1704,7 +1676,8 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       emptyText: "No spells match the current filter. Try switching Tradition or Rank filter above.",
       renderRow: (sp, idx, ctx) => {
         const isAdded = ctx.addedUuids.has(sp.uuid);
-        const isKnown = ctx.knownSpellUuids.has(sp.uuid) || ctx.knownSpellNames.has(String(sp.name || "").toLowerCase());
+        const isKnown = ctx.knownSpellUuids.has(String(sp.uuid || "").toLowerCase())
+          || ctx.knownSpellNames.has(String(sp.name || "").trim().toLowerCase());
         const tradText = sp.traditions.map(capitalize).join(", ") || (sp.isFocus ? "Focus" : "Special");
         return `
           <div class="pf2e-lp-picker-row">
@@ -1726,20 +1699,15 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       },
       onSelect: async (chosen, { btn, root, ctx }) => {
         const chosenTrad = root.querySelector(".pf2e-lp-picker-trad")?.value || tradition || chosen.traditions[0] || "";
-        await updatePlannedLevelData(actor, levelNum, (entry) => {
-          const exists = entry.spells.some(s => s.uuid === chosen.uuid && Number(s.rank) === chosen.rank);
-          if (!exists) {
-            entry.spells.push({
-              id: foundry.utils.randomID(8),
-              uuid: chosen.uuid,
-              name: chosen.name,
-              img: chosen.img,
-              rank: chosen.rank,
-              isCantrip: chosen.isCantrip,
-              tradition: chosenTrad,
-              entryKey
-            });
-          }
+        await this._appendPlannedSpell(actor, levelNum, {
+          id: foundry.utils.randomID(8),
+          uuid: chosen.uuid,
+          name: chosen.name,
+          img: chosen.img,
+          rank: chosen.rank,
+          isCantrip: chosen.isCantrip,
+          tradition: chosenTrad,
+          entryKey
         });
         ctx.addedUuids.add(chosen.uuid);
         btn.classList.add("is-added");
@@ -1753,7 +1721,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
   async _openFormulaQuickPicker(actor, levelNum) {
     const esc = foundry.utils.escapeHTML;
 
-    this._openQuickPickerDialog({
+    openQuickPickerDialog({
       title: `Plan Alchemical Formulas — Level ${levelNum}`,
       icon: "fa-solid fa-flask",
       controlsHtml: `
@@ -1836,17 +1804,12 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         `;
       },
       onSelect: async (chosen, { btn, ctx }) => {
-        await updatePlannedLevelData(actor, levelNum, (entry) => {
-          const exists = (entry.formulas || []).some(f => f.uuid === chosen.uuid);
-          if (!exists) {
-            entry.formulas.push({
-              id: foundry.utils.randomID(8),
-              uuid: chosen.uuid,
-              name: chosen.name,
-              img: chosen.img,
-              level: chosen.level
-            });
-          }
+        await this._appendPlannedFormula(actor, levelNum, {
+          id: foundry.utils.randomID(8),
+          uuid: chosen.uuid,
+          name: chosen.name,
+          img: chosen.img,
+          level: chosen.level
         });
         ctx.plannedOnThisLevel.add(chosen.uuid);
         btn.classList.add("is-added");

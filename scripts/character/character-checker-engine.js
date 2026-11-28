@@ -20,10 +20,25 @@ import { MODULE_ID } from "../constants.js";
 import {
   ABILITY_LABELS,
   CASTING_TYPE_LABELS,
+  CORE_SKILL_SLUGS,
+  SKILL_RANK_LABELS,
+  SKILL_RANK_WORD_MAP,
   TRADITION_LABELS,
   VARIANT_RULES_MODULE_ID,
-  actorHasFeatSlug,
   capitalize,
+  evalPf2eNumericExpr,
+  extractLevelArray,
+  getForcedDeletionOperator,
+  getItemGrantedById,
+  getItemRuleSelectionsMap,
+  getItemSlug,
+  getItemSourceUuid,
+  indexSpellUuidsAndNames,
+  normalizeSlug,
+  unwrapStringValue
+} from "./pf2e-helpers.js";
+import {
+  actorHasFeatSlug,
   collectActorGrantedSpellsProgression,
   detectClericDivineFontChoice,
   detectExpectedSpellcastingSources,
@@ -31,17 +46,16 @@ import {
   formatSlotsSummary,
   getCachedDomainSpell,
   getClericDivineFontCount,
-  getItemSlug,
   isSpellAlreadyInEntry,
-  normalizeSlug,
   resolveSpellDocumentByUuid,
   warmDomainSpellCache
 } from "./spellcasting-rules.js";
 
-// Re-export shared spellcasting constants & helpers for full backwards compatibility
+// Re-export shared constants & helpers for full backwards compatibility
 export {
   ABILITY_LABELS,
   CASTING_TYPE_LABELS,
+  CORE_SKILL_SLUGS,
   TRADITION_LABELS,
   VARIANT_RULES_MODULE_ID,
   capitalize,
@@ -50,25 +64,6 @@ export {
   normalizeSlug,
   resolveSpellDocumentByUuid
 };
-
-export const CORE_SKILL_SLUGS = [
-  "acrobatics",
-  "arcana",
-  "athletics",
-  "crafting",
-  "deception",
-  "diplomacy",
-  "intimidation",
-  "medicine",
-  "nature",
-  "occultism",
-  "performance",
-  "religion",
-  "society",
-  "stealth",
-  "survival",
-  "thievery"
-];
 
 const LEGACY_SKILL_MAP = {
   acr: "acrobatics",
@@ -98,12 +93,12 @@ function normalizeSkillSlug(skill) {
   return LEGACY_SKILL_MAP[key] || key;
 }
 
-function extractLevelArray(field) {
-  const raw = Array.isArray(field) ? field : (Array.isArray(field?.value) ? field.value : []);
-  return raw
-    .map(v => Number(v))
-    .filter(n => Number.isFinite(n) && n > 0)
-    .sort((a, b) => a - b);
+function normalizeLoreKey(val) {
+  return String(val || "")
+    .toLowerCase()
+    .replace(/\blore\b/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 }
 
 /**
@@ -175,8 +170,6 @@ export function getActorDualClassInfo(actor, variants = null) {
 /* ------------------------------------------------------------------------- */
 
 const OVERRIDES_FLAG_KEY = "checkerOverrides";
-const SKILL_RANK_LABELS = ["Untrained", "Trained", "Expert", "Master", "Legendary"];
-const SKILL_RANK_WORD_MAP = { trained: 1, expert: 2, master: 3, legendary: 4 };
 
 /**
  * Produces a dot-free, deterministic issue key safe for Foundry dot-notation flag updates & ForcedDeletion.
@@ -298,8 +291,7 @@ export async function restoreCheckerIssue(actor, issueId) {
   const safeId = sanitizeIssueId(issueId);
   if (!safeId) return false;
 
-  const ForcedDeletion = foundry.data.operators.ForcedDeletion;
-  const delOp = globalThis._del ?? (typeof ForcedDeletion === "function" ? new ForcedDeletion() : ForcedDeletion);
+  const delOp = getForcedDeletionOperator();
 
   await actor.update({
     [`flags.${MODULE_ID}.${OVERRIDES_FLAG_KEY}.acknowledgedIssues.${safeId}`]: delOp
@@ -444,120 +436,10 @@ function analyzeAttributeBoosts(actor, level, variants, dualInfo) {
 /* ------------------------------------------------------------------------- */
 
 /**
- * Splits a comma-separated argument list at top-level parentheses (no eval).
- */
-function splitTopLevelArgs(str) {
-  const parts = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < str.length; i++) {
-    const ch = str[i];
-    if (ch === "(") depth++;
-    else if (ch === ")") depth = Math.max(0, depth - 1);
-    else if (ch === "," && depth === 0) {
-      parts.push(str.slice(start, i).trim());
-      start = i + 1;
-    }
-  }
-  parts.push(str.slice(start).trim());
-  return parts;
-}
-
-/**
- * Safely evaluates numeric/conditional PF2e Rule Element value expressions such as:
- *   2, "2", "ternary(gte(@actor.level,15),4,ternary(gte(@actor.level,7),3,2))",
- *   or bracketed objects `{ brackets: [{ start, end, value }] }`.
- * Zero `eval` / `Function` usage.
+ * Safely evaluates numeric/conditional PF2e Rule Element value expressions to a skill rank `[0, 4]`.
  */
 function evaluateSkillRuleRankValue(rawVal, level, itemLevel = 1) {
-  if (typeof rawVal === "number" && Number.isFinite(rawVal)) {
-    return Math.max(0, Math.min(4, Math.trunc(rawVal)));
-  }
-
-  if (rawVal && typeof rawVal === "object") {
-    if (Array.isArray(rawVal.brackets)) {
-      for (const b of rawVal.brackets) {
-        const start = b?.start != null ? Number(b.start) : -Infinity;
-        const end = b?.end != null ? Number(b.end) : Infinity;
-        if (level >= start && level <= end) {
-          return evaluateSkillRuleRankValue(b.value, level, itemLevel);
-        }
-      }
-      return null;
-    }
-    if ("value" in rawVal) {
-      return evaluateSkillRuleRankValue(rawVal.value, level, itemLevel);
-    }
-    return null;
-  }
-
-  if (typeof rawVal !== "string") return null;
-  const trimmed = rawVal.trim();
-  if (!trimmed) return null;
-
-  const numDirect = Number(trimmed);
-  if (Number.isFinite(numDirect)) {
-    return Math.max(0, Math.min(4, Math.trunc(numDirect)));
-  }
-
-  // Substitute common level references safely
-  const substituted = trimmed
-    .replace(/@actor\.system\.details\.level\.value\b/gi, String(level))
-    .replace(/@actor\.level\b/gi, String(level))
-    .replace(/@item\.system\.level\.value\b/gi, String(itemLevel))
-    .replace(/@item\.level\b/gi, String(itemLevel));
-
-  const evalExpr = (expr, depth = 0) => {
-    if (depth > 10) return null;
-    let s = String(expr || "").trim();
-    // Unwrap matching outer parentheses
-    while (s.startsWith("(") && s.endsWith(")")) {
-      let d = 0;
-      let wraps = true;
-      for (let i = 0; i < s.length; i++) {
-        if (s[i] === "(") d++;
-        else if (s[i] === ")") d--;
-        if (d === 0 && i < s.length - 1) {
-          wraps = false;
-          break;
-        }
-      }
-      if (!wraps) break;
-      s = s.slice(1, -1).trim();
-    }
-
-    const asNum = Number(s);
-    if (s !== "" && Number.isFinite(asNum)) return asNum;
-
-    const fnMatch = s.match(/^([a-z]+)\(([\s\S]*)\)$/i);
-    if (!fnMatch) return null;
-    const fn = fnMatch[1].toLowerCase();
-    const args = splitTopLevelArgs(fnMatch[2]);
-
-    if (fn === "ternary" && args.length === 3) {
-      const cond = evalExpr(args[0], depth + 1);
-      if (cond === null) return null;
-      return cond ? evalExpr(args[1], depth + 1) : evalExpr(args[2], depth + 1);
-    }
-    if ((fn === "gte" || fn === "gt" || fn === "lte" || fn === "lt" || fn === "eq") && args.length === 2) {
-      const a = evalExpr(args[0], depth + 1);
-      const b = evalExpr(args[1], depth + 1);
-      if (a === null || b === null) return null;
-      if (fn === "gte") return a >= b ? 1 : 0;
-      if (fn === "gt") return a > b ? 1 : 0;
-      if (fn === "lte") return a <= b ? 1 : 0;
-      if (fn === "lt") return a < b ? 1 : 0;
-      if (fn === "eq") return a === b ? 1 : 0;
-    }
-    if (fn === "min" || fn === "max") {
-      const vals = args.map(a => evalExpr(a, depth + 1));
-      if (vals.some(v => v === null)) return null;
-      return fn === "min" ? Math.min(...vals) : Math.max(...vals);
-    }
-    return null;
-  };
-
-  const result = evalExpr(substituted);
+  const result = evalPf2eNumericExpr(rawVal, { actorLevel: level, itemLevel });
   return result !== null && Number.isFinite(result)
     ? Math.max(0, Math.min(4, Math.trunc(result)))
     : null;
@@ -645,32 +527,6 @@ function stripHtmlToPlainText(html) {
     .replace(/&amp;/gi, "&")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-/**
- * Collects merged Rule Element ChoiceSet selections from both legacy (`flags.pf2e.rulesSelections`),
- * modern PF2e v7/v8 (`flags.system.rulesSelections`), and inline `ChoiceSet.selection` entries.
- */
-function getItemRuleSelectionsMap(item) {
-  const merged = {};
-  const ingest = (obj) => {
-    if (!obj || typeof obj !== "object") return;
-    for (const [k, v] of Object.entries(obj)) {
-      if (v !== undefined && v !== null && v !== "") merged[k] = v;
-    }
-  };
-  ingest(item?.flags?.pf2e?.rulesSelections);
-  ingest(item?.flags?.system?.rulesSelections);
-
-  const rules = Array.isArray(item?.system?.rules) ? item.system.rules : [];
-  for (const r of rules) {
-    if (r?.key !== "ChoiceSet" || r.selection === undefined || r.selection === null || r.selection === "") continue;
-    const fl = typeof r.flag === "string" && r.flag.trim()
-      ? r.flag.trim()
-      : normalizeSlug(item?.slug || item?.system?.slug || item?.name || "").replace(/-([a-z0-9])/g, (_, ch) => ch.toUpperCase());
-    if (fl && !(fl in merged)) merged[fl] = r.selection;
-  }
-  return merged;
 }
 
 /**
@@ -783,17 +639,10 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
   const autoUpgradeSourceBySkill = {};
   const seenTrainedSources = new Set(baseClassBgSet);
   const featBonusIncreaseSources = [];
-  const featBonusTrainedSources = [];
   const autoScalingLoreKeys = new Set();
   let featOverlapReplacements = 0;
   let featBonusIncreases = 0;
   let featBonusTrained = 0;
-
-  const normalizeLoreKeySimple = (val) => String(val || "")
-    .toLowerCase()
-    .replace(/\blore\b/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
 
   const recordAutoRank = (slug, rank, sourceName, { upgradeOnly = false } = {}) => {
     if (!CORE_SKILL_SLUGS.includes(slug) || rank < 1) return;
@@ -821,7 +670,7 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
     if (!inspectableTypes.has(item.type)) continue;
 
     // Skip secondary Druidic Orders granted by Order Explorer (no trained skill granted)
-    const grantedById = item.flags?.pf2e?.grantedBy?.id || item.flags?.system?.grantedBy?.id;
+    const grantedById = getItemGrantedById(item);
     if (grantedById && orderExplorerIds.has(grantedById)) continue;
 
     const itemSlug = getItemSlug(item);
@@ -853,8 +702,7 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
     // Track auto-scaling Lore feats (e.g. Additional Lore, Esoteric Lore, Bardic Lore)
     if (item.type === "feat" && (itemSlug === "additional-lore" || itemSlug === "esoteric-lore" || itemSlug === "bardic-lore" || itemSlug === "loremaster-dedication")) {
       for (const val of Object.values(selections)) {
-        const rawStr = typeof val === "string" ? val : (typeof val?.value === "string" ? val.value : "");
-        const k = normalizeLoreKeySimple(rawStr);
+        const k = normalizeLoreKey(unwrapStringValue(val));
         if (k) autoScalingLoreKeys.add(k);
       }
       if (itemSlug === "esoteric-lore") autoScalingLoreKeys.add("esoteric");
@@ -865,8 +713,7 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
     // Identify whether this item already resolved any ChoiceSet to a core skill
     const resolvedChoiceSkillSlugs = new Set();
     for (const val of Object.values(selections)) {
-      const rawStr = typeof val === "string" ? val : (typeof val?.value === "string" ? val.value : "");
-      const norm = normalizeSkillSlug(rawStr);
+      const norm = normalizeSkillSlug(unwrapStringValue(val));
       if (CORE_SKILL_SLUGS.includes(norm)) resolvedChoiceSkillSlugs.add(norm);
     }
 
@@ -883,12 +730,7 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
       const templateRe = /\{item\|flags\.(?:pf2e|system)\.rulesSelections\.([^}]+)\}/g;
       const hadTemplate = templateRe.test(rule.path);
       templateRe.lastIndex = 0;
-      const resolvedPath = rule.path.replace(templateRe, (_, k) => {
-        const sel = selections[k];
-        if (typeof sel === "string") return sel;
-        if (sel && typeof sel === "object" && typeof sel.value === "string") return sel.value;
-        return "";
-      });
+      const resolvedPath = rule.path.replace(templateRe, (_, k) => unwrapStringValue(selections[k]));
 
       const m = resolvedPath.match(/^system\.skills\.([a-z]+)\.rank$/i);
       if (!m) {
@@ -983,7 +825,6 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
 
     if (unresolvedTrainedTemplateCount > 0 && !isDeityContainer) {
       featBonusTrained += unresolvedTrainedTemplateCount;
-      featBonusTrainedSources.push({ source: itemName, count: unresolvedTrainedTemplateCount });
     }
 
     // Pass 1B: Data-driven description fallback for Class Features / Subclasses lacking ActiveEffectLike
@@ -1026,7 +867,6 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
       } else if (itemSlug === "skill-training") {
         if (itemResolvedTrainedSlugs.size === 0) {
           featBonusTrained += 1;
-          featBonusTrainedSources.push({ source: itemName, count: 1 });
         }
       }
     }
@@ -1104,7 +944,6 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
     featBonusIncreases,
     featBonusIncreaseSources,
     featBonusTrained,
-    featBonusTrainedSources,
     autoScalingLoreKeys
   };
 }
@@ -1180,7 +1019,7 @@ function analyzeSkills(actor, level, dualInfo, overrides = null) {
       });
       const deitySels = { ...getItemRuleSelectionsMap(actor.deity), ...getItemRuleSelectionsMap(deityFeat) };
       let picked = Object.values(deitySels)
-        .map(v => normalizeSkillSlug(typeof v === "string" ? v : v?.value))
+        .map(v => normalizeSkillSlug(unwrapStringValue(v)))
         .find(s => deityPool.includes(s));
       if (!picked) {
         const nonOverlap = deityPool.filter(s => !preSet.has(s));
@@ -1259,33 +1098,17 @@ function analyzeSkills(actor, level, dualInfo, overrides = null) {
     }
 
     // Verify PF2e level caps ONLY on ranks manually bumped above auto-granted minimums
-    if (srcRank > autoMinRank) {
-      if (srcRank === 2 && level < expertMinLevel) {
+    if (srcRank > autoMinRank && srcRank >= 2) {
+      const cappedRank = Math.min(4, srcRank);
+      const requiredLevel = cappedRank === 2 ? expertMinLevel : (cappedRank === 3 ? 7 : 15);
+      if (level < requiredLevel) {
         overCapSkills.push({
           slug,
-          rank: 2,
-          issueId: sanitizeIssueId(`skills:over-cap:${slug}:2`),
+          rank: cappedRank,
+          issueId: sanitizeIssueId(`skills:over-cap:${slug}:${cappedRank}`),
           label: capitalize(slug),
-          rankLabel: "Expert",
-          requiredLevel: expertMinLevel
-        });
-      } else if (srcRank === 3 && level < 7) {
-        overCapSkills.push({
-          slug,
-          rank: 3,
-          issueId: sanitizeIssueId(`skills:over-cap:${slug}:3`),
-          label: capitalize(slug),
-          rankLabel: "Master",
-          requiredLevel: 7
-        });
-      } else if (srcRank >= 4 && level < 15) {
-        overCapSkills.push({
-          slug,
-          rank: 4,
-          issueId: sanitizeIssueId(`skills:over-cap:${slug}:4`),
-          label: capitalize(slug),
-          rankLabel: "Legendary",
-          requiredLevel: 15
+          rankLabel: SKILL_RANK_LABELS[cappedRank] || `Rank ${cappedRank}`,
+          requiredLevel
         });
       }
     }
@@ -1314,11 +1137,6 @@ function analyzeSkills(actor, level, dualInfo, overrides = null) {
 
   // 3. Lore skills (Background lore, Additional Lore feats, GM-awarded Bonus Lores, extra manual Lores)
   const loreItems = actor.itemTypes?.lore || [];
-  const normalizeLoreKey = (val) => String(val || "")
-    .toLowerCase()
-    .replace(/\blore\b/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
 
   const knownLoreKeys = new Set(loreItems.map(l => normalizeLoreKey(l.name)).filter(Boolean));
   const knownLoreNames = loreItems.map(l => l.name).filter(Boolean);
@@ -1375,7 +1193,7 @@ function analyzeSkills(actor, level, dualInfo, overrides = null) {
   }
   const grantedLoreChildParentIds = new Set(
     loreCandidateFeats
-      .map(f => f.flags?.pf2e?.grantedBy?.id || f.flags?.system?.grantedBy?.id)
+      .map(getItemGrantedById)
       .filter(Boolean)
   );
   // Also collect normalized Lore keys owned by `Additional Lore` feats (handles imports where `grantedBy` was stripped,
@@ -1385,7 +1203,7 @@ function analyzeSkills(actor, level, dualInfo, overrides = null) {
     if (getItemSlug(f) !== "additional-lore") continue;
     const sels = getItemRuleSelectionsMap(f);
     for (const v of Object.values(sels)) {
-      const k = normalizeLoreKey(typeof v === "string" ? v : v?.value);
+      const k = normalizeLoreKey(unwrapStringValue(v));
       if (k) additionalLoreKeys.add(k);
     }
     const paren = String(f.name || "").match(/\(([^)]+)\)/);
@@ -1411,15 +1229,14 @@ function analyzeSkills(actor, level, dualInfo, overrides = null) {
       if ((ancKey && additionalLoreKeys.has(ancKey)) || (ancRoot && additionalLoreKeys.has(ancRoot))) continue;
     }
     // Skip an Additional Lore granted directly by Background when Background Lore was already counted
-    const gBy = feat.flags?.pf2e?.grantedBy?.id || feat.flags?.system?.grantedBy?.id;
-    if (bgItemId && expectedBgLoreCount > 0 && gBy === bgItemId) continue;
+    if (bgItemId && expectedBgLoreCount > 0 && getItemGrantedById(feat) === bgItemId) continue;
     featLoreCount++;
   }
 
   // Count Lore items with PF2e grantedBy flag or auto-scaling Lore feat match
   const grantedLoreIds = new Set();
   for (const lore of loreItems) {
-    if (lore.flags?.pf2e?.grantedBy?.id || lore.flags?.system?.grantedBy?.id) grantedLoreIds.add(lore.id);
+    if (getItemGrantedById(lore)) grantedLoreIds.add(lore.id);
     const loreKey = normalizeLoreKey(lore.name);
     const isAutoScalingLore = grantedLoreIds.has(lore.id)
       || (loreKey && itemGrants.autoScalingLoreKeys.has(loreKey));
@@ -1988,13 +1805,7 @@ function analyzeSpellcasting(actor, level, dualInfo) {
 
     // Entry exists! Count its current spells & compare against dynamically discovered auto-granted spells
     const entrySpells = allSpells.filter(s => s.system?.location?.value === entry.id);
-    const existingUuids = new Set();
-    const existingNames = new Set();
-    for (const sp of entrySpells) {
-      const cSrc = sp._stats?.compendiumSource || sp.flags?.core?.sourceId;
-      if (typeof cSrc === "string" && cSrc.trim()) existingUuids.add(cSrc.trim().toLowerCase());
-      if (sp.name) existingNames.add(String(sp.name).trim().toLowerCase());
-    }
+    const { uuids: existingUuids, names: existingNames } = indexSpellUuidsAndNames(entrySpells);
 
     const missingAutoSpells = unlockedAutoSpells.filter(sp => !isSpellAlreadyInEntry(sp, existingUuids, existingNames));
 
@@ -2003,28 +1814,14 @@ function analyzeSpellcasting(actor, level, dualInfo) {
     let preparedFontCount = 0;
     if (src.isDivineFont && src.divineFontChoice && src.divineFontRank > 0 && src.divineFontCount > 0) {
       const targetSlot = entry.system?.slots?.[`slot${src.divineFontRank}`];
-      const prepList = Array.isArray(targetSlot?.prepared)
-        ? targetSlot.prepared
-        : (targetSlot?.prepared && typeof targetSlot.prepared === "object" ? Object.values(targetSlot.prepared) : []);
-      const desiredLower = src.divineFontChoice === "harm" ? "harm" : "heal";
-      const hasVersatileFont = actorHasFeatSlug(actor, ["versatile-font"]);
-      const matchingFontIds = new Set(
-        entrySpells
-          .filter(sp => {
-            const spSlug = normalizeSlug(sp.slug || sp.system?.slug || sp.name);
-            return hasVersatileFont ? (spSlug === "heal" || spSlug === "harm") : spSlug === desiredLower;
-          })
-          .map(sp => sp.id)
-      );
+      const prepList = normalizePreparedSlotList(targetSlot?.prepared);
+      const matchingFontIds = getMatchingDivineFontSpellIds(actor, entrySpells, src.divineFontChoice);
       preparedFontCount = prepList.filter(slot => slot?.id && matchingFontIds.has(slot.id)).length;
 
       let hasStalePrepared = false;
       for (let r = 1; r <= 10; r++) {
         if (r === src.divineFontRank) continue;
-        const otherPrep = entry.system?.slots?.[`slot${r}`]?.prepared;
-        const otherList = Array.isArray(otherPrep)
-          ? otherPrep
-          : (otherPrep && typeof otherPrep === "object" ? Object.values(otherPrep) : []);
+        const otherList = normalizePreparedSlotList(entry.system?.slots?.[`slot${r}`]?.prepared);
         if (otherList.some(slot => Boolean(slot?.id))) {
           hasStalePrepared = true;
           break;
@@ -2317,7 +2114,43 @@ function analyzeSpellcasting(actor, level, dualInfo) {
  * @param {object} spec
  * @returns {Promise<{ addedNames: string[], addedCount: number }>}
  */
-export async function syncAutoGrantedSpellsForEntry(actor, entryId, spec) {
+function normalizePreparedSlotList(prepared) {
+  if (Array.isArray(prepared)) return prepared;
+  if (prepared && typeof prepared === "object") return Object.values(prepared);
+  return [];
+}
+
+function getMatchingDivineFontSpellIds(actor, entrySpells, fontChoice) {
+  const desiredLower = fontChoice === "harm" ? "harm" : "heal";
+  const hasVersatileFont = actorHasFeatSlug(actor, ["versatile-font"]);
+  return new Set(
+    entrySpells
+      .filter(sp => {
+        const spSlug = getItemSlug(sp);
+        return hasVersatileFont ? (spSlug === "heal" || spSlug === "harm") : spSlug === desiredLower;
+      })
+      .map(sp => sp.id)
+  );
+}
+
+function buildEmbeddedSpellData(doc, resolvedUuid, entryId, { isFocusEntry = false, isDivineFont = false, rank = null } = {}) {
+  const obj = doc.toObject();
+  delete obj._id;
+  obj._stats = obj._stats || {};
+  obj._stats.compendiumSource = resolvedUuid;
+  obj.system = obj.system || {};
+  obj.system.location = { ...(obj.system.location || {}), value: entryId };
+
+  const traits = Array.isArray(doc.system?.traits?.value) ? doc.system.traits.value : [];
+  const docIsCantrip = Boolean(doc.isCantrip || traits.includes("cantrip"));
+  const baseRank = Number(obj.system?.level?.value ?? 1);
+  if (!isFocusEntry && !isDivineFont && !docIsCantrip && Number(rank) > baseRank) {
+    obj.system.location.heightenedLevel = Number(rank);
+  }
+  return obj;
+}
+
+async function syncAutoGrantedSpellsForEntry(actor, entryId, spec) {
   if (!actor || !entryId || !spec) return { addedNames: [], addedCount: 0 };
   const entry = actor.items?.get(entryId);
   if (!entry || entry.type !== "spellcastingEntry") return { addedNames: [], addedCount: 0 };
@@ -2340,13 +2173,7 @@ export async function syncAutoGrantedSpellsForEntry(actor, entryId, spec) {
 
   const isFocusEntry = entry.system?.prepared?.value === "focus" || Boolean(spec.isFocus);
   const existingSpells = (actor.itemTypes?.spell || []).filter(s => s.system?.location?.value === entryId);
-  const existingUuids = new Set();
-  const existingNames = new Set();
-  for (const sp of existingSpells) {
-    const cSrc = sp._stats?.compendiumSource || sp.flags?.core?.sourceId;
-    if (typeof cSrc === "string" && cSrc.trim()) existingUuids.add(cSrc.trim().toLowerCase());
-    if (sp.name) existingNames.add(String(sp.name).trim().toLowerCase());
-  }
+  const { uuids: existingUuids, names: existingNames } = indexSpellUuidsAndNames(existingSpells);
 
   const toCreate = [];
   const addedNames = [];
@@ -2381,18 +2208,11 @@ export async function syncAutoGrantedSpellsForEntry(actor, entryId, spec) {
       if (isFocusEntry && !docIsFocusCompatible) continue;
       if (!isFocusEntry && docIsPureFocus) continue;
 
-      const obj = doc.toObject();
-      delete obj._id;
-      obj._stats = obj._stats || {};
-      obj._stats.compendiumSource = resolvedUuid;
-      obj.system = obj.system || {};
-      obj.system.location = { ...(obj.system.location || {}), value: entryId };
-
-      // Heighten if subclass/deity explicitly grants a lower-rank spell at a higher rank
-      const baseRank = Number(obj.system?.level?.value ?? 1);
-      if (!isFocusEntry && !spec.isDivineFont && !docIsCantrip && Number(cand.rank) > baseRank) {
-        obj.system.location.heightenedLevel = Number(cand.rank);
-      }
+      const obj = buildEmbeddedSpellData(doc, resolvedUuid, entryId, {
+        isFocusEntry,
+        isDivineFont: Boolean(spec.isDivineFont),
+        rank: cand.rank
+      });
 
       toCreate.push(obj);
       addedNames.push(doc.name);
@@ -2435,23 +2255,12 @@ async function prepareDivineFontSlots(actor, entryId, spec) {
   const fontCount = Math.max(1, Number(spec.divineFontCount || spec.slots?.[fontRank] || getClericDivineFontCount(level)));
   const desiredLower = fontChoice === "harm" ? "harm" : "heal";
   const fontSpellTitle = fontChoice === "harm" ? "Harm" : "Heal";
-  const hasVersatileFont = actorHasFeatSlug(actor, ["versatile-font"]);
   const entrySpells = (actor.itemTypes?.spell || []).filter(sp => sp.system?.location?.value === entryId);
-  const fontSpellDoc = entrySpells.find(sp => normalizeSlug(sp.slug || sp.system?.slug || sp.name) === desiredLower);
+  const fontSpellDoc = entrySpells.find(sp => getItemSlug(sp) === desiredLower);
   if (!fontSpellDoc) return null;
 
-  const validFontIds = new Set(
-    entrySpells
-      .filter(sp => {
-        const spSlug = normalizeSlug(sp.slug || sp.system?.slug || sp.name);
-        return hasVersatileFont ? (spSlug === "heal" || spSlug === "harm") : spSlug === desiredLower;
-      })
-      .map(sp => sp.id)
-  );
-
-  const makeDeleteOp = () => (typeof foundry?.data?.operators?.ForcedDeletion === "function"
-    ? new foundry.data.operators.ForcedDeletion()
-    : { id: null, expended: false });
+  const validFontIds = getMatchingDivineFontSpellIds(actor, entrySpells, fontChoice);
+  const makeDeleteOp = () => getForcedDeletionOperator({ id: null, expended: false });
 
   const prepUpdates = {};
   let changed = false;
@@ -2501,9 +2310,7 @@ async function prepareDivineFontSlots(actor, entryId, spec) {
     if (r === fontRank) continue;
     if (Number(spec.slots?.[r] || 0) > 0) continue;
     const otherPrep = entry.system?.slots?.[`slot${r}`]?.prepared;
-    const otherList = Array.isArray(otherPrep)
-      ? otherPrep
-      : (otherPrep && typeof otherPrep === "object" ? Object.values(otherPrep) : []);
+    const otherList = normalizePreparedSlotList(otherPrep);
     if (otherList.some(s => Boolean(s?.id))) {
       if (Array.isArray(otherPrep)) {
         prepUpdates[`system.slots.slot${r}.prepared`] = [];
@@ -2529,9 +2336,7 @@ async function prepareDivineFontSlots(actor, entryId, spec) {
 
   // 3. Fallback verification via PF2e's native `entry.spells.prepareSpell` if any slot remained empty
   const liveAfter = entry.system?.slots?.[`slot${fontRank}`]?.prepared;
-  const liveArr = Array.isArray(liveAfter)
-    ? liveAfter
-    : (liveAfter && typeof liveAfter === "object" ? Object.values(liveAfter) : []);
+  const liveArr = normalizePreparedSlotList(liveAfter);
   const filledAfter = liveArr.filter(s => s?.id && validFontIds.has(s.id)).length;
   if (filledAfter < fontCount && typeof entry.spells?.prepareSpell === "function") {
     for (let i = 0; i < fontCount; i++) {
@@ -2573,25 +2378,16 @@ export async function addSingleSpellToEntry(actor, entryId, uuid, { rank = null 
   const duplicate = (actor.itemTypes?.spell || []).some(existing =>
     existing.system?.location?.value === entryId
     && (
-      String(existing._stats?.compendiumSource || existing.flags?.core?.sourceId || "").toLowerCase() === resolvedUuid.toLowerCase()
+      getItemSourceUuid(existing).toLowerCase() === resolvedUuid.toLowerCase()
       || String(existing.name || "").trim().toLowerCase() === docNameLower
     )
   );
   if (duplicate) return null;
 
-  const obj = doc.toObject();
-  delete obj._id;
-  obj._stats = obj._stats || {};
-  obj._stats.compendiumSource = resolvedUuid;
-  obj.system = obj.system || {};
-  obj.system.location = { ...(obj.system.location || {}), value: entryId };
-
-  const traits = Array.isArray(doc.system?.traits?.value) ? doc.system.traits.value : [];
-  const docIsCantrip = Boolean(doc.isCantrip || traits.includes("cantrip"));
-  const baseRank = Number(obj.system?.level?.value ?? 1);
-  if (entry.system?.prepared?.value !== "focus" && !docIsCantrip && Number(rank) > baseRank) {
-    obj.system.location.heightenedLevel = Number(rank);
-  }
+  const obj = buildEmbeddedSpellData(doc, resolvedUuid, entryId, {
+    isFocusEntry: entry.system?.prepared?.value === "focus",
+    rank
+  });
 
   const created = await actor.createEmbeddedDocuments("Item", [obj]);
   return created?.[0] || null;
@@ -2761,6 +2557,15 @@ export async function createOrSyncAllSpellcastingEntries(actor) {
 
   if (!analysis) return { created, synced, addedSpells, preparedFonts, skippedNeedsTradition };
 
+  const collectSpellOutcome = (resOut) => {
+    if (Array.isArray(resOut.addedSpells) && resOut.addedSpells.length > 0) {
+      addedSpells.push(...resOut.addedSpells);
+    }
+    if (resOut.preparedFont) {
+      preparedFonts.push(`${resOut.preparedFont.count}× R${resOut.preparedFont.rank} ${resOut.preparedFont.spellName}`);
+    }
+  };
+
   for (const src of analysis.spellcasting.sources) {
     if (!src.entryExists) {
       if (src.traditionMissing && !src.tradition) {
@@ -2770,22 +2575,12 @@ export async function createOrSyncAllSpellcastingEntries(actor) {
       const resOut = {};
       const doc = await createSpellcastingEntry(actor, src, { resultOut: resOut });
       if (doc) created.push(doc.name);
-      if (Array.isArray(resOut.addedSpells) && resOut.addedSpells.length > 0) {
-        addedSpells.push(...resOut.addedSpells);
-      }
-      if (resOut.preparedFont) {
-        preparedFonts.push(`${resOut.preparedFont.count}× R${resOut.preparedFont.rank} ${resOut.preparedFont.spellName}`);
-      }
+      collectSpellOutcome(resOut);
     } else if ((src.slotsOutdated || src.hasMissingAutoSpells || src.needsFontPrepare) && src.entryId) {
       const resOut = {};
       const ok = await syncSpellcastingEntrySlots(actor, src.entryId, src, { includeAutoSpells: true, resultOut: resOut });
       if (ok && resOut.slotsChanged) synced.push(src.matchedEntryName || src.title);
-      if (Array.isArray(resOut.addedSpells) && resOut.addedSpells.length > 0) {
-        addedSpells.push(...resOut.addedSpells);
-      }
-      if (resOut.preparedFont) {
-        preparedFonts.push(`${resOut.preparedFont.count}× R${resOut.preparedFont.rank} ${resOut.preparedFont.spellName}`);
-      }
+      collectSpellOutcome(resOut);
     }
   }
 

@@ -15,32 +15,48 @@
 
 import { MODULE_ID } from "../constants.js";
 import {
+  ABILITY_KEYS,
+  ABILITY_LABELS,
+  CORE_SKILL_SLUGS,
+  SKILL_RANK_LABELS as RANK_FULL,
+  SKILL_RANK_SHORT as RANK_SHORT,
+  SKILL_RANK_WORD_MAP as RANK_WORD_MAP,
+  TRADITION_LABELS,
+  VARIANT_RULES_MODULE_ID,
+  buildFeatSnapshot,
+  capitalize,
+  evalPf2eNumericExpr,
+  extractLevelArray,
+  getChoiceSetFlag,
+  getForcedDeletionOperator,
+  getItemGrantedById,
+  getItemRuleSelectionsMap,
+  getItemSlug,
+  getItemSourceUuid,
+  indexSpellUuidsAndNames,
+  isDedicationFeat,
+  isLikelyCompendiumOrItemUuid,
+  normalizeSlug,
+  stripFeatDescriptionBody
+} from "./pf2e-helpers.js";
+import {
   SPELLBOOK_ARCHETYPE_SLUGS,
   SPELLBOOK_CLASS_SLUGS,
   computeExpectedSlotsForSourceAtLevel
 } from "./spellcasting-rules.js";
 import {
-  ABILITY_LABELS,
-  CORE_SKILL_SLUGS,
-  TRADITION_LABELS,
-  VARIANT_RULES_MODULE_ID,
   analyzeCharacter,
-  capitalize,
   collectActorGrantedSpellsProgression,
   createOrSyncAllSpellcastingEntries,
   extractGroupSlots,
   formatSlotsSummary,
   getActiveVariantRules,
   getActorDualClassInfo,
-  normalizeSlug,
   resolveSpellDocumentByUuid,
   syncSpellcastingEntrySlots
 } from "./character-checker-engine.js";
 
 const PLAN_FLAG_KEY = "levelPlan";
-const ABILITY_KEYS = ["str", "dex", "con", "int", "wis", "cha"];
-const RANK_SHORT = ["U", "T", "E", "M", "L"];
-const RANK_FULL = ["Untrained", "Trained", "Expert", "Master", "Legendary"];
 
 /** Gradual Ability Boosts 4-level sets (no duplicate attribute within the same set) */
 const GRADUAL_BOOST_SETS = [
@@ -63,6 +79,15 @@ const _plannerUpdatingActors = new Set();
 
 export function isPlannerUpdatingActor(actorId) {
   return Boolean(actorId && _plannerUpdatingActors.has(actorId));
+}
+
+async function updateActorFromPlanner(actor, updates) {
+  _plannerUpdatingActors.add(actor.id);
+  try {
+    await actor.update(updates, { [MODULE_ID]: { fromLevelPlanner: true } });
+  } finally {
+    setTimeout(() => _plannerUpdatingActors.delete(actor.id), 1500);
+  }
 }
 
 /* ------------------------------------------------------------------------- */
@@ -188,11 +213,9 @@ export async function clearPlannedFeatChoice(actor, levelNum, slotKey, choiceFla
   if (!actor || actor.type !== "character" || !slotKey || !choiceFlag) return false;
   if (!game.user?.isGM && !actor.isOwner) return false;
   const key = String(levelNum);
-  const ForcedDeletion = foundry.data.operators.ForcedDeletion;
-  const delOp = globalThis._del ?? (typeof ForcedDeletion === "function" ? new ForcedDeletion() : ForcedDeletion);
 
   await actor.update({
-    [`flags.${MODULE_ID}.${PLAN_FLAG_KEY}.levels.${key}.feats.${slotKey}.choices.${choiceFlag}`]: delOp
+    [`flags.${MODULE_ID}.${PLAN_FLAG_KEY}.levels.${key}.feats.${slotKey}.choices.${choiceFlag}`]: getForcedDeletionOperator()
   });
   return true;
 }
@@ -204,10 +227,8 @@ export async function setPlannedFeatSnapshot(actor, levelNum, slotKey, snapshot)
   const existing = actor.getFlag?.(MODULE_ID, PLAN_FLAG_KEY)?.levels?.[key]?.feats?.[slotKey];
   // Clear stale nested sub-choices when replacing an existing feat in the same slot
   if (existing?.choices && existing.uuid !== snapshot.uuid) {
-    const ForcedDeletion = foundry.data.operators.ForcedDeletion;
-    const delOp = globalThis._del ?? (typeof ForcedDeletion === "function" ? new ForcedDeletion() : ForcedDeletion);
     await actor.update({
-      [`flags.${MODULE_ID}.${PLAN_FLAG_KEY}.levels.${key}.feats.${slotKey}.choices`]: delOp
+      [`flags.${MODULE_ID}.${PLAN_FLAG_KEY}.levels.${key}.feats.${slotKey}.choices`]: getForcedDeletionOperator()
     });
   }
   await updatePlannedLevelData(actor, levelNum, (entry) => {
@@ -221,12 +242,8 @@ export async function clearPlannedFeat(actor, levelNum, slotKey) {
   if (!game.user?.isGM && !actor.isOwner) return false;
   const key = String(levelNum);
 
-  // Use Foundry v14's native ForcedDeletion operator (`_del`)
-  const ForcedDeletion = foundry.data.operators.ForcedDeletion;
-  const delOp = globalThis._del ?? (typeof ForcedDeletion === "function" ? new ForcedDeletion() : ForcedDeletion);
-
   await actor.update({
-    [`flags.${MODULE_ID}.${PLAN_FLAG_KEY}.levels.${key}.feats.${slotKey}`]: delOp
+    [`flags.${MODULE_ID}.${PLAN_FLAG_KEY}.levels.${key}.feats.${slotKey}`]: getForcedDeletionOperator()
   });
 
   // Defensive fallback in case an exotic slotKey wasn't deleted by the operator
@@ -249,13 +266,6 @@ export async function clearActorLevelPlan(actor) {
 /* ------------------------------------------------------------------------- */
 /* 2. HELPERS FOR SCHEDULES, BOOST MATH & PREREQUISITE SOFT-CHECKS           */
 /* ------------------------------------------------------------------------- */
-
-function extractLevelArray(field, fallback = []) {
-  const raw = Array.isArray(field) ? field : (Array.isArray(field?.value) ? field.value : []);
-  const parsed = raw.map(v => Number(v)).filter(n => Number.isFinite(n) && n >= 1 && n <= 20);
-  if (parsed.length === 0) return [...fallback];
-  return Array.from(new Set(parsed)).sort((a, b) => a - b);
-}
 
 function unionLevels(...arrays) {
   const set = new Set();
@@ -692,7 +702,6 @@ function maxSkillRankForLevel(level) {
   return 1;
 }
 
-const RANK_WORD_MAP = { trained: 1, expert: 2, master: 3, legendary: 4 };
 const RECALL_KNOWLEDGE_SKILLS = ["arcana", "crafting", "medicine", "nature", "occultism", "religion", "society"];
 const ATTR_WORD_TO_KEY = {
   str: "str", strength: "str",
@@ -1198,21 +1207,6 @@ function computeSpellMilestonesByLevel(baseReport) {
 /* 2B. DATA-DRIVEN RULE PROJECTION & FEAT CHOICESET ENGINE (ZERO HARDCODING) */
 /* ------------------------------------------------------------------------- */
 
-function slugToCamelCase(raw) {
-  const s = normalizeSlug(raw);
-  return s ? s.replace(/-([a-z0-9])/g, (_, ch) => ch.toUpperCase()) : "";
-}
-
-function getChoiceSetFlag(rule, itemSlugOrName, ruleIndex = 0) {
-  if (typeof rule?.flag === "string" && rule.flag.trim()) return rule.flag.trim();
-  const camel = slugToCamelCase(itemSlugOrName);
-  return camel || `choice${ruleIndex}`;
-}
-
-function isLikelyCompendiumOrItemUuid(val) {
-  return typeof val === "string" && /^(?:Compendium\.[^.]+\.[^.]+\.|Item\.)/i.test(val.trim());
-}
-
 function extractCompactItemMeta(doc, fallbackUuid = "") {
   if (!doc) return null;
   const uuid = doc.uuid || fallbackUuid || "";
@@ -1342,149 +1336,6 @@ export async function preloadPlannerProjectionData(actor, { effectiveCurrentLeve
   if (secondaryUuids.size > 0) {
     await Promise.allSettled(Array.from(secondaryUuids).map(u => warmPlannerItemMeta(u)));
   }
-}
-
-function splitTopLevelCommas(str) {
-  const args = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < str.length; i++) {
-    const ch = str[i];
-    if (ch === "(") depth++;
-    else if (ch === ")") depth--;
-    else if (ch === "," && depth === 0) {
-      args.push(str.slice(start, i).trim());
-      start = i + 1;
-    }
-  }
-  const tail = str.slice(start).trim();
-  if (tail) args.push(tail);
-  return args;
-}
-
-/**
- * Safely evaluates PF2e numeric / bracket / ternary / floor / ceil / arithmetic Rule Element
- * formulas (e.g. `ternary(gte(@actor.level,4),floor(@actor.level/2),1)`) with zero `eval()`.
- */
-function evalPf2eNumericExpr(rawVal, { actorLevel = 1, itemLevel = 1 } = {}) {
-  if (typeof rawVal === "number" && Number.isFinite(rawVal)) return rawVal;
-  if (rawVal && typeof rawVal === "object") {
-    if (Array.isArray(rawVal.brackets)) {
-      for (const b of rawVal.brackets) {
-        const start = b?.start != null ? Number(b.start) : -Infinity;
-        const end = b?.end != null ? Number(b.end) : Infinity;
-        if (actorLevel >= start && actorLevel <= end) {
-          return evalPf2eNumericExpr(b.value, { actorLevel, itemLevel });
-        }
-      }
-      return null;
-    }
-    if ("value" in rawVal) return evalPf2eNumericExpr(rawVal.value, { actorLevel, itemLevel });
-    return null;
-  }
-  if (typeof rawVal !== "string") return null;
-  const trimmed = rawVal.trim();
-  if (!trimmed) return null;
-  const directNum = Number(trimmed);
-  if (Number.isFinite(directNum)) return directNum;
-
-  const substituted = trimmed
-    .replace(/\{actor\|(?:system\.details\.)?level(?:\.value)?\}/gi, String(actorLevel))
-    .replace(/\{item\|(?:system\.)?level(?:\.value)?\}/gi, String(itemLevel))
-    .replace(/@actor\.system\.details\.level\.value\b/gi, String(actorLevel))
-    .replace(/@actor\.level\b/gi, String(actorLevel))
-    .replace(/@item\.system\.level\.value\b/gi, String(itemLevel))
-    .replace(/@item\.level\b/gi, String(itemLevel));
-
-  const evalNode = (expr, depth = 0) => {
-    if (depth > 14) return null;
-    let s = String(expr || "").trim();
-    if (!s) return null;
-
-    // Strip matching outer parentheses
-    while (s.startsWith("(") && s.endsWith(")")) {
-      let d = 0;
-      let wraps = true;
-      for (let i = 0; i < s.length; i++) {
-        if (s[i] === "(") d++;
-        else if (s[i] === ")") d--;
-        if (d === 0 && i < s.length - 1) {
-          wraps = false;
-          break;
-        }
-      }
-      if (!wraps) break;
-      s = s.slice(1, -1).trim();
-    }
-
-    const asNum = Number(s);
-    if (s !== "" && Number.isFinite(asNum)) return asNum;
-
-    // Top-level binary + / - (rightmost outside parens, skipping unary leading sign)
-    let paren = 0;
-    for (let i = s.length - 1; i >= 1; i--) {
-      const ch = s[i];
-      if (ch === ")") paren++;
-      else if (ch === "(") paren--;
-      else if (paren === 0 && (ch === "+" || ch === "-")) {
-        const prev = s.slice(0, i).trim();
-        if (prev && !/[+\-*/(,]$/.test(prev)) {
-          const lhs = evalNode(prev, depth + 1);
-          const rhs = evalNode(s.slice(i + 1), depth + 1);
-          if (lhs === null || rhs === null) return null;
-          return ch === "+" ? lhs + rhs : lhs - rhs;
-        }
-      }
-    }
-
-    // Top-level binary * / /
-    paren = 0;
-    for (let i = s.length - 1; i >= 1; i--) {
-      const ch = s[i];
-      if (ch === ")") paren++;
-      else if (ch === "(") paren--;
-      else if (paren === 0 && (ch === "*" || ch === "/")) {
-        const lhs = evalNode(s.slice(0, i), depth + 1);
-        const rhs = evalNode(s.slice(i + 1), depth + 1);
-        if (lhs === null || rhs === null) return null;
-        if (ch === "/") return rhs === 0 ? null : lhs / rhs;
-        return lhs * rhs;
-      }
-    }
-
-    // Function calls: ternary, gte, gt, lte, lt, eq, min, max, floor, ceil, round
-    const fnMatch = s.match(/^([a-z]+)\(([\s\S]*)\)$/i);
-    if (!fnMatch) return null;
-    const fn = fnMatch[1].toLowerCase();
-    const args = splitTopLevelCommas(fnMatch[2]);
-
-    if (fn === "ternary" && args.length === 3) {
-      const cond = evalNode(args[0], depth + 1);
-      return cond === null ? null : (cond ? evalNode(args[1], depth + 1) : evalNode(args[2], depth + 1));
-    }
-    if ((fn === "gte" || fn === "gt" || fn === "lte" || fn === "lt" || fn === "eq") && args.length === 2) {
-      const a = evalNode(args[0], depth + 1);
-      const b = evalNode(args[1], depth + 1);
-      if (a === null || b === null) return null;
-      if (fn === "gte") return a >= b ? 1 : 0;
-      if (fn === "gt") return a > b ? 1 : 0;
-      if (fn === "lte") return a <= b ? 1 : 0;
-      if (fn === "lt") return a < b ? 1 : 0;
-      return a === b ? 1 : 0;
-    }
-    if ((fn === "min" || fn === "max") && args.length >= 1) {
-      const vals = args.map(a => evalNode(a, depth + 1));
-      return vals.some(v => v === null) ? null : (fn === "min" ? Math.min(...vals) : Math.max(...vals));
-    }
-    if ((fn === "floor" || fn === "ceil" || fn === "round") && args.length === 1) {
-      const v = evalNode(args[0], depth + 1);
-      if (v === null) return null;
-      return fn === "floor" ? Math.floor(v) : (fn === "ceil" ? Math.ceil(v) : Math.round(v));
-    }
-    return null;
-  };
-
-  return evalNode(substituted);
 }
 
 /**
@@ -1789,6 +1640,55 @@ function resolveUuidOptionLabel(uuid, rawLabel = "") {
 
 const BONUS_GRANT_CHOICE_FLAG = "__bonusGrantedFeat";
 
+function buildFeatChoiceSelection(savedVal, saved) {
+  if (!savedVal) return null;
+  return {
+    value: savedVal,
+    uuid: savedVal,
+    name: saved?.name || resolveUuidOptionLabel(savedVal),
+    img: saved?.img || "systems/pf2e/icons/default-icons/feat.svg",
+    level: saved?.level != null && saved?.level !== "" && Number.isFinite(Number(saved.level))
+      ? Number(saved.level)
+      : null,
+    isFeat: true,
+    isDedication: Boolean(saved?.isDedication),
+    prerequisites: Array.isArray(saved?.prerequisites) ? saved.prerequisites : []
+  };
+}
+
+/**
+ * Shared ChoiceSet traversal used by both `extractFeatChoiceSpecs` (roadmap planning) and
+ * `applyPlannedLevelChoices` (level-up application) so skip rules, predicates, and flag
+ * deduplication indices are guaranteed to match identically.
+ */
+function collectInteractiveChoiceSetRules(rules, itemSlugOrName, evalLevel, savedMap) {
+  const currentSelections = {};
+  for (const [k, v] of Object.entries(savedMap || {})) {
+    if (v && typeof v === "object" && v.value !== undefined) currentSelections[k] = v.value;
+    else if (typeof v === "string") currentSelections[k] = v;
+  }
+
+  const entries = [];
+  const usedFlags = new Set();
+  for (let idx = 0; idx < (rules?.length || 0); idx++) {
+    const r = rules[idx];
+    if (!r || r.key !== "ChoiceSet") continue;
+    // Skip pre-locked ChoiceSets (PF2e already fixed selection) or runtime inventory/attack queries
+    if (r.selection !== undefined && r.selection !== null && r.selection !== "") continue;
+    if (!r.choices) continue;
+    if (!passesLevelPredicate(r.predicate, evalLevel, currentSelections)) continue;
+    if (typeof r.choices === "object" && !Array.isArray(r.choices)) {
+      if (r.choices.ownedItems || r.choices.attacks || r.choices.unarmedAttacks || r.choices.spellcasting) continue;
+    }
+
+    let flag = getChoiceSetFlag(r, itemSlugOrName, idx);
+    if (usedFlags.has(flag)) flag = `${flag}_${idx}`;
+    usedFlags.add(flag);
+    entries.push({ rule: r, ruleIndex: idx, flag });
+  }
+  return { entries, currentSelections };
+}
+
 /**
  * Fallback for PF2e multiclass archetype feats that lack a native `ChoiceSet` rule in Foundry
  * (notably repeatable "Advanced <X>" feats like Advanced Deduction / Advanced Maneuver / Advanced Trickery,
@@ -1799,11 +1699,7 @@ function extractVirtualBonusFeatSpec(meta, slotLevel, savedMap) {
   const rawDesc = String(meta?.description || "");
   if (!rawDesc) return null;
 
-  let body = rawDesc.replace(/^\s*(?:<p[^>]*>\s*<(?:strong|b)[^>]*>\s*(?:Prerequisites?|Access|Frequency|Trigger|Requirements?|Cost)\b[\s\S]*?<\/p>\s*)+/i, "");
-  body = body.replace(/^\s*<hr\b[^>]*>\s*/i, "");
-  const specialIdx = body.search(/<p[^>]*>\s*<(?:strong|b)[^>]*>\s*Special\b/i);
-  if (specialIdx >= 0) body = body.slice(0, specialIdx);
-  const plain = body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  const plain = stripFeatDescriptionBody(rawDesc).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   if (!plain) return null;
 
   const halfLvlMatch = plain.match(
@@ -1853,16 +1749,7 @@ function extractVirtualBonusFeatSpec(meta, slotLevel, savedMap) {
     filter,
     maxLevel,
     filled: Boolean(savedVal),
-    selection: savedVal ? {
-      value: savedVal,
-      uuid: savedVal,
-      name: saved?.name || resolveUuidOptionLabel(savedVal),
-      img: saved?.img || "systems/pf2e/icons/default-icons/feat.svg",
-      level: Number.isFinite(Number(saved?.level)) ? Number(saved.level) : null,
-      isFeat: true,
-      isDedication: Boolean(saved?.isDedication),
-      prerequisites: Array.isArray(saved?.prerequisites) ? saved.prerequisites : []
-    } : null
+    selection: buildFeatChoiceSelection(savedVal, saved)
   };
 }
 
@@ -1871,36 +1758,14 @@ function extractVirtualBonusFeatSpec(meta, slotLevel, savedMap) {
  * half-level multiclass archetype feats lacking a native ChoiceSet) and returns lightweight
  * interactive sub-choice descriptors joined with any already-planned selection.
  */
-export function extractFeatChoiceSpecs(meta, { actor = null, slotLevel = 1, plannedChoices = null } = {}) {
+function extractFeatChoiceSpecs(meta, { slotLevel = 1, plannedChoices = null } = {}) {
   if (!meta) return [];
   const rules = Array.isArray(meta.rules) ? meta.rules : [];
   const savedMap = plannedChoices && typeof plannedChoices === "object" ? plannedChoices : {};
   const specs = [];
-  const usedFlags = new Set();
+  const { entries, currentSelections } = collectInteractiveChoiceSetRules(rules, meta.slug || meta.name, slotLevel, savedMap);
 
-  // Build quick selections map from already-saved choices so predicate-gated second ChoiceSets work
-  const currentSelections = {};
-  for (const [k, v] of Object.entries(savedMap)) {
-    if (v && typeof v === "object" && v.value !== undefined) currentSelections[k] = v.value;
-    else if (typeof v === "string") currentSelections[k] = v;
-  }
-
-  for (let idx = 0; idx < rules.length; idx++) {
-    const r = rules[idx];
-    if (!r || r.key !== "ChoiceSet") continue;
-    // Skip pre-locked ChoiceSets (PF2e already fixed selection) or runtime inventory/attack queries
-    if (r.selection !== undefined && r.selection !== null && r.selection !== "") continue;
-    if (!r.choices) continue;
-    if (!passesLevelPredicate(r.predicate, slotLevel, currentSelections)) continue;
-
-    if (typeof r.choices === "object" && !Array.isArray(r.choices)) {
-      if (r.choices.ownedItems || r.choices.attacks || r.choices.unarmedAttacks || r.choices.spellcasting) continue;
-    }
-
-    let flag = getChoiceSetFlag(r, meta.slug || meta.name, idx);
-    if (usedFlags.has(flag)) flag = `${flag}_${idx}`;
-    usedFlags.add(flag);
-
+  for (const { rule: r, ruleIndex: idx, flag } of entries) {
     const saved = savedMap[flag] || null;
     const savedVal = saved && typeof saved === "object" ? String(saved.value ?? "") : (typeof saved === "string" ? saved : "");
 
@@ -1926,16 +1791,7 @@ export function extractFeatChoiceSpecs(meta, { actor = null, slotLevel = 1, plan
         filter: combinedFilter,
         maxLevel,
         filled: Boolean(savedVal),
-        selection: savedVal ? {
-          value: savedVal,
-          uuid: savedVal,
-          name: saved?.name || resolveUuidOptionLabel(savedVal),
-          img: saved?.img || "systems/pf2e/icons/default-icons/feat.svg",
-          level: Number.isFinite(Number(saved?.level)) ? Number(saved.level) : null,
-          isFeat: true,
-          isDedication: Boolean(saved?.isDedication),
-          prerequisites: Array.isArray(saved?.prerequisites) ? saved.prerequisites : []
-        } : null
+        selection: buildFeatChoiceSelection(savedVal, saved)
       });
       continue;
     }
@@ -2037,38 +1893,35 @@ export function extractFeatChoiceSpecs(meta, { actor = null, slotLevel = 1, plan
 function extractLiveFeatChoicesForRevert(actor, liveDoc) {
   if (!liveDoc) return null;
   const rules = Array.isArray(liveDoc.system?.rules) ? liveDoc.system.rules : [];
-  const sels = liveDoc.flags?.pf2e?.rulesSelections || {};
+  const sels = getItemRuleSelectionsMap(liveDoc);
   const out = {};
   let count = 0;
 
   // Map granted child items by source UUID or name so we can snapshot name/img/level for feat choices
-  const grantedChildren = (actor?.itemTypes?.feat || []).filter(f => f.flags?.pf2e?.grantedBy?.id === liveDoc.id);
+  const grantedChildren = (actor?.itemTypes?.feat || []).filter(f => getItemGrantedById(f) === liveDoc.id);
   const usedFlags = new Set();
 
   for (let idx = 0; idx < rules.length; idx++) {
     const r = rules[idx];
     if (!r || r.key !== "ChoiceSet") continue;
-    let flag = getChoiceSetFlag(r, liveDoc.slug || liveDoc.system?.slug || liveDoc.name, idx);
+    let flag = getChoiceSetFlag(r, getItemSlug(liveDoc) || liveDoc.name, idx);
     if (usedFlags.has(flag)) flag = `${flag}_${idx}`;
     usedFlags.add(flag);
     const rawVal = r.selection ?? sels[flag];
     if (rawVal === undefined || rawVal === null || rawVal === "") continue;
     const val = String(rawVal);
-    const isUuid = isLikelyCompendiumOrItemUuid(val);
 
-    if (isUuid) {
-      const child = grantedChildren.find(c =>
-        (c._stats?.compendiumSource || c.flags?.core?.sourceId) === val
-      ) || null;
-      const childTraits = Array.isArray(child?.system?.traits?.value) ? child.system.traits.value.map(normalizeSlug) : [];
+    if (isLikelyCompendiumOrItemUuid(val)) {
+      const child = grantedChildren.find(c => getItemSourceUuid(c) === val) || null;
+      const snap = child ? buildFeatSnapshot(child) : null;
       out[flag] = {
         value: val,
-        name: child?.name || resolveUuidOptionLabel(val),
-        img: child?.img || "systems/pf2e/icons/default-icons/feat.svg",
-        level: Number(child?.system?.level?.value ?? 0),
+        name: snap?.name || resolveUuidOptionLabel(val),
+        img: snap?.img || "systems/pf2e/icons/default-icons/feat.svg",
+        level: snap?.level ?? 0,
         isFeat: true,
-        isDedication: childTraits.includes("dedication") || /\bdedication\b/i.test(child?.name || ""),
-        prerequisites: (child?.system?.prerequisites?.value || []).map(p => p?.value || p).filter(Boolean)
+        isDedication: Boolean(snap?.isDedication),
+        prerequisites: snap?.prerequisites || []
       };
       count++;
     } else {
@@ -2086,15 +1939,15 @@ function extractLiveFeatChoicesForRevert(actor, liveDoc) {
   if (linkedBonus && !out[BONUS_GRANT_CHOICE_FLAG]) {
     const { uuid: bonusUuid } = resolveReusableSourceUuid(linkedBonus, "feat");
     if (bonusUuid) {
-      const bonusTraits = Array.isArray(linkedBonus.system?.traits?.value) ? linkedBonus.system.traits.value.map(normalizeSlug) : [];
+      const snap = buildFeatSnapshot(linkedBonus);
       out[BONUS_GRANT_CHOICE_FLAG] = {
         value: bonusUuid,
-        name: linkedBonus.name,
-        img: linkedBonus.img || "systems/pf2e/icons/default-icons/feat.svg",
-        level: Number(linkedBonus.system?.level?.value ?? 0),
+        name: snap.name,
+        img: snap.img,
+        level: snap.level,
         isFeat: true,
-        isDedication: bonusTraits.includes("dedication") || /\bdedication\b/i.test(linkedBonus.name || ""),
-        prerequisites: (linkedBonus.system?.prerequisites?.value || []).map(p => p?.value || p).filter(Boolean)
+        isDedication: snap.isDedication,
+        prerequisites: snap.prerequisites
       };
       count++;
     }
@@ -2217,8 +2070,7 @@ export function buildLevelRoadmap(actor, options = {}) {
     const fName = String(feat.name || "").trim();
     recordKnownFeatName(fName);
     const fCat = feat.system?.category || "";
-    const fTraits = toStringArray(feat.system?.traits?.value).map(normalizeSlug);
-    if (fCat !== "classfeature" && fCat !== "ancestryfeature" && (fTraits.includes("dedication") || /\bdedication\b/i.test(fName))) {
+    if (fCat !== "classfeature" && fCat !== "ancestryfeature" && isDedicationFeat(feat)) {
       const desc = makeDedicationDescriptor(fName, feat.slug || feat.system?.slug);
       if (desc.nameLower) knownDedicationsMap.set(desc.nameLower, desc);
     }
@@ -2227,22 +2079,16 @@ export function buildLevelRoadmap(actor, options = {}) {
       liveFeatsBySlotKey.set(loc, feat);
     }
   }
-  if (actor.heritage?.name) {
-    recordKnownFeatName(actor.heritage.name);
-    const herSlug = normalizeSlug(actor.heritage.slug || actor.heritage.system?.slug || actor.heritage.name);
-    for (const alias of ANCESTRY_HERITAGE_TRAIT_EXPANSIONS[herSlug] || []) {
+  const recordItemWithAliases = (item) => {
+    if (!item?.name) return;
+    recordKnownFeatName(item.name);
+    for (const alias of ANCESTRY_HERITAGE_TRAIT_EXPANSIONS[getItemSlug(item)] || []) {
       recordKnownFeatName(alias.replace(/-/g, " "));
       recordKnownFeatName(alias);
     }
-  }
-  if (actor.ancestry?.name) {
-    recordKnownFeatName(actor.ancestry.name);
-    const ancSlug = normalizeSlug(actor.ancestry.slug || actor.ancestry.system?.slug || actor.ancestry.name);
-    for (const alias of ANCESTRY_HERITAGE_TRAIT_EXPANSIONS[ancSlug] || []) {
-      recordKnownFeatName(alias.replace(/-/g, " "));
-      recordKnownFeatName(alias);
-    }
-  }
+  };
+  recordItemWithAliases(actor.heritage);
+  recordItemWithAliases(actor.ancestry);
   if (actor.class?.name) recordKnownFeatName(actor.class.name);
   if (dualInfo?.name) recordKnownFeatName(dualInfo.name);
   // Also scan `actor.feats` groups directly (most authoritative mapping for PF2e v14!)
@@ -2322,13 +2168,7 @@ export function buildLevelRoadmap(actor, options = {}) {
   }
 
   // Index live actor spell UUIDs & names so past/current curriculum choices show live completion state
-  const liveSpellUuids = new Set();
-  const liveSpellNames = new Set();
-  for (const sp of actor.itemTypes?.spell || []) {
-    const cSrc = sp._stats?.compendiumSource || sp.flags?.core?.sourceId;
-    if (typeof cSrc === "string" && cSrc.trim()) liveSpellUuids.add(cSrc.trim().toLowerCase());
-    if (sp.name) liveSpellNames.add(String(sp.name).trim().toLowerCase());
-  }
+  const { uuids: liveSpellUuids, names: liveSpellNames } = indexSpellUuidsAndNames(actor.itemTypes?.spell);
 
   // 5. Running Projections for Attributes, Skills, Proficiencies & Spellcasting across Levels 1-20
   const projectedBoostCounts = getBaseBoostCounts(actor, currentLevel, dualInfo);
@@ -2385,17 +2225,18 @@ export function buildLevelRoadmap(actor, options = {}) {
   for (const f of actor.itemTypes?.feat || []) {
     const rules = Array.isArray(f.system?.rules) ? f.system.rules : [];
     if (!rules.some(r => r?.key === "ActiveEffectLike")) continue;
-    const sels = { ...(f.flags?.pf2e?.rulesSelections || {}) };
-    for (let idx = 0; idx < rules.length; idx++) {
-      const r = rules[idx];
-      if (r?.key === "ChoiceSet" && r.selection !== undefined && r.selection !== null && r.selection !== "") {
-        const fl = getChoiceSetFlag(r, f.slug || f.system?.slug || f.name, idx);
-        if (!(fl in sels)) sels[fl] = r.selection;
-      }
-    }
-    liveScalingRuleItems.push({ rules, selectionsMap: sels, itemLevel: Number(f.system?.level?.value ?? 1) });
+    liveScalingRuleItems.push({
+      rules,
+      selectionsMap: getItemRuleSelectionsMap(f),
+      itemLevel: Number(f.system?.level?.value ?? 1)
+    });
   }
   const plannedRuleItemsSoFar = [];
+  const registerScalingRuleItem = (rules, selectionsMap, itemLevel) => {
+    if (rules.some(r => r?.key === "ActiveEffectLike" && String(r.mode || "upgrade").toLowerCase() === "upgrade")) {
+      plannedRuleItemsSoFar.push({ rules, selectionsMap, itemLevel });
+    }
+  };
 
   const snapshotPrereqState = () => {
     const attrMods = {};
@@ -2471,7 +2312,7 @@ export function buildLevelRoadmap(actor, options = {}) {
     // Extract any interactive PF2e ChoiceSet sub-choices (e.g. Basic/Advanced Deduction, General Training, Natural Ambition, Skill Training)
     const cachedMeta = plannedFeat?.uuid ? _plannerItemMetaCache.get(plannedFeat.uuid) : null;
     const subChoices = cachedMeta
-      ? extractFeatChoiceSpecs(cachedMeta, { actor, slotLevel, plannedChoices: plannedFeat.choices })
+      ? extractFeatChoiceSpecs(cachedMeta, { slotLevel, plannedChoices: plannedFeat.choices })
       : [];
 
     for (const sc of subChoices) {
@@ -2530,9 +2371,7 @@ export function buildLevelRoadmap(actor, options = {}) {
         const cfMeta = cf?.uuid ? _plannerItemMetaCache.get(cf.uuid) : null;
         if (cfMeta) {
           applyRulesToPrereqState(cfMeta.rules, {}, lvl, projState, lvl);
-          if (cfMeta.rules.some(r => r?.key === "ActiveEffectLike" && String(r.mode || "upgrade").toLowerCase() === "upgrade")) {
-            plannedRuleItemsSoFar.push({ rules: cfMeta.rules, selectionsMap: {}, itemLevel: lvl });
-          }
+          registerScalingRuleItem(cfMeta.rules, {}, lvl);
         }
       }
       for (const liveItem of liveScalingRuleItems) {
@@ -2752,7 +2591,7 @@ export function buildLevelRoadmap(actor, options = {}) {
     if (isFuture) {
       for (const s of featSlots) {
         if (!s.feat) continue;
-        if (s.feat.name && (s.feat.isDedication || /\bdedication\b/i.test(s.feat.name))) {
+        if (s.feat.name && isDedicationFeat(s.feat)) {
           const desc = makeDedicationDescriptor(s.feat.name);
           if (desc.nameLower) knownDedicationsMap.set(desc.nameLower, desc);
         }
@@ -2762,7 +2601,7 @@ export function buildLevelRoadmap(actor, options = {}) {
           if (sc.filled && sc.selection?.value !== undefined) {
             selectionsMap[sc.flag] = sc.selection.value;
             if (sc.selection.isFeat) {
-              if (sc.selection.isDedication || /\bdedication\b/i.test(sc.selection.name || "")) {
+              if (isDedicationFeat(sc.selection)) {
                 const subDesc = makeDedicationDescriptor(sc.selection.name);
                 if (subDesc.nameLower) knownDedicationsMap.set(subDesc.nameLower, subDesc);
               }
@@ -2770,9 +2609,7 @@ export function buildLevelRoadmap(actor, options = {}) {
               if (subMeta) {
                 applyRulesToPrereqState(subMeta.rules, {}, lvl, projState, subMeta.level || lvl);
                 applyPlannedSpellcastingProjection(subMeta, projState);
-                if (subMeta.rules.some(r => r?.key === "ActiveEffectLike" && String(r.mode || "upgrade").toLowerCase() === "upgrade")) {
-                  plannedRuleItemsSoFar.push({ rules: subMeta.rules, selectionsMap: {}, itemLevel: subMeta.level || lvl });
-                }
+                registerScalingRuleItem(subMeta.rules, {}, subMeta.level || lvl);
               }
             }
           }
@@ -2784,9 +2621,7 @@ export function buildLevelRoadmap(actor, options = {}) {
           const hasChosenSubFeat = (s.subChoices || []).some(sc => sc.filled && sc.selection?.isFeat);
           applyRulesToPrereqState(fMeta.rules, selectionsMap, lvl, projState, fMeta.level || lvl, { skipGrantItem: hasChosenSubFeat });
           applyPlannedSpellcastingProjection(fMeta, projState);
-          if (fMeta.rules.some(r => r?.key === "ActiveEffectLike" && String(r.mode || "upgrade").toLowerCase() === "upgrade")) {
-            plannedRuleItemsSoFar.push({ rules: fMeta.rules, selectionsMap, itemLevel: fMeta.level || lvl });
-          }
+          registerScalingRuleItem(fMeta.rules, selectionsMap, fMeta.level || lvl);
         }
       }
     }
@@ -3405,20 +3240,107 @@ export async function openNativeBrowserForSpells({ tradition = "", maxRank = 1, 
   }
 }
 
+function extractIndexUuid(e, fallbackPackCollection = "") {
+  return e?.uuid || (fallbackPackCollection && e?._id ? `Compendium.${fallbackPackCollection}.Item.${e._id}` : "");
+}
+
+function extractIndexLevel(e, { fallback = 0, preferRank = false } = {}) {
+  const raw = (preferRank ? e?.rank : undefined)
+    ?? (typeof e?.level === "object" ? e.level?.value : e?.level)
+    ?? (typeof e?.system?.level === "object" ? e.system.level?.value : e?.system?.level)
+    ?? e?.["system.level.value"]
+    ?? fallback;
+  return Number.isFinite(Number(raw)) ? Number(raw) : fallback;
+}
+
+function extractIndexRarity(e) {
+  return normalizeSlug(
+    e?.rarity
+    || e?.traits?.rarity
+    || e?.system?.traits?.rarity
+    || e?.["system.traits.rarity"]
+    || "common"
+  ) || "common";
+}
+
+function collectNormalizedSlugs(sources, { allowSet = null, includeOtherTags = false } = {}) {
+  const out = new Set();
+  const ingest = (raw) => {
+    if (!raw) return;
+    if (typeof raw === "string") {
+      const s = normalizeSlug(raw);
+      if (s && (!allowSet || allowSet.has(s))) out.add(s);
+      return;
+    }
+    if (Array.isArray(raw) || raw instanceof Set || typeof raw[Symbol.iterator] === "function") {
+      for (const v of raw) ingest(v);
+      return;
+    }
+    if (typeof raw === "object") {
+      if ("value" in raw) ingest(raw.value);
+      if (includeOtherTags && "otherTags" in raw) ingest(raw.otherTags);
+      for (const [k, v] of Object.entries(raw)) {
+        if (v !== true || k === "value" || k === "otherTags" || k === "rarity") continue;
+        const s = normalizeSlug(k);
+        if (s && (!allowSet || allowSet.has(s))) out.add(s);
+      }
+    }
+  };
+  for (const src of sources) ingest(src);
+  return Array.from(out);
+}
+
+async function loadWorldAndPackIndex({
+  worldFilter,
+  packFilter,
+  packSort = null,
+  indexFields,
+  entryFilter,
+  buildRecord,
+  logLabel
+}) {
+  const results = [];
+  const seen = new Set();
+  const pushUnique = (rec) => {
+    if (!rec || seen.has(rec.uuid)) return;
+    seen.add(rec.uuid);
+    results.push(rec);
+  };
+
+  for (const item of game.items || []) {
+    if (worldFilter && !worldFilter(item)) continue;
+    pushUnique(buildRecord(item));
+  }
+
+  let packs = Array.from(game.packs || []).filter(packFilter);
+  if (packSort) packs = packs.sort(packSort);
+
+  for (const pack of packs) {
+    try {
+      const idx = await pack.getIndex({ fields: indexFields });
+      for (const e of idx) {
+        if (entryFilter && !entryFilter(e)) continue;
+        pushUnique(buildRecord(e, pack.collection));
+      }
+    } catch (err) {
+      console.warn(`PF2e Awesome GM Utilities | Failed indexing ${logLabel} pack "${pack.collection}":`, err);
+    }
+  }
+
+  return { results, packCount: packs.length };
+}
+
 function buildFeatRecord(e, fallbackPackCollection = "") {
-  const uuid = e?.uuid || (fallbackPackCollection && e?._id ? `Compendium.${fallbackPackCollection}.Item.${e._id}` : "");
+  const uuid = extractIndexUuid(e, fallbackPackCollection);
   if (!uuid || !e?.name) return null;
-  const rawLvl = (typeof e.level === "object" ? e.level?.value : e.level)
-    ?? (typeof e.system?.level === "object" ? e.system.level?.value : e.system?.level)
-    ?? 0;
   return {
     uuid,
     name: String(e.name),
     img: e.img || "systems/pf2e/icons/default-icons/feat.svg",
-    level: Number.isFinite(Number(rawLvl)) ? Number(rawLvl) : 0,
+    level: extractIndexLevel(e, { fallback: 0 }),
     category: e.category || e.featType || e.system?.category || "",
     traits: extractAnyItemTraits(e),
-    rarity: e.rarity || e.system?.traits?.rarity || "common",
+    rarity: extractIndexRarity(e),
     prerequisites: toStringArray(e.prerequisites ?? e.system?.prerequisites?.value ?? e.system?.prerequisites)
       .map(p => (typeof p === "string" ? p : (p?.value || "")))
       .filter(Boolean)
@@ -3484,46 +3406,23 @@ export async function getLightweightFeatIndex() {
     return _featIndexCache;
   }
 
-  const results = [];
-  const seen = new Set();
-
-  // Include World feat items first (homebrew!)
-  for (const item of game.items || []) {
-    if (item.type !== "feat") continue;
-    const rec = buildFeatRecord(item);
-    if (!rec || seen.has(rec.uuid)) continue;
-    seen.add(rec.uuid);
-    results.push(rec);
-  }
-
-  // Lazy pack.getIndex on Item compendiums containing feats (excluding effect/feature packs!)
-  const packs = Array.from(game.packs || []).filter(p => {
-    if (p.documentName !== "Item") return false;
-    const col = String(p.collection || "");
-    const title = String(p.title || p.metadata?.label || "");
-    if (col === "pf2e.feats-srd" || col === "pf2e.feats") return true;
-    if (/effect|condition|action|spell|equipment|hazard|bestiary/i.test(col) || /\beffects?\b/i.test(title)) return false;
-    return /feat/i.test(col) || /\bfeats?\b/i.test(title);
-  });
-
   // Request parent objects (`system.level`, `system.traits`, `system.prerequisites`) so Foundry's
   // server `setProperty` never throws if a mixed pack entry stores a primitive number.
-  const featIndexFields = ["img", "system.level", "system.category", "system.traits", "system.prerequisites"];
-
-  for (const pack of packs) {
-    try {
-      const idx = await pack.getIndex({ fields: featIndexFields });
-      for (const e of idx) {
-        if (e.type !== "feat") continue;
-        const rec = buildFeatRecord(e, pack.collection);
-        if (!rec || seen.has(rec.uuid)) continue;
-        seen.add(rec.uuid);
-        results.push(rec);
-      }
-    } catch (err) {
-      console.warn(`PF2e Awesome GM Utilities | Failed indexing feat pack "${pack.collection}":`, err);
-    }
-  }
+  const { results } = await loadWorldAndPackIndex({
+    worldFilter: item => item.type === "feat",
+    packFilter: (p) => {
+      if (p.documentName !== "Item") return false;
+      const col = String(p.collection || "");
+      const title = String(p.title || p.metadata?.label || "");
+      if (col === "pf2e.feats-srd" || col === "pf2e.feats") return true;
+      if (/effect|condition|action|spell|equipment|hazard|bestiary/i.test(col) || /\beffects?\b/i.test(title)) return false;
+      return /feat/i.test(col) || /\bfeats?\b/i.test(title);
+    },
+    indexFields: ["img", "system.level", "system.category", "system.traits", "system.prerequisites"],
+    entryFilter: e => e.type === "feat",
+    buildRecord: buildFeatRecord,
+    logLabel: "feat"
+  });
 
   // Tier 3 fallback for Feats: silently hydrate PF2e Compendium Browser feat index if pack index lacked traits or prereqs
   const traitRichCount = results.filter(r => r.traits.length > 0).length;
@@ -3566,63 +3465,27 @@ const VALID_SPELL_TRADITIONS = new Set(["arcane", "divine", "occult", "primal"])
  * from any Foundry v14 / PF2e index entry shape (Set, Array, `{ value }`, or boolean-map object).
  */
 function extractSpellTraditions(e) {
-  const out = new Set();
-  const ingest = (raw) => {
-    if (!raw) return;
-    if (typeof raw === "string") {
-      const s = normalizeSlug(raw);
-      if (VALID_SPELL_TRADITIONS.has(s)) out.add(s);
-      return;
-    }
-    if (Array.isArray(raw) || raw instanceof Set) {
-      for (const v of raw) ingest(v);
-      return;
-    }
-    if (typeof raw[Symbol.iterator] === "function") {
-      for (const v of raw) ingest(v);
-      return;
-    }
-    if (typeof raw === "object") {
-      if ("value" in raw) ingest(raw.value);
-      for (const [k, v] of Object.entries(raw)) {
-        const s = normalizeSlug(k);
-        if (v === true && VALID_SPELL_TRADITIONS.has(s)) out.add(s);
-      }
-    }
-  };
-
-  ingest(e?.traditions);
-  ingest(e?.traits?.traditions);
-  ingest(e?.system?.traits?.traditions);
-  ingest(e?.system?.traditions);
-  ingest(e?.["system.traits.traditions"]);
-  ingest(e?.["system.traditions"]);
-  return Array.from(out);
+  return collectNormalizedSlugs([
+    e?.traditions,
+    e?.traits?.traditions,
+    e?.system?.traits?.traditions,
+    e?.system?.traditions,
+    e?.["system.traits.traditions"],
+    e?.["system.traditions"]
+  ], { allowSet: VALID_SPELL_TRADITIONS });
 }
 
 function buildSpellRecord(e, fallbackPackCollection = "") {
-  const uuid = e?.uuid || (fallbackPackCollection && e?._id ? `Compendium.${fallbackPackCollection}.Item.${e._id}` : "");
+  const uuid = extractIndexUuid(e, fallbackPackCollection);
   if (!uuid || !e?.name) return null;
 
   const traits = extractAnyItemTraits(e);
   const traditions = extractSpellTraditions(e);
   const category = normalizeSlug(e?.category || e?.system?.category || e?.["system.category"] || "");
-  const rawRank = e?.rank
-    ?? (typeof e?.level === "object" ? e.level?.value : e?.level)
-    ?? (typeof e?.system?.level === "object" ? e.system.level?.value : e?.system?.level)
-    ?? e?.["system.level.value"]
-    ?? 1;
-  const rank = Number.isFinite(Number(rawRank)) ? Number(rawRank) : 1;
+  const rank = extractIndexLevel(e, { fallback: 1, preferRank: true });
   const isCantrip = Boolean(e?.isCantrip || traits.includes("cantrip") || category === "cantrip");
   const isFocus = Boolean(e?.isFocus || traits.includes("focus") || category === "focus");
   const isRitual = Boolean(e?.isRitual || category === "ritual" || Boolean(e?.system?.ritual));
-  const rarity = normalizeSlug(
-    e?.rarity
-    || e?.traits?.rarity
-    || e?.system?.traits?.rarity
-    || e?.["system.traits.rarity"]
-    || "common"
-  ) || "common";
 
   return {
     uuid,
@@ -3634,7 +3497,7 @@ function buildSpellRecord(e, fallbackPackCollection = "") {
     isRitual,
     traits,
     traditions,
-    rarity
+    rarity: extractIndexRarity(e)
   };
 }
 
@@ -3658,42 +3521,22 @@ export async function getLightweightSpellIndex() {
   }
 
   // Tier 2: Direct lightweight `pack.getIndex` on World items + spell compendiums
-  const results = [];
-  const seen = new Set();
-
-  for (const item of game.items || []) {
-    if (item.type !== "spell") continue;
-    const rec = buildSpellRecord(item);
-    if (!rec || seen.has(rec.uuid)) continue;
-    seen.add(rec.uuid);
-    results.push(rec);
-  }
-
-  const packs = Array.from(game.packs || []).filter(p => {
-    if (p.documentName !== "Item") return false;
-    const col = String(p.collection || "");
-    const title = String(p.title || p.metadata?.label || "");
-    if (col === "pf2e.spells-srd" || col === "pf2e.spells") return true;
-    if (/effect|condition|action|feat|equipment|hazard|bestiary/i.test(col) || /\beffects?\b/i.test(title)) return false;
-    return /spell/i.test(col) || /\bspells?\b/i.test(title);
-  }).sort((a, b) => (b.collection === "pf2e.spells-srd" ? 1 : 0) - (a.collection === "pf2e.spells-srd" ? 1 : 0));
-
-  const spellIndexFields = ["img", "system.level", "system.traits", "system.traditions", "system.category", "system.ritual"];
-
-  for (const pack of packs) {
-    try {
-      const idx = await pack.getIndex({ fields: spellIndexFields });
-      for (const e of idx) {
-        if (e.type !== "spell") continue;
-        const rec = buildSpellRecord(e, pack.collection);
-        if (!rec || seen.has(rec.uuid)) continue;
-        seen.add(rec.uuid);
-        results.push(rec);
-      }
-    } catch (err) {
-      console.warn(`PF2e Awesome GM Utilities | Failed indexing spell pack "${pack.collection}":`, err);
-    }
-  }
+  const { results, packCount } = await loadWorldAndPackIndex({
+    worldFilter: item => item.type === "spell",
+    packFilter: (p) => {
+      if (p.documentName !== "Item") return false;
+      const col = String(p.collection || "");
+      const title = String(p.title || p.metadata?.label || "");
+      if (col === "pf2e.spells-srd" || col === "pf2e.spells") return true;
+      if (/effect|condition|action|feat|equipment|hazard|bestiary/i.test(col) || /\beffects?\b/i.test(title)) return false;
+      return /spell/i.test(col) || /\bspells?\b/i.test(title);
+    },
+    packSort: (a, b) => (b.collection === "pf2e.spells-srd" ? 1 : 0) - (a.collection === "pf2e.spells-srd" ? 1 : 0),
+    indexFields: ["img", "system.level", "system.traits", "system.traditions", "system.category", "system.ritual"],
+    entryFilter: e => e.type === "spell",
+    buildRecord: buildSpellRecord,
+    logLabel: "spell"
+  });
 
   if (results.some(r => r.traditions.length > 0)) {
     results.sort((a, b) => (a.rank - b.rank) || a.name.localeCompare(b.name));
@@ -3717,7 +3560,7 @@ export async function getLightweightSpellIndex() {
   } else {
     console.warn(
       "PF2e Awesome GM Utilities | Spell index loaded 0 spells with traditions.",
-      { packCount: packs.length, totalItems: results.length, sample: results[0] || null }
+      { packCount, totalItems: results.length, sample: results[0] || null }
     );
   }
   return results;
@@ -3753,41 +3596,14 @@ export async function openNativeBrowserForFormulas({ maxLevel = 1 } = {}) {
  * (Set, Array, `{ value, otherTags }`, boolean-map object, or dotted index keys).
  */
 function extractAnyItemTraits(e) {
-  const out = new Set();
-  const ingest = (raw) => {
-    if (!raw) return;
-    if (typeof raw === "string") {
-      const s = normalizeSlug(raw);
-      if (s) out.add(s);
-      return;
-    }
-    if (Array.isArray(raw) || raw instanceof Set) {
-      for (const v of raw) ingest(v);
-      return;
-    }
-    if (typeof raw[Symbol.iterator] === "function") {
-      for (const v of raw) ingest(v);
-      return;
-    }
-    if (typeof raw === "object") {
-      if ("value" in raw) ingest(raw.value);
-      if ("otherTags" in raw) ingest(raw.otherTags);
-      for (const [k, v] of Object.entries(raw)) {
-        if (v === true && k !== "value" && k !== "otherTags" && k !== "rarity") {
-          const s = normalizeSlug(k);
-          if (s) out.add(s);
-        }
-      }
-    }
-  };
-
-  ingest(e?.traits);
-  ingest(e?.system?.traits);
-  ingest(e?.system?.traits?.value);
-  ingest(e?.system?.traits?.otherTags);
-  ingest(e?.["system.traits"]);
-  ingest(e?.["system.traits.value"]);
-  return Array.from(out);
+  return collectNormalizedSlugs([
+    e?.traits,
+    e?.system?.traits,
+    e?.system?.traits?.value,
+    e?.system?.traits?.otherTags,
+    e?.["system.traits"],
+    e?.["system.traits.value"]
+  ], { includeOtherTags: true });
 }
 
 export const FORMULA_CRAFTABLE_TYPES = new Set([
@@ -3801,25 +3617,15 @@ const ALCHEMICAL_CONSUMABLE_CATS = new Set([
 ]);
 
 function buildFormulaRecord(e, fallbackPackCollection = "") {
-  const uuid = e?.uuid || (fallbackPackCollection && e?._id ? `Compendium.${fallbackPackCollection}.Item.${e._id}` : "");
+  const uuid = extractIndexUuid(e, fallbackPackCollection);
   if (!uuid || !e?.name) return null;
 
   const traits = extractAnyItemTraits(e);
   const itemType = normalizeSlug(e?.itemType || e?.type || "");
   const category = normalizeSlug(e?.category || e?.system?.category || e?.["system.category"] || "");
   const group = normalizeSlug(e?.group || e?.system?.group || e?.["system.group"] || "");
-  const rawLvl = (typeof e?.level === "object" ? e.level?.value : e?.level)
-    ?? (typeof e?.system?.level === "object" ? e.system.level?.value : e?.system?.level)
-    ?? e?.["system.level.value"]
-    ?? 0;
-  const level = Number.isFinite(Number(rawLvl)) ? Number(rawLvl) : 0;
-  const rarity = normalizeSlug(
-    e?.rarity
-    || e?.traits?.rarity
-    || e?.system?.traits?.rarity
-    || e?.["system.traits.rarity"]
-    || "common"
-  ) || "common";
+  const level = extractIndexLevel(e, { fallback: 0 });
+  const rarity = extractIndexRarity(e);
 
   const isAlchemical = traits.some(t => ALCHEMICAL_SUBTRAITS.has(t))
     || group === "bomb"
@@ -3871,20 +3677,12 @@ export async function getLightweightFormulaIndex() {
   }
 
   // Tier 2: Direct lightweight `pack.getIndex` on World items + equipment compendiums
-  const results = [];
-  const seen = new Set();
-
-  for (const item of game.items || []) {
-    if (!FORMULA_CRAFTABLE_TYPES.has(item.type)) continue;
-    const rec = buildFormulaRecord(item);
-    if (!rec || seen.has(rec.uuid)) continue;
-    seen.add(rec.uuid);
-    results.push(rec);
-  }
-
-  const allItemPacks = Array.from(game.packs || []).filter(p => p.documentName === "Item");
-  const primaryPacks = allItemPacks
-    .filter(p => {
+  // Request top-level `system.level` & `system.traits` objects (never nested `.value` paths)
+  // so Foundry's server `setProperty` never throws if any pack entry stores a primitive number!
+  const { results, packCount } = await loadWorldAndPackIndex({
+    worldFilter: item => FORMULA_CRAFTABLE_TYPES.has(item.type),
+    packFilter: (p) => {
+      if (p.documentName !== "Item") return false;
       const col = String(p.collection || "");
       const title = String(p.title || p.metadata?.label || "");
       if (col === "pf2e.equipment-srd" || col === "pf2e.equipment") return true;
@@ -3893,34 +3691,13 @@ export async function getLightweightFormulaIndex() {
       if (/\beffects?\b/i.test(title)) return false;
       return /equipment|alchem|consumable|treasure/i.test(col)
         || /equipment|alchem|consumable/i.test(title);
-    })
-    // Prioritize official `pf2e.equipment-srd` first
-    .sort((a, b) => (b.collection === "pf2e.equipment-srd" ? 1 : 0) - (a.collection === "pf2e.equipment-srd" ? 1 : 0));
-
-  // Request top-level `system.level` & `system.traits` objects (never nested `.value` paths)
-  // so Foundry's server `setProperty` never throws if any pack entry stores a primitive number!
-  const indexFields = [
-    "img",
-    "system.level",
-    "system.category",
-    "system.group",
-    "system.traits"
-  ];
-
-  for (const pack of primaryPacks) {
-    try {
-      const idx = await pack.getIndex({ fields: indexFields });
-      for (const e of idx) {
-        if (e.type && !FORMULA_CRAFTABLE_TYPES.has(e.type)) continue;
-        const rec = buildFormulaRecord(e, pack.collection);
-        if (!rec || seen.has(rec.uuid)) continue;
-        seen.add(rec.uuid);
-        results.push(rec);
-      }
-    } catch (err) {
-      console.warn(`PF2e Awesome GM Utilities | Failed indexing equipment pack "${pack.collection}":`, err);
-    }
-  }
+    },
+    packSort: (a, b) => (b.collection === "pf2e.equipment-srd" ? 1 : 0) - (a.collection === "pf2e.equipment-srd" ? 1 : 0),
+    indexFields: ["img", "system.level", "system.category", "system.group", "system.traits"],
+    entryFilter: e => !e.type || FORMULA_CRAFTABLE_TYPES.has(e.type),
+    buildRecord: buildFormulaRecord,
+    logLabel: "equipment"
+  });
 
   if (results.some(r => r.isAlchemical)) {
     results.sort((a, b) => (a.level - b.level) || a.name.localeCompare(b.name));
@@ -3943,7 +3720,7 @@ export async function getLightweightFormulaIndex() {
   } else {
     console.warn(
       "PF2e Awesome GM Utilities | Formula index loaded 0 alchemical items.",
-      { packCount: primaryPacks.length, totalItems: results.length, sample: results[0] || null }
+      { packCount, totalItems: results.length, sample: results[0] || null }
     );
   }
   return results;
@@ -4002,23 +3779,19 @@ export async function getLightweightCoreBuildIndex(itemKey) {
     return _coreBuildIndexCache.get(itemKey);
   }
 
-  const results = [];
-  const seen = new Set();
-
   const buildRec = (e, fallbackPack = "") => {
-    const uuid = e?.uuid || (fallbackPack && e?._id ? `Compendium.${fallbackPack}.Item.${e._id}` : "");
+    const uuid = extractIndexUuid(e, fallbackPack);
     if (!uuid || !e?.name) return null;
     const ancRef = e?.system?.ancestry;
     const ancSlug = typeof ancRef === "string"
       ? normalizeSlug(ancRef)
       : normalizeSlug(ancRef?.slug || ancRef?.name || "");
     const ancName = typeof ancRef === "object" && ancRef?.name ? String(ancRef.name) : "";
-    const rarity = normalizeSlug(e?.system?.traits?.rarity || e?.rarity || "common") || "common";
     return {
       uuid,
       name: String(e.name),
       img: e.img || cfg.defaultImg,
-      rarity,
+      rarity: extractIndexRarity(e),
       traits: extractAnyItemTraits(e),
       ancestrySlug: ancSlug,
       ancestryName: ancName,
@@ -4026,40 +3799,21 @@ export async function getLightweightCoreBuildIndex(itemKey) {
     };
   };
 
-  for (const item of game.items || []) {
-    if (item.type !== cfg.itemType) continue;
-    const rec = buildRec(item);
-    if (!rec || seen.has(rec.uuid)) continue;
-    seen.add(rec.uuid);
-    results.push(rec);
-  }
-
-  const packs = Array.from(game.packs || []).filter(p => {
-    if (p.documentName !== "Item") return false;
-    const col = String(p.collection || "");
-    if (col === cfg.primaryPack) return true;
-    if (/effect|condition|action|spell|feat|equipment|hazard|bestiary|classfeature/i.test(col)) return false;
-    return cfg.packMatch.test(col) || cfg.packMatch.test(String(p.title || p.metadata?.label || ""));
-  }).sort((a, b) => (b.collection === cfg.primaryPack ? 1 : 0) - (a.collection === cfg.primaryPack ? 1 : 0));
-
-  const fields = cfg.itemType === "heritage"
-    ? ["img", "system.traits", "system.ancestry"]
-    : ["img", "system.traits"];
-
-  for (const pack of packs) {
-    try {
-      const idx = await pack.getIndex({ fields });
-      for (const e of idx) {
-        if (e.type !== cfg.itemType) continue;
-        const rec = buildRec(e, pack.collection);
-        if (!rec || seen.has(rec.uuid)) continue;
-        seen.add(rec.uuid);
-        results.push(rec);
-      }
-    } catch (err) {
-      console.warn(`PF2e Awesome GM Utilities | Failed indexing ${cfg.label} pack "${pack.collection}":`, err);
-    }
-  }
+  const { results } = await loadWorldAndPackIndex({
+    worldFilter: item => item.type === cfg.itemType,
+    packFilter: (p) => {
+      if (p.documentName !== "Item") return false;
+      const col = String(p.collection || "");
+      if (col === cfg.primaryPack) return true;
+      if (/effect|condition|action|spell|feat|equipment|hazard|bestiary|classfeature/i.test(col)) return false;
+      return cfg.packMatch.test(col) || cfg.packMatch.test(String(p.title || p.metadata?.label || ""));
+    },
+    packSort: (a, b) => (b.collection === cfg.primaryPack ? 1 : 0) - (a.collection === cfg.primaryPack ? 1 : 0),
+    indexFields: cfg.itemType === "heritage" ? ["img", "system.traits", "system.ancestry"] : ["img", "system.traits"],
+    entryFilter: e => e.type === cfg.itemType,
+    buildRecord: buildRec,
+    logLabel: cfg.label
+  });
 
   results.sort((a, b) => a.name.localeCompare(b.name));
   if (results.length > 0) _coreBuildIndexCache.set(itemKey, results);
@@ -4609,12 +4363,7 @@ export async function applyPlannedLevelChoices(actor, targetLevels, { updateActo
   }
 
   if (Object.keys(actorUpdates).length > 0) {
-    _plannerUpdatingActors.add(actor.id);
-    try {
-      await actor.update(actorUpdates, { [MODULE_ID]: { fromLevelPlanner: true } });
-    } finally {
-      setTimeout(() => _plannerUpdatingActors.delete(actor.id), 1500);
-    }
+    await updateActorFromPlanner(actor, actorUpdates);
   }
 
   // Allow PF2e's native level-up feature grants & Dual Class auto-sync hook to settle
@@ -4645,28 +4394,15 @@ export async function applyPlannedLevelChoices(actor, targetLevels, { updateActo
 
         // Pre-populate any planned PF2e ChoiceSet selections directly on the feat's rules so PF2e
         // auto-applies the chosen sub-feat/skill via native ChoiceSet + GrantItem without re-prompting!
-        // Uses the exact same skip/predicate logic as `extractFeatChoiceSpecs` so flag indices always align.
         const appliedSubNames = [];
         if (planned.choices && typeof planned.choices === "object" && Array.isArray(obj.system?.rules)) {
-          const itemSlugOrName = obj.system?.slug || obj.name || planned.name;
-          const usedFlags = new Set();
-          const currentSelections = {};
-          for (const [k, v] of Object.entries(planned.choices)) {
-            if (v && typeof v === "object" && v.value !== undefined) currentSelections[k] = v.value;
-            else if (typeof v === "string") currentSelections[k] = v;
-          }
-          for (let rIdx = 0; rIdx < obj.system.rules.length; rIdx++) {
-            const r = obj.system.rules[rIdx];
-            if (!r || r.key !== "ChoiceSet") continue;
-            if (r.selection !== undefined && r.selection !== null && r.selection !== "") continue;
-            if (!r.choices) continue;
-            if (!passesLevelPredicate(r.predicate, targetLevel, currentSelections)) continue;
-            if (typeof r.choices === "object" && !Array.isArray(r.choices)) {
-              if (r.choices.ownedItems || r.choices.attacks || r.choices.unarmedAttacks || r.choices.spellcasting) continue;
-            }
-            let fl = getChoiceSetFlag(r, itemSlugOrName, rIdx);
-            if (usedFlags.has(fl)) fl = `${fl}_${rIdx}`;
-            usedFlags.add(fl);
+          const { entries } = collectInteractiveChoiceSetRules(
+            obj.system.rules,
+            obj.system?.slug || obj.name || planned.name,
+            targetLevel,
+            planned.choices
+          );
+          for (const { rule: r, flag: fl } of entries) {
             const savedCh = planned.choices[fl];
             const savedVal = savedCh && typeof savedCh === "object" ? savedCh.value : savedCh;
             if (savedVal !== undefined && savedVal !== null && savedVal !== "") {
@@ -5086,31 +4822,31 @@ export async function inspectLevelRevert(actor, targetLevel) {
   const deletedFeatSlugs = new Set();
   const pushLiveFeat = (lvl, slotKey, groupId, groupLabel, feat) => {
     if (!feat || seenFeatIds.has(feat.id)) return;
-    if (feat.flags?.pf2e?.grantedBy?.id) return; // Granted sub-item; PF2e cascades deletion automatically
+    if (getItemGrantedById(feat)) return; // Granted sub-item; PF2e cascades deletion automatically
     const cat = String(feat.system?.category || "").toLowerCase();
     if (cat === "classfeature" || cat === "ancestryfeature") return;
     const info = levelMap.get(lvl);
     if (!info) return;
 
     seenFeatIds.add(feat.id);
-    const featSlug = normalizeSlug(feat.slug || feat.system?.slug || feat.name);
+    const featSlug = getItemSlug(feat);
     if (featSlug) deletedFeatSlugs.add(featSlug);
 
     const { uuid: sourceUuid, isCustomSnapshot } = resolveReusableSourceUuid(feat, "feat");
-    const fTraits = toStringArray(feat.system?.traits?.value).map(normalizeSlug);
+    const snap = buildFeatSnapshot(feat, { level: Number(feat.system?.level?.value ?? lvl) });
     info.feats.push({
       slotKey,
       groupId,
       groupLabel,
       itemId: feat.id,
-      name: feat.name,
-      img: feat.img || "systems/pf2e/icons/default-icons/feat.svg",
-      level: Number(feat.system?.level?.value ?? lvl),
-      category: feat.system?.category || "",
+      name: snap.name,
+      img: snap.img,
+      level: snap.level,
+      category: snap.category,
       sourceUuid,
       isCustomSnapshot,
-      isDedication: fTraits.includes("dedication") || /\bdedication\b/i.test(feat.name || ""),
-      prerequisites: (feat.system?.prerequisites?.value || []).map(p => p?.value || p).filter(Boolean)
+      isDedication: snap.isDedication,
+      prerequisites: snap.prerequisites
     });
   };
 
@@ -5613,15 +5349,7 @@ export async function revertActorToLevel(actor, targetLevel, options = {}) {
         if (prevSlot?.choices && (!liveChoices || prevSlot.uuid !== (f.sourceUuid || null))) {
           staleChoiceClearPaths.push(`flags.${MODULE_ID}.${PLAN_FLAG_KEY}.levels.${info.level}.feats.${f.slotKey}.choices`);
         }
-        const snapshot = {
-          uuid: f.sourceUuid || null,
-          name: f.name,
-          img: f.img,
-          level: f.level,
-          category: f.category,
-          isDedication: f.isDedication,
-          prerequisites: f.prerequisites
-        };
+        const snapshot = buildFeatSnapshot(f, { uuid: f.sourceUuid || null });
         if (liveChoices) {
           snapshot.choices = liveChoices;
         }
@@ -5632,8 +5360,7 @@ export async function revertActorToLevel(actor, targetLevel, options = {}) {
         touched = true;
       }
       if (staleChoiceClearPaths.length > 0) {
-        const ForcedDeletion = foundry.data.operators.ForcedDeletion;
-        const delOp = globalThis._del ?? (typeof ForcedDeletion === "function" ? new ForcedDeletion() : ForcedDeletion);
+        const delOp = getForcedDeletionOperator();
         const clearPatch = {};
         for (const p of staleChoiceClearPaths) clearPatch[p] = delOp;
         await actor.update(clearPatch);
@@ -5902,12 +5629,7 @@ export async function revertActorToLevel(actor, targetLevel, options = {}) {
     }
   }
 
-  _plannerUpdatingActors.add(actor.id);
-  try {
-    await actor.update(actorUpdates, { [MODULE_ID]: { fromLevelPlanner: true } });
-  } finally {
-    setTimeout(() => _plannerUpdatingActors.delete(actor.id), 1500);
-  }
+  await updateActorFromPlanner(actor, actorUpdates);
 
   // Allow PF2e's native level-down feature cleanup & derived data recalculation to settle
   await new Promise(resolve => setTimeout(resolve, 350));

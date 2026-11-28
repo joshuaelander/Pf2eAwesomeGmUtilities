@@ -121,8 +121,8 @@ function getSelectedCanvasPcActor() {
   return null;
 }
 
-function toggleCharacterCheckerForSelection() {
-  const app = getCharacterChecker();
+function toggleCharacterToolForSelection(getApp) {
+  const app = getApp();
   const selectedPc = getSelectedCanvasPcActor();
   if (app.rendered) {
     if (selectedPc && app._selectedActorId !== selectedPc.id) {
@@ -137,20 +137,12 @@ function toggleCharacterCheckerForSelection() {
   }
 }
 
+function toggleCharacterCheckerForSelection() {
+  toggleCharacterToolForSelection(getCharacterChecker);
+}
+
 function toggleLevelPlannerForSelection() {
-  const app = getLevelPlanner();
-  const selectedPc = getSelectedCanvasPcActor();
-  if (app.rendered) {
-    if (selectedPc && app._selectedActorId !== selectedPc.id) {
-      app.openForActor(selectedPc);
-    } else {
-      app.close();
-    }
-  } else if (selectedPc) {
-    app.openForActor(selectedPc);
-  } else {
-    app.toggle();
-  }
+  toggleCharacterToolForSelection(getLevelPlanner);
 }
 
 function getCharacterChecker() {
@@ -612,12 +604,7 @@ function registerKeybindings() {
     ],
     onDown: () => {
       if (!game.user.isGM) return;
-      const pad = getSoundPad();
-      if (pad.rendered) {
-        pad.close();
-      } else {
-        pad.render({ force: true });
-      }
+      getSoundPad().toggle();
       return true;
     },
     restricted: true,
@@ -767,12 +754,7 @@ function registerSceneControls(controls) {
     visible: true,
     button: true,
     onClick: () => {
-      const pad = getSoundPad();
-      if (pad.rendered) {
-        pad.close();
-      } else {
-        pad.render({ force: true });
-      }
+      getSoundPad().toggle();
     }
   };
 
@@ -1156,11 +1138,7 @@ Hooks.on("renderPlaylistDirectory", (app, html) => {
     title: "Open Music & SFX Sound Pad",
     icon: "fa-solid fa-compact-disc",
     label: "Sound Pad",
-    onClick: () => {
-      const pad = getSoundPad();
-      if (pad.rendered) pad.close();
-      else pad.render({ force: true });
-    }
+    onClick: () => getSoundPad().toggle()
   });
 });
 
@@ -1195,11 +1173,7 @@ Hooks.once("ready", async () => {
   game.pf2eAwesomeGmUtilities.soundPad = {
     get app() { return getSoundPad(); },
     render: (options = { force: true }) => getSoundPad().render(options),
-    toggle: () => {
-      const pad = getSoundPad();
-      if (pad.rendered) pad.close();
-      else pad.render({ force: true });
-    },
+    toggle: () => getSoundPad().toggle(),
     stopAll: () => audioController.stopAll(),
     seek: (seconds) => audioController.seek(seconds),
     skip: (delta) => audioController.skipOffset(delta),

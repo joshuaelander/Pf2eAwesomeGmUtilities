@@ -634,7 +634,7 @@ export const PF2E_CONDITIONS = [
 /* ------------------------------------------------------------------------- */
 
 /** GM Core Table 2-6 & 2-7: Encounter Threat Budgets & Creature/Hazard XP */
-export const ENCOUNTER_BUDGETS = [
+const ENCOUNTER_BUDGETS = [
   { key: "trivial", label: "Trivial", baseXp: 40, perPc: 10, cls: "sev-trivial" },
   { key: "low", label: "Low", baseXp: 60, perPc: 15, cls: "sev-low" },
   { key: "moderate", label: "Moderate", baseXp: 80, perPc: 20, cls: "sev-moderate" },

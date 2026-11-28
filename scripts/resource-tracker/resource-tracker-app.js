@@ -186,7 +186,7 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
     }
 
     // Enriched trackers for template
-    const trackers = filtered.map((t, index) => {
+    const trackers = filtered.map((t) => {
       const theme = COLOR_THEMES[t.color] || COLOR_THEMES.gold;
 
       // Linked player character

@@ -80,6 +80,14 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return super.render(options);
   }
 
+  toggle() {
+    if (this.rendered) {
+      this.close();
+    } else {
+      this.render({ force: true });
+    }
+  }
+
   /* ------------------------------------------------------------------------- */
   /* Data Context Preparation                                                  */
   /* ------------------------------------------------------------------------- */

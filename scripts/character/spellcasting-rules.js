@@ -11,56 +11,37 @@
  * Shared by both `character-checker-engine.js` and `level-planner-engine.js` with zero circular imports.
  */
 
-export const VARIANT_RULES_MODULE_ID = "pf2e-awesome-variant-rules";
+import {
+  ABILITY_LABELS,
+  CASTING_TYPE_LABELS,
+  TRADITION_LABELS,
+  VARIANT_RULES_MODULE_ID,
+  capitalize,
+  getItemGrantedById,
+  getItemRuleSelectionsMap,
+  getItemSlug,
+  getItemSourceUuid,
+  normalizeSlug,
+  stripFeatDescriptionBody,
+  unwrapStringValue
+} from "./pf2e-helpers.js";
 
-export const ABILITY_LABELS = {
-  str: "STR",
-  dex: "DEX",
-  con: "CON",
-  int: "INT",
-  wis: "WIS",
-  cha: "CHA"
-};
-
-export const TRADITION_LABELS = {
-  arcane: "Arcane",
-  divine: "Divine",
-  occult: "Occult",
-  primal: "Primal"
-};
-
-export const CASTING_TYPE_LABELS = {
-  prepared: "Prepared",
-  spontaneous: "Spontaneous",
-  innate: "Innate",
-  focus: "Focus"
+export {
+  ABILITY_LABELS,
+  CASTING_TYPE_LABELS,
+  TRADITION_LABELS,
+  VARIANT_RULES_MODULE_ID,
+  capitalize,
+  getItemSlug,
+  normalizeSlug
 };
 
 export const SPELLBOOK_CLASS_SLUGS = new Set(["wizard", "witch", "magus"]);
 export const SPELLBOOK_ARCHETYPE_SLUGS = new Set(["wizard", "witch", "magus", "hedge-mage"]);
 
 /* ------------------------------------------------------------------------- */
-/* 1. SHARED PURE NORMALIZATION & ITEM HELPERS                               */
+/* 1. SHARED PURE SPELLCASTING HELPERS                                       */
 /* ------------------------------------------------------------------------- */
-
-export function normalizeSlug(val) {
-  if (!val) return "";
-  return String(val)
-    .toLowerCase()
-    .trim()
-    .replace(/['’]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
-export function getItemSlug(item) {
-  return normalizeSlug(item?.slug || item?.system?.slug || item?.name || "");
-}
-
-export function capitalize(str) {
-  if (!str) return "";
-  return str.charAt(0).toUpperCase() + str.slice(1);
-}
 
 /**
  * Checks if a feat with any of the provided slugs exists on the actor.
@@ -74,7 +55,7 @@ export function actorHasFeatSlug(actor, slugs) {
 /**
  * Finds the first matching feat document on the actor by predicate.
  */
-export function findActorFeat(actor, predicate) {
+function findActorFeat(actor, predicate) {
   return (actor.itemTypes?.feat || []).find(predicate) || null;
 }
 
@@ -99,13 +80,51 @@ export function formatSlotsSummary(slots) {
   return parts.length > 0 ? parts.join(" · ") : "Cantrips only";
 }
 
-export function countTotalLeveledSlots(slots) {
+function countTotalLeveledSlots(slots) {
   let total = 0;
   for (let r = 1; r <= 10; r++) {
     total += Number(slots?.[r] || 0);
   }
   return total;
 }
+
+/** Shared focus-feat slug tables & generic focus regexes (single source of truth across detection & auto-spell discovery) */
+const CHAMPION_DEVOTION_SLUGS = [
+  "devotion-spells", "lay-on-hands", "touch-of-corruption", "touch-of-the-void", "touch-of-void",
+  "shields-of-the-spirit", "litany-against-wrath", "litany-against-sloth", "litany-of-depravity",
+  "litany-of-righteousness", "litany-of-self-interest", "litany-of-warding", "unimpeded-step"
+];
+const CHAMPION_DOMAIN_SLUGS = [
+  "deitys-domain", "deity-s-domain", "advanced-deitys-domain", "advanced-deity-s-domain"
+];
+const CLERIC_DOMAIN_SLUGS = ["domain-initiate", "expanded-domain-initiate", "advanced-domain"];
+const BARD_NON_GRANT_EXCLUSIONS = [
+  "martial-performance", "courageous-advance", "courageous-assault", "courageous-onslaught",
+  "harmonize", "melodious-spell", "triumphant-inspiration", "accompany", "eclectic-skill",
+  "inspirational-focus", "warrior", "maestro", "enigma", "polymath", "zoophonia", "muses-whispers", "muse-s-whispers"
+];
+const BARD_COMPOSITION_SLUGS = [
+  "composition-spells", "counter-performance", "courageous-anthem", "inspire-courage",
+  "lingering-composition", "hymn-of-healing", "uplifting-overture", "dirge-of-doom",
+  "house-of-imaginary-walls", "soothing-ballad", "ode-to-ouroboros", "allegro",
+  "fatal-aria", "symphony-of-the-unfettered-heart", "rallying-anthem", "song-of-strength",
+  "fortissimo-composition", "triple-time", "song-of-marching", "soothing-mists",
+  "inspire-defense", "inspire-heroics"
+];
+const MONK_QI_SLUGS = [
+  "qi-spells", "ki-strike", "inner-upheaval", "ki-rush", "qi-rush", "wholeness-of-body",
+  "harmonize-self", "abundant-step", "wind-jump", "quivering-palm", "ki-blast", "qi-blast",
+  "ki-form", "qi-form", "wronged-monks-wrath", "medusas-wrath", "ki-cutting-sight", "golden-body"
+];
+const RANGER_WARDEN_SLUGS = [
+  "warden-spells", "initiate-warden", "advanced-warden", "masterful-warden", "peerless-warden",
+  "gravity-weapon", "heal-companion", "magic-hide", "snare-hopping", "animal-feature",
+  "soothing-mist", "terrain-transposition", "ephemeral-tracking", "enlarge-companion",
+  "hunters-vision", "hunter-s-vision"
+];
+const GENERIC_FOCUS_EXCLUSIONS_RE = /(?:^|-)(?:focus|wellspring|refocus|desperate-prayer|psi-strikes|psychic-dedication|conscious-mind|subconscious-mind|mercy|affliction-mercy|cruelty|covenant|order-explorer|martial-performance|storm-born|druidic-order|elementalist-dedication|expanded-elemental-magic|elemental-familiar|burning-spell|dousing-spell|current-spell|rockslide-spell|reverberating-spell|wind-tossed-spell|redirect-elements|metabolize-element)(?:$|-)|-(?:order|bloodline|mystery|patron|muse)$|^school-of-/;
+const GENERIC_FOCUS_GRANT_RE = /(?:you\s+(?:gain|learn|receive)|grants?\s+you|you\s+can\s+cast)\s+(?:the\s+)?[^.<]{0,80}\b(?:focus\s+spell|focus\s+pool)\b/i;
+const GENERIC_FOCUS_NEGATION_RE = /(?:don't|do\s+not)\s+(?:gain|learn|receive)[^.<]{0,60}\b(?:focus|order|composition)\b/i;
 
 /* ------------------------------------------------------------------------- */
 /* 2. CLASS ARCHETYPE & SUBCLASS RECOGNITION HELPERS                         */
@@ -189,7 +208,7 @@ function isElementalistClassFeature(feat) {
 /**
  * Detects whether an actor has taken the PF2e Elementalist class archetype (Rage of Elements / Secrets of Magic).
  */
-export function hasElementalistArchetype(feats, featSlugs) {
+function hasElementalistArchetype(feats, featSlugs) {
   if (
     featSlugs.has("elementalist")
     || featSlugs.has("elementalist-dedication")
@@ -210,7 +229,7 @@ export function hasElementalistArchetype(feats, featSlugs) {
  *  - Their chosen Wizard Elemental School (`air`|`earth`|`fire`|`metal`|`water`|`wood`) or Universalist override
  *  - Whether a Storm Order Druid explicitly opted into the Updraft swap
  */
-export function detectElementalistConfig(actor, feats = null, featSlugs = null) {
+function detectElementalistConfig(actor, feats = null, featSlugs = null) {
   const allFeats = Array.isArray(feats) ? feats : (actor?.itemTypes?.feat || []);
   const slugs = featSlugs instanceof Set ? featSlugs : new Set(allFeats.map(getItemSlug));
   const hasElementalist = hasElementalistArchetype(allFeats, slugs);
@@ -229,11 +248,10 @@ export function detectElementalistConfig(actor, feats = null, featSlugs = null) 
 
   const baseElemFeatures = allFeats.filter(isElementalistClassFeature);
   const baseElemIds = new Set(baseElemFeatures.map(f => f.id).filter(Boolean));
-  const grantedChildren = allFeats.filter(f =>
-    !baseElemIds.has(f.id)
-    && f.flags?.pf2e?.grantedBy?.id
-    && baseElemIds.has(f.flags.pf2e.grantedBy.id)
-  );
+  const grantedChildren = allFeats.filter(f => {
+    const gBy = getItemGrantedById(f);
+    return !baseElemIds.has(f.id) && gBy && baseElemIds.has(gBy);
+  });
   const elementalFeatures = [...baseElemFeatures, ...grantedChildren];
 
   let wizardElement = "";
@@ -253,9 +271,7 @@ export function detectElementalistConfig(actor, feats = null, featSlugs = null) 
       return;
     }
 
-    const str = typeof rawVal === "string"
-      ? rawVal.trim()
-      : (typeof rawVal?.value === "string" ? rawVal.value.trim() : "");
+    const str = unwrapStringValue(rawVal).trim();
     if (!str) return;
     const lower = str.toLowerCase();
 
@@ -447,7 +463,7 @@ function resolveElementalistTradition(actor, dualInfo, primarySlug) {
  * (where Elemental Magic's chosen element overrides any un-deleted standard Arcane School),
  * while excluding Unified Magical Theory / Universalist Wizards.
  */
-export function hasWizardArcaneSchool(feats, featSlugs, actor = null) {
+function hasWizardArcaneSchool(feats, featSlugs, actor = null) {
   const elemCfg = detectElementalistConfig(actor, feats, featSlugs);
   const isUnified = featSlugs.has("school-of-unified-magical-theory")
     || featSlugs.has("universalist")
@@ -479,7 +495,7 @@ export function hasWizardArcaneSchool(feats, featSlugs, actor = null) {
  * @param {{ bonusPerRank?: number, hasTenthFeat?: boolean, includeTenth?: boolean }} [options]
  * @returns {Record<number, number>}
  */
-export function buildFullCasterSlots(level, maxPerRank, { bonusPerRank = 0, hasTenthFeat = false, includeTenth = true } = {}) {
+function buildFullCasterSlots(level, maxPerRank, { bonusPerRank = 0, hasTenthFeat = false, includeTenth = true } = {}) {
   const slots = {};
   for (let r = 1; r <= 9; r++) {
     const unlockLvl = r * 2 - 1;
@@ -498,7 +514,7 @@ export function buildFullCasterSlots(level, maxPerRank, { bonusPerRank = 0, hasT
 /**
  * Animist Apparition spontaneous slots (1 per unlocked rank 1-9, plus 10th at L19 via Supreme Incarnation).
  */
-export function buildAnimistApparitionSlots(level) {
+function buildAnimistApparitionSlots(level) {
   const slots = {};
   const maxRank = Math.min(9, Math.ceil(level / 2));
   for (let r = 1; r <= 9; r++) {
@@ -511,7 +527,7 @@ export function buildAnimistApparitionSlots(level) {
 /**
  * Battle Harbinger (Cleric class archetype, Divine Mysteries) bounded spell slot progression.
  */
-export function buildBattleHarbingerSlots(level) {
+function buildBattleHarbingerSlots(level) {
   const slots = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0 };
   if (level <= 1) {
     slots[1] = 1;
@@ -537,7 +553,7 @@ export function buildBattleHarbingerSlots(level) {
 /**
  * Standard Multiclass / Free Archetype spellcasting slots (Basic / Expert / Master + optional Breadth).
  */
-export function buildArchetypeSlots(level, { hasBasic = false, hasExpert = false, hasMaster = false, hasBreadth = false } = {}) {
+function buildArchetypeSlots(level, { hasBasic = false, hasExpert = false, hasMaster = false, hasBreadth = false } = {}) {
   const slots = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0 };
   if (hasBasic) {
     if (level >= 4) slots[1] = 1;
@@ -574,7 +590,7 @@ export function buildArchetypeSlots(level, { hasBasic = false, hasExpert = false
 /**
  * Class spellcasting metadata registry for all official PF2e spellcasting classes.
  */
-export const CLASS_SPELLCASTING_DEFS = {
+const CLASS_SPELLCASTING_DEFS = {
   wizard: {
     className: "Wizard",
     castingType: "prepared",
@@ -727,7 +743,7 @@ export const CLASS_SPELLCASTING_DEFS = {
 /**
  * Known Multiclass & Spellcasting Archetype metadata.
  */
-export const ARCHETYPE_SPELLCASTING_DEFS = {
+const ARCHETYPE_SPELLCASTING_DEFS = {
   wizard: {
     label: "Wizard Archetype",
     dedicationSlugs: ["wizard-dedication"],
@@ -738,8 +754,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "prepared",
     tradition: "arcane",
     ability: "int",
-    cantrips: 2,
-    bounded: false
+    cantrips: 2
   },
   cleric: {
     label: "Cleric Archetype",
@@ -751,8 +766,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "prepared",
     tradition: "divine",
     ability: "wis",
-    cantrips: 2,
-    bounded: false
+    cantrips: 2
   },
   druid: {
     label: "Druid Archetype",
@@ -764,8 +778,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "prepared",
     tradition: "primal",
     ability: "wis",
-    cantrips: 2,
-    bounded: false
+    cantrips: 2
   },
   witch: {
     label: "Witch Archetype",
@@ -777,8 +790,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "prepared",
     tradition: null,
     ability: "int",
-    cantrips: 2,
-    bounded: false
+    cantrips: 2
   },
   bard: {
     label: "Bard Archetype",
@@ -790,8 +802,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "spontaneous",
     tradition: "occult",
     ability: "cha",
-    cantrips: 2,
-    bounded: false
+    cantrips: 2
   },
   sorcerer: {
     label: "Sorcerer Archetype",
@@ -803,8 +814,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "spontaneous",
     tradition: null,
     ability: "cha",
-    cantrips: 2,
-    bounded: false
+    cantrips: 2
   },
   oracle: {
     label: "Oracle Archetype",
@@ -816,8 +826,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "spontaneous",
     tradition: "divine",
     ability: "cha",
-    cantrips: 2,
-    bounded: false
+    cantrips: 2
   },
   psychic: {
     label: "Psychic Archetype",
@@ -829,8 +838,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "spontaneous",
     tradition: "occult",
     ability: null,
-    cantrips: 1,
-    bounded: false
+    cantrips: 1
   },
   animist: {
     label: "Animist Archetype",
@@ -842,8 +850,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "prepared",
     tradition: "divine",
     ability: "wis",
-    cantrips: 2,
-    bounded: false
+    cantrips: 2
   },
   magus: {
     label: "Magus Archetype",
@@ -855,8 +862,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "prepared",
     tradition: "arcane",
     ability: "int",
-    cantrips: 2,
-    bounded: false
+    cantrips: 2
   },
   summoner: {
     label: "Summoner Archetype",
@@ -868,8 +874,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "spontaneous",
     tradition: null,
     ability: "cha",
-    cantrips: 2,
-    bounded: false
+    cantrips: 2
   },
   necromancer: {
     label: "Necromancer Archetype",
@@ -881,8 +886,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "prepared",
     tradition: "occult",
     ability: "int",
-    cantrips: 2,
-    bounded: false
+    cantrips: 2
   },
   captivator: {
     label: "Captivator Archetype",
@@ -894,8 +898,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "innate",
     tradition: "occult",
     ability: "cha",
-    cantrips: 2,
-    bounded: false
+    cantrips: 2
   },
   "cathartic-mage": {
     label: "Cathartic Mage Archetype",
@@ -907,8 +910,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "spontaneous",
     tradition: null,
     ability: "cha",
-    cantrips: 1,
-    bounded: false
+    cantrips: 1
   },
   "eldritch-researcher": {
     label: "Eldritch Researcher Archetype",
@@ -920,8 +922,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "spontaneous",
     tradition: "occult",
     ability: "int",
-    cantrips: 1,
-    bounded: false
+    cantrips: 1
   },
   "hedge-mage": {
     label: "Hedge Mage Archetype",
@@ -934,8 +935,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     tradition: null, // Chosen via skill: Arcana/Nature/Occultism/Religion
     ability: null,   // INT or WIS
     allowedAbilities: ["int", "wis"],
-    cantrips: 2,     // Keepsake holds 4 common cantrips; prepares 2 daily
-    bounded: false
+    cantrips: 2      // Keepsake holds 4 common cantrips; prepares 2 daily
   },
   "eldritch-archer": {
     label: "Eldritch Archer Archetype",
@@ -947,8 +947,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "spontaneous",
     tradition: null,
     ability: "cha",
-    cantrips: 1,
-    bounded: false
+    cantrips: 1
   },
   "beast-gunner": {
     label: "Beast Gunner Archetype",
@@ -960,8 +959,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "spontaneous",
     tradition: null,
     ability: "cha",
-    cantrips: 1,
-    bounded: false
+    cantrips: 1
   },
   "rivethun-involutionist": {
     label: "Rivethun Involutionist Archetype",
@@ -973,8 +971,7 @@ export const ARCHETYPE_SPELLCASTING_DEFS = {
     castingType: "spontaneous",
     tradition: "divine",
     ability: "wis",
-    cantrips: 2,
-    bounded: false
+    cantrips: 2
   }
 };
 
@@ -1083,7 +1080,7 @@ export function computeExpectedSlotsForSourceAtLevel(src, level, { projectAllArc
  * Inspects an actor's embedded feats/features to detect dynamic tradition (Sorcerer/Witch/Summoner)
  * or spellcasting ability (Psychic).
  */
-export function detectDynamicTradition(actor, hintKeywords = []) {
+function detectDynamicTradition(actor, hintKeywords = []) {
   const feats = actor.itemTypes?.feat || [];
   const candidates = [];
 
@@ -1108,12 +1105,9 @@ export function detectDynamicTradition(actor, hintKeywords = []) {
 
   for (const feat of candidates) {
     // Check PF2e ChoiceSet rule selections on the feat first (e.g., Monk Qi Spells, Witch Patron, Sorcerer Bloodline)
-    const selections = feat.flags?.pf2e?.rulesSelections;
-    if (selections && typeof selections === "object") {
-      for (const val of Object.values(selections)) {
-        const sVal = String(val || "").toLowerCase();
-        if (["arcane", "divine", "occult", "primal"].includes(sVal)) return sVal;
-      }
+    for (const val of Object.values(getItemRuleSelectionsMap(feat))) {
+      const sVal = unwrapStringValue(val).toLowerCase();
+      if (["arcane", "divine", "occult", "primal"].includes(sVal)) return sVal;
     }
 
     const slug = getItemSlug(feat);
@@ -1144,7 +1138,7 @@ export function detectDynamicTradition(actor, hintKeywords = []) {
   return null;
 }
 
-export function detectPsychicAbility(actor) {
+function detectPsychicAbility(actor) {
   const feats = actor.itemTypes?.feat || [];
   for (const feat of feats) {
     const slug = getItemSlug(feat);
@@ -1158,11 +1152,11 @@ export function detectPsychicAbility(actor) {
 
 /**
  * Dynamically detects tradition & spellcasting key attribute from a spellcasting archetype's
- * dedication feat (`flags.pf2e.rulesSelections`, `ChoiceSet` rules, item title, or `rollOptions`),
+ * dedication feat (`flags.pf2e/system.rulesSelections`, `ChoiceSet` rules, item title, or `rollOptions`),
  * including skill-to-tradition mappings (`arcana`->`arcane`, `nature`->`primal`, `occultism`->`occult`,
  * `religion`->`divine`) and multi-ability choices (e.g. Hedge Mage INT or WIS).
  */
-export function detectArchetypeChoiceTraditionAndAbility(actor, featSlugsToCheck = [], allowedAbilities = null) {
+function detectArchetypeChoiceTraditionAndAbility(actor, featSlugsToCheck = [], allowedAbilities = null) {
   const feats = actor.itemTypes?.feat || [];
   const slugSet = new Set(featSlugsToCheck.map(normalizeSlug));
   const skillToTrad = {
@@ -1188,10 +1182,7 @@ export function detectArchetypeChoiceTraditionAndAbility(actor, featSlugsToCheck
   let ability = "";
 
   const inspectToken = (raw) => {
-    if (!raw) return;
-    const str = typeof raw === "string"
-      ? raw
-      : (typeof raw?.value === "string" ? raw.value : "");
+    const str = unwrapStringValue(raw);
     if (!str) return;
     const lower = str.toLowerCase().trim();
     if (!tradition && skillToTrad[lower]) tradition = skillToTrad[lower];
@@ -1212,14 +1203,7 @@ export function detectArchetypeChoiceTraditionAndAbility(actor, featSlugsToCheck
 
   for (const feat of feats) {
     if (!slugSet.has(getItemSlug(feat))) continue;
-    const sels = feat.flags?.pf2e?.rulesSelections;
-    if (sels && typeof sels === "object") {
-      for (const val of Object.values(sels)) inspectToken(val);
-    }
-    const rules = Array.isArray(feat.system?.rules) ? feat.system.rules : [];
-    for (const r of rules) {
-      if (r?.key === "ChoiceSet") inspectToken(r.selection);
-    }
+    for (const val of Object.values(getItemRuleSelectionsMap(feat))) inspectToken(val);
     const paren = String(feat.name || "").match(/\(([^)]+)\)/);
     if (paren) inspectToken(paren[1]);
   }
@@ -1847,7 +1831,7 @@ export function detectExpectedSpellcastingSources(actor, level, dualInfo) {
  * Necromancer Grave Spells), Multiclass / Free Archetype focus feats, and a generic
  * fallback for any other focus-spell-granting feat on the Feats tab.
  */
-export function detectFocusSpellcastingSources(actor, level, dualInfo, primarySlug, feats, featSlugs) {
+function detectFocusSpellcastingSources(actor, level, dualInfo, primarySlug, feats, featSlugs) {
   const focusSources = [];
   const coveredFeatIds = new Set();
   const focusRank = Math.min(10, Math.ceil(level / 2));
@@ -1911,14 +1895,9 @@ export function detectFocusSpellcastingSources(actor, level, dualInfo, primarySl
   // --- A. Class-Based Focus Spellcasting (Primary Class OR Dual Class) ---
 
   // 1. Champion: Devotion Spells (Lay on Hands / Touch of the Void / Shields of the Spirit / Domains / Litanies)
-  const champFocusFeats = matchFeats([
-    "devotion-spells", "lay-on-hands", "touch-of-corruption", "touch-of-the-void", "touch-of-void",
-    "shields-of-the-spirit", "deitys-domain", "deity-s-domain", "advanced-deitys-domain", "advanced-deity-s-domain",
-    "litany-against-wrath", "litany-against-sloth", "litany-of-depravity", "litany-of-righteousness",
-    "litany-of-self-interest", "litany-of-warding", "unimpeded-step"
-  ]);
+  const champFocusFeats = matchFeats([...CHAMPION_DEVOTION_SLUGS, ...CHAMPION_DOMAIN_SLUGS]);
   if (hasClassOrDual("champion") || featSlugs.has("devotion-spells")) {
-    const extraChampDomains = matchFeats(["domain-initiate", "expanded-domain-initiate", "advanced-domain"]);
+    const extraChampDomains = matchFeats(CLERIC_DOMAIN_SLUGS);
     const extraCount = champFocusFeats.filter(f => getItemSlug(f) !== "devotion-spells").length + extraChampDomains.length;
     const expectedCount = Math.max(1, 1 + extraCount);
     // Avoid overcounting when both `devotion-spells` AND `lay-on-hands` feat exist for the 1st-level spell
@@ -1961,15 +1940,8 @@ export function detectFocusSpellcastingSources(actor, level, dualInfo, primarySl
   }
 
   // 3. Bard: Composition Spells (Counter Performance + Courageous Anthem + Muse / Composition Focus Feats)
-  matchFeats(["martial-performance", "courageous-advance", "courageous-assault", "courageous-onslaught", "harmonize", "melodious-spell", "triumphant-inspiration", "accompany", "inspirational-focus"]);
-  const bardFocusFeats = matchFeats([
-    "composition-spells", "counter-performance", "courageous-anthem", "inspire-courage",
-    "lingering-composition", "hymn-of-healing", "uplifting-overture", "dirge-of-doom",
-    "house-of-imaginary-walls", "soothing-ballad", "ode-to-ouroboros", "allegro",
-    "fatal-aria", "symphony-of-the-unfettered-heart", "rallying-anthem", "song-of-strength",
-    "fortissimo-composition", "triple-time", "song-of-marching", "soothing-mists",
-    "inspire-defense", "inspire-heroics"
-  ]);
+  matchFeats(BARD_NON_GRANT_EXCLUSIONS);
+  const bardFocusFeats = matchFeats(BARD_COMPOSITION_SLUGS);
   if (hasClassOrDual("bard") || featSlugs.has("composition-spells")) {
     const baseSkip = new Set(["composition-spells", "counter-performance", "courageous-anthem", "inspire-courage"]);
     const bonusFeats = bardFocusFeats.filter(f => !baseSkip.has(getItemSlug(f))).length;
@@ -1991,7 +1963,7 @@ export function detectFocusSpellcastingSources(actor, level, dualInfo, primarySl
 
   // 4. Cleric: Domain Spells (only when Domain Initiate / Expanded Domain Initiate / Advanced Domain present)
   if (hasClassOrDual("cleric")) {
-    const clericDomainFeats = matchFeats(["domain-initiate", "expanded-domain-initiate", "advanced-domain"]);
+    const clericDomainFeats = matchFeats(CLERIC_DOMAIN_SLUGS);
     if (clericDomainFeats.length > 0) {
       pushFocusSource({
         key: `focus:cleric:${classSourceKind("cleric")}`,
@@ -2031,7 +2003,7 @@ export function detectFocusSpellcastingSources(actor, level, dualInfo, primarySl
     const hasPrimaryUntamed = feats.some(f => {
       const s = getItemSlug(f);
       if (s !== "untamed-order" && s !== "wild-order") return false;
-      const gBy = f.flags?.pf2e?.grantedBy?.id;
+      const gBy = getItemGrantedById(f);
       return !(gBy && orderExplorerIds.has(gBy));
     });
     const extraUntamedForm = !hasPrimaryUntamed && (featSlugs.has("untamed-form") || featSlugs.has("wild-shape")) ? 1 : 0;
@@ -2198,13 +2170,7 @@ export function detectFocusSpellcastingSources(actor, level, dualInfo, primarySl
   }
 
   // 13. Monk: Qi / Ki Spells (opt-in via Monk class feats)
-  const monkQiSlugs = [
-    "qi-spells", "ki-strike", "inner-upheaval", "ki-rush", "qi-rush", "wholeness-of-body",
-    "harmonize-self", "abundant-step", "wind-jump", "quivering-palm", "ki-blast", "qi-blast",
-    "ki-form", "qi-form", "wronged-monks-wrath", "medusas-wrath", "ki-cutting-sight",
-    "golden-body"
-  ];
-  const monkQiFeats = matchFeats(monkQiSlugs);
+  const monkQiFeats = matchFeats(MONK_QI_SLUGS);
   if (monkQiFeats.length > 0) {
     const isMonkClass = hasClassOrDual("monk");
     const qiTrad = detectDynamicTradition(actor, ["qi", "ki", "monk", "inner-upheaval"]);
@@ -2224,13 +2190,7 @@ export function detectFocusSpellcastingSources(actor, level, dualInfo, primarySl
   }
 
   // 14. Ranger: Warden Spells (opt-in via Ranger class feats)
-  const rangerWardenSlugs = [
-    "warden-spells", "initiate-warden", "advanced-warden", "masterful-warden", "peerless-warden",
-    "gravity-weapon", "heal-companion", "magic-hide", "snare-hopping", "animal-feature",
-    "soothing-mist", "terrain-transposition", "ephemeral-tracking", "enlarge-companion",
-    "hunters-vision", "hunter-s-vision"
-  ];
-  const rangerWardenFeats = matchFeats(rangerWardenSlugs);
+  const rangerWardenFeats = matchFeats(RANGER_WARDEN_SLUGS);
   if (rangerWardenFeats.length > 0) {
     const isRangerClass = hasClassOrDual("ranger");
     pushFocusSource({
@@ -2321,7 +2281,7 @@ export function detectFocusSpellcastingSources(actor, level, dualInfo, primarySl
     {
       key: "focus:archetype:cleric",
       classSlug: "cleric",
-      slugs: ["domain-initiate", "expanded-domain-initiate", "advanced-domain"],
+      slugs: CLERIC_DOMAIN_SLUGS,
       title: "Cleric Archetype Domain Spells",
       entryName: "Domain Spells (Archetype)",
       tradition: "divine",
@@ -2391,10 +2351,6 @@ export function detectFocusSpellcastingSources(actor, level, dualInfo, primarySl
 
   // --- C. Generic Fallback Scanner for ANY Other Focus-Spell-Granting Feat/Archetype ---
   // Catches Shadowdancer, Time Mage, Soul Warden, Beastmaster, Elementalist focus feats, Psychic focus feats, homebrew, etc.
-  const refocusOrPassiveExclusions = /(?:^|-)(?:focus|wellspring|refocus|desperate-prayer|psi-strikes|psychic-dedication|conscious-mind|subconscious-mind|mercy|affliction-mercy|cruelty|covenant|order-explorer|martial-performance|storm-born|druidic-order|elementalist-dedication|expanded-elemental-magic|elemental-familiar|burning-spell|dousing-spell|current-spell|rockslide-spell|reverberating-spell|wind-tossed-spell|redirect-elements|metabolize-element)(?:$|-)|-(?:order|bloodline|mystery|patron|muse)$|^school-of-/;
-  const focusGrantRegex = /(?:you\s+(?:gain|learn|receive)|grants?\s+you|you\s+can\s+cast)\s+(?:the\s+)?[^.<]{0,80}\b(?:focus\s+spell|focus\s+pool)\b/i;
-
-  // Fallback tradition for Elementalist focus feats that reference "your spellcasting tradition" instead of naming arcane/primal
   const elementalistFallbackTrad = hasElementalist
     ? resolveElementalistTradition(actor, dualInfo, primarySlug)
     : "";
@@ -2403,11 +2359,11 @@ export function detectFocusSpellcastingSources(actor, level, dualInfo, primarySl
     if (coveredFeatIds.has(feat.id)) continue;
     if (isElementalistClassFeature(feat)) continue;
     const slug = getItemSlug(feat);
-    if (refocusOrPassiveExclusions.test(slug)) continue;
+    if (GENERIC_FOCUS_EXCLUSIONS_RE.test(slug)) continue;
 
     const desc = String(feat.system?.description?.value || "");
-    if (!focusGrantRegex.test(desc)) continue;
-    if (/(?:don't|do\s+not)\s+(?:gain|learn|receive)[^.<]{0,60}\b(?:focus|order|composition)\b/i.test(desc)) continue;
+    if (!GENERIC_FOCUS_GRANT_RE.test(desc)) continue;
+    if (GENERIC_FOCUS_NEGATION_RE.test(desc)) continue;
 
     const tradMatch = desc.match(/\b(arcane|divine|occult|primal)\b/i);
     let detectedTrad = tradMatch ? tradMatch[1].toLowerCase() : "";
@@ -2536,7 +2492,7 @@ export function detectClericDivineFontChoice(actor, feats = null, featSlugs = nu
 /**
  * Checks whether an embedded feat/classfeature is a Psychic Conscious Mind subclass feature.
  */
-export function isPsychicConsciousMindFeat(feat) {
+function isPsychicConsciousMindFeat(feat) {
   if (!feat) return false;
   const slug = getItemSlug(feat);
   if (slug === "conscious-mind") return false;
@@ -2669,7 +2625,7 @@ function resolveSyncSpellMeta(rawUuid, fallbackLabel = "") {
     name = /^[A-Za-z0-9]{16}$/.test(lastSeg) ? "Spell" : lastSeg;
   }
 
-  return { uuid: canonicalUuid, rawUuid: cleanUuid, name, img, isCantrip, isFocus, baseRank };
+  return { uuid: canonicalUuid, name, img, isCantrip, isFocus, baseRank };
 }
 
 function decodeHtmlEntities(text) {
@@ -2848,16 +2804,8 @@ function extractActorQualifiers(actor, focusFeat = null) {
 
   const inspectFeat = (feat) => {
     if (!feat) return;
-    const sels = feat.flags?.pf2e?.rulesSelections;
-    if (sels && typeof sels === "object") {
-      for (const val of Object.values(sels)) {
-        if (typeof val === "string") ingest(val);
-        else if (val && typeof val === "object" && typeof val.value === "string") ingest(val.value);
-      }
-    }
-    const rules = Array.isArray(feat.system?.rules) ? feat.system.rules : [];
-    for (const r of rules) {
-      if (r?.key === "ChoiceSet" && typeof r.selection === "string") ingest(r.selection);
+    for (const val of Object.values(getItemRuleSelectionsMap(feat))) {
+      ingest(unwrapStringValue(val));
     }
     const paren = String(feat.name || "").match(/\(([^)]+)\)/);
     if (paren) ingest(paren[1]);
@@ -2901,17 +2849,12 @@ function extractDirectRuleSpellUuids(feat) {
     out.push(meta);
   };
 
-  const sels = feat?.flags?.pf2e?.rulesSelections;
-  if (sels && typeof sels === "object") {
-    for (const val of Object.values(sels)) {
-      if (typeof val === "string") pushIfSpell(val);
-      else if (val && typeof val === "object" && typeof val.value === "string") pushIfSpell(val.value);
-    }
+  for (const val of Object.values(getItemRuleSelectionsMap(feat))) {
+    pushIfSpell(unwrapStringValue(val));
   }
 
   const rules = Array.isArray(feat?.system?.rules) ? feat.system.rules : [];
   for (const r of rules) {
-    if (r?.key === "ChoiceSet" && typeof r.selection === "string") pushIfSpell(r.selection);
     if (r?.key === "GrantItem" && typeof r.uuid === "string") pushIfSpell(r.uuid);
   }
 
@@ -2924,22 +2867,12 @@ function extractDirectRuleSpellUuids(feat) {
  */
 function extractSelectedDomainSlug(feat) {
   if (!feat) return "";
-  const sels = feat.flags?.pf2e?.rulesSelections;
-  if (sels && typeof sels === "object") {
-    for (const [k, v] of Object.entries(sels)) {
-      const val = typeof v === "string" ? v : (typeof v?.value === "string" ? v.value : "");
-      if (!val || val.startsWith("Compendium.") || val.startsWith("Item.")) continue;
-      if (/domain/i.test(k) || Object.keys(sels).length === 1) {
-        return normalizeSlug(val.replace(/^domain:/i, ""));
-      }
-    }
-  }
-  const rules = Array.isArray(feat.system?.rules) ? feat.system.rules : [];
-  for (const r of rules) {
-    if (r?.key === "ChoiceSet" && typeof r.selection === "string" && !r.selection.startsWith("Compendium.")) {
-      return normalizeSlug(r.selection.replace(/^domain:/i, ""));
-    }
-  }
+  const nonUuidEntries = Object.entries(getItemRuleSelectionsMap(feat))
+    .map(([k, v]) => [k, unwrapStringValue(v)])
+    .filter(([, val]) => val && !val.startsWith("Compendium.") && !val.startsWith("Item."));
+  const domainEntry = nonUuidEntries.find(([k]) => /domain/i.test(k))
+    || (nonUuidEntries.length === 1 ? nonUuidEntries[0] : null);
+  if (domainEntry) return normalizeSlug(domainEntry[1].replace(/^domain:/i, ""));
   const paren = String(feat.name || "").match(/\(([^)]+)\)/);
   if (paren) return normalizeSlug(paren[1]);
   return "";
@@ -3295,13 +3228,7 @@ function parseDirectFeatSpells(feat, actorQualifiers, { sectionPatterns = null, 
   }
 
   if (!targetHtml) {
-    // Strip leading PF2e statblock header lines (Prerequisites/Access/Trigger/Requirements/Frequency + divider <hr>)
-    // without discarding the feat body that follows them!
-    let body = desc.replace(/^\s*(?:<p[^>]*>\s*<(?:strong|b)[^>]*>\s*(?:Prerequisites?|Access|Frequency|Trigger|Requirements?|Cost)\b[\s\S]*?<\/p>\s*)+/i, "");
-    body = body.replace(/^\s*<hr\b[^>]*>\s*/i, "");
-    // Only truncate trailing Special tail sections so cross-references aren't misread
-    const specialIdx = body.search(/<p[^>]*>\s*<(?:strong|b)[^>]*>\s*Special\b/i);
-    targetHtml = specialIdx >= 0 ? body.slice(0, specialIdx) : body;
+    targetHtml = stripFeatDescriptionBody(desc);
   }
 
   const allRefs = extractSpellRefsFromText(targetHtml);
@@ -3447,37 +3374,75 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
     autoSpells.push(rec);
   };
 
+  const pushSpellRef = (r, {
+    rank = undefined,
+    isCantrip = Boolean(r?.isCantrip),
+    isFocus = true,
+    unlockLevel = 1,
+    targetSourceKey,
+    targetClassSlug,
+    sourceLabel,
+    tier = "feat",
+    countsTowardRepertoire = false,
+    fallbackTradition = undefined
+  }) => {
+    if (!r) return;
+    const resolvedRank = rank !== undefined ? rank : (isCantrip ? 0 : null);
+    const rec = {
+      uuid: r.uuid,
+      name: r.name,
+      img: r.img,
+      rank: resolvedRank,
+      isCantrip: Boolean(isCantrip),
+      isFocus: Boolean(isFocus),
+      unlockLevel,
+      targetSourceKey,
+      targetClassSlug,
+      sourceLabel,
+      tier,
+      countsTowardRepertoire: Boolean(countsTowardRepertoire)
+    };
+    if (fallbackTradition !== undefined) rec.fallbackTradition = fallbackTradition;
+    pushAutoSpell(rec);
+  };
+
+  const toChoiceOption = (r, { rank = undefined, isCantrip = Boolean(r?.isCantrip), qualifier = undefined } = {}) => ({
+    uuid: r.uuid,
+    name: r.name,
+    img: r.img,
+    rank: isCantrip ? 0 : (rank ?? r.baseRank ?? 1),
+    isCantrip: Boolean(isCantrip),
+    qualifier: qualifier !== undefined ? qualifier : (r.qualifier || "")
+  });
+
+  const pushOrMergeChoiceGroup = (spec, { mergeRepeatable = false } = {}) => {
+    if (mergeRepeatable) {
+      const existing = choiceGroups.find(g => g.id === spec.id && g.targetSourceKey === spec.targetSourceKey);
+      if (existing) {
+        existing.pickCount = (existing.pickCount || 1) + (spec.pickCount || 1);
+        existing.unlockLevel = Math.min(existing.unlockLevel || spec.unlockLevel, spec.unlockLevel);
+        existing.label = `${spec.sourceLabel} — Choose ${existing.pickCount} Focus Spells`;
+        return;
+      }
+    }
+    choiceGroups.push({
+      rank: 1,
+      isCantrip: false,
+      isFocus: true,
+      isCurriculum: false,
+      pickCount: 1,
+      ...spec
+    });
+  };
+
   const pushTieredFocusRefs = (refs, { targetSourceKey, targetClassSlug, sourceLabel, tier, unlockLevel, isFocus = true, isCantrip = false, rank = null }) => {
     if (!Array.isArray(refs) || refs.length === 0) return;
-    if (refs.length === 1) {
-      const r = refs[0];
-      pushAutoSpell({
-        uuid: r.uuid,
-        name: r.name,
-        img: r.img,
-        rank: isCantrip ? 0 : (rank ?? r.baseRank ?? null),
-        isCantrip: Boolean(isCantrip || r.isCantrip),
-        isFocus,
-        unlockLevel,
-        targetSourceKey,
-        targetClassSlug,
-        sourceLabel,
-        tier,
-        countsTowardRepertoire: false
-      });
-      return;
-    }
-
-    const matched = refs.filter(r =>
-      qualifierMatchesActor(r.qualifier, actorQualifiers)
-      || actorQualifiers.has(normalizeSlug(r.name))
-    );
+    const matched = refs.length === 1
+      ? refs
+      : refs.filter(r => qualifierMatchesActor(r.qualifier, actorQualifiers) || actorQualifiers.has(normalizeSlug(r.name)));
     if (matched.length === 1) {
       const r = matched[0];
-      pushAutoSpell({
-        uuid: r.uuid,
-        name: r.name,
-        img: r.img,
+      pushSpellRef(r, {
         rank: isCantrip ? 0 : (rank ?? r.baseRank ?? null),
         isCantrip: Boolean(isCantrip || r.isCantrip),
         isFocus,
@@ -3485,11 +3450,10 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
         targetSourceKey,
         targetClassSlug,
         sourceLabel,
-        tier,
-        countsTowardRepertoire: false
+        tier
       });
     } else {
-      choiceGroups.push({
+      pushOrMergeChoiceGroup({
         id: `${targetSourceKey}:tier:${tier}`,
         targetSourceKey,
         targetClassSlug,
@@ -3497,17 +3461,11 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
         rank: isCantrip ? 0 : (rank ?? 1),
         isCantrip,
         isFocus,
-        isCurriculum: false,
         unlockLevel,
-        pickCount: 1,
         label: `${sourceLabel} (${capitalize(tier)}) — Choose Spell`,
-        options: (matched.length > 1 ? matched : refs).map(r => ({
-          uuid: r.uuid,
-          name: r.name,
-          img: r.img,
-          rank: isCantrip ? 0 : (rank ?? r.baseRank ?? 1),
-          isCantrip: Boolean(isCantrip || r.isCantrip),
-          qualifier: r.qualifier || ""
+        options: (matched.length > 1 ? matched : refs).map(r => toChoiceOption(r, {
+          rank: rank ?? r.baseRank ?? 1,
+          isCantrip: Boolean(isCantrip || r.isCantrip)
         }))
       });
     }
@@ -3522,19 +3480,13 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
     const direct = extractDirectRuleSpellUuids(feat);
     if (direct.length > 0) {
       for (const r of direct) {
-        pushAutoSpell({
-          uuid: r.uuid,
-          name: r.name,
-          img: r.img,
+        pushSpellRef(r, {
           rank: r.baseRank ?? null,
-          isCantrip: Boolean(r.isCantrip),
-          isFocus: true,
           unlockLevel,
           targetSourceKey,
           targetClassSlug,
           sourceLabel: feat.name,
-          tier: `domain-${tier}`,
-          countsTowardRepertoire: false
+          tier: `domain-${tier}`
         });
       }
       return;
@@ -4525,19 +4477,12 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
       if (parsed.auto.length > 0) {
         for (const r of parsed.auto) {
           resolvedFromSpecific.add(r.uuid.toLowerCase());
-          pushAutoSpell({
-            uuid: r.uuid,
-            name: r.name,
-            img: r.img,
-            rank: r.isCantrip ? 0 : null,
-            isCantrip: Boolean(r.isCantrip),
-            isFocus: true,
+          pushSpellRef(r, {
             unlockLevel: uLvl,
             targetSourceKey,
             targetClassSlug,
             sourceLabel: f.name,
             tier: "feat",
-            countsTowardRepertoire: false,
             fallbackTradition
           });
         }
@@ -4551,37 +4496,16 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
           const groupId = entry.isPlanned
             ? `${targetSourceKey}:feat:${slug}:lv${uLvl}`
             : `${targetSourceKey}:feat:${slug}`;
-          // If the same repeatable choice feat (e.g. Initiate Warden) is taken multiple times,
-          // merge into one group with incremented pickCount so knowing 1 spell doesn't falsely satisfy both!
-          const existingGroup = choiceGroups.find(g => g.id === groupId && g.targetSourceKey === targetSourceKey) || null;
-          if (existingGroup) {
-            existingGroup.pickCount = (existingGroup.pickCount || 1) + 1;
-            existingGroup.unlockLevel = Math.min(existingGroup.unlockLevel || uLvl, uLvl);
-            existingGroup.label = `${f.name} — Choose ${existingGroup.pickCount} Focus Spells`;
-          } else {
-            choiceGroups.push({
-              id: groupId,
-              targetSourceKey,
-              targetClassSlug,
-              sourceLabel: f.name,
-              rank: 1,
-              isCantrip: false,
-              isFocus: true,
-              isCurriculum: false,
-              unlockLevel: uLvl,
-              pickCount: 1,
-              label: `${f.name} — Choose Focus Spell`,
-              fallbackTradition,
-              options: parsed.choice.map(r => ({
-                uuid: r.uuid,
-                name: r.name,
-                img: r.img,
-                rank: r.isCantrip ? 0 : (r.baseRank || 1),
-                isCantrip: Boolean(r.isCantrip),
-                qualifier: r.qualifier || ""
-              }))
-            });
-          }
+          pushOrMergeChoiceGroup({
+            id: groupId,
+            targetSourceKey,
+            targetClassSlug,
+            sourceLabel: f.name,
+            unlockLevel: uLvl,
+            label: `${f.name} — Choose Focus Spell`,
+            fallbackTradition,
+            options: parsed.choice.map(r => toChoiceOption(r))
+          }, { mergeRepeatable: true });
         }
       }
     }
@@ -4590,33 +4514,25 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
   // Champion Devotion & Domains
   if (hasClassOrDual("champion") || featBySlug.has("devotion-spells")) {
     const key = `focus:champion:${classKind("champion")}`;
-    addDirectFocusFeats(new Set([
-      "devotion-spells", "lay-on-hands", "touch-of-corruption", "touch-of-the-void", "touch-of-void",
-      "shields-of-the-spirit", "litany-against-wrath", "litany-against-sloth", "litany-of-depravity",
-      "litany-of-righteousness", "litany-of-self-interest", "litany-of-warding", "unimpeded-step"
-    ]), key, "champion");
+    addDirectFocusFeats(new Set(CHAMPION_DEVOTION_SLUGS), key, "champion");
+    const champDomainSet = new Set([...CHAMPION_DOMAIN_SLUGS, ...CLERIC_DOMAIN_SLUGS]);
     for (const f of feats) {
-      if (["deitys-domain", "deity-s-domain", "advanced-deitys-domain", "advanced-deity-s-domain", "domain-initiate", "expanded-domain-initiate", "advanced-domain"].includes(getItemSlug(f))) {
-        pushDomainFeat(f, key, "champion");
-      }
+      if (champDomainSet.has(getItemSlug(f))) pushDomainFeat(f, key, "champion");
     }
   } else if (featBySlug.has("healing-touch") || featBySlug.has("devotion-spell")) {
     addDirectFocusFeats(new Set(["healing-touch", "devotion-spell"]), "focus:archetype:champion", "champion");
   }
 
   // Cleric Domains
+  const clericDomainSet = new Set(CLERIC_DOMAIN_SLUGS);
   if (hasClassOrDual("cleric")) {
     const key = `focus:cleric:${classKind("cleric")}`;
     for (const f of feats) {
-      if (["domain-initiate", "expanded-domain-initiate", "advanced-domain"].includes(getItemSlug(f))) {
-        pushDomainFeat(f, key, "cleric");
-      }
+      if (clericDomainSet.has(getItemSlug(f))) pushDomainFeat(f, key, "cleric");
     }
   } else if (!hasClassOrDual("champion")) {
     for (const f of feats) {
-      if (["domain-initiate", "expanded-domain-initiate", "advanced-domain"].includes(getItemSlug(f))) {
-        pushDomainFeat(f, "focus:archetype:cleric", "cleric");
-      }
+      if (clericDomainSet.has(getItemSlug(f))) pushDomainFeat(f, "focus:archetype:cleric", "cleric");
     }
   }
 
@@ -4626,22 +4542,9 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
     const kind = classKind("bard");
     const key = `focus:bard:${kind}`;
     const bardSpellKey = `class:bard:${kind}`;
-    const bardNonGrantExclusions = new Set([
-      "martial-performance", "courageous-advance", "courageous-assault", "courageous-onslaught",
-      "harmonize", "melodious-spell", "triumphant-inspiration", "accompany", "eclectic-skill",
-      "inspirational-focus", "warrior", "maestro", "enigma", "polymath", "zoophonia", "muses-whispers", "muse-s-whispers"
-    ]);
-    const bardCompSlugs = new Set([
-      "composition-spells", "counter-performance", "courageous-anthem", "inspire-courage",
-      "lingering-composition", "hymn-of-healing", "uplifting-overture", "dirge-of-doom",
-      "house-of-imaginary-walls", "soothing-ballad", "ode-to-ouroboros", "allegro",
-      "fatal-aria", "symphony-of-the-unfettered-heart", "rallying-anthem", "song-of-strength",
-      "fortissimo-composition", "triple-time", "song-of-marching", "soothing-mists",
-      "inspire-defense", "inspire-heroics"
-    ]);
+    const bardNonGrantExclusions = new Set(BARD_NON_GRANT_EXCLUSIONS);
+    const bardCompSlugs = new Set(BARD_COMPOSITION_SLUGS);
     const bardGrantRe = /(?:you\s+(?:gain|learn|receive)|grants?\s+you)\s+(?:the\s+)?[^.<]{0,80}\b(?:composition\s+(?:spell|cantrip)|focus\s+spell)\b/i;
-    // Also capture any Bard feat whose description explicitly GRANTS a composition spell/cantrip dynamically,
-    // plus any Bard Muse feature that grants a 1st-rank repertoire spell (e.g. Maestro -> Soothe, Enigma -> Sure Strike)
     for (const f of feats) {
       const fSlug = getItemSlug(f);
       const desc = String(f.system?.description?.value || "");
@@ -4653,19 +4556,14 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
         const grantedMuseHtml = extractNamedSectionHtml(desc, [/^granted\s+spell$/i, /^muse\s+spell$/i]);
         if (grantedMuseHtml) {
           for (const r of extractSpellRefsFromText(grantedMuseHtml)) {
-            pushAutoSpell({
-              uuid: r.uuid,
-              name: r.name,
-              img: r.img,
+            pushSpellRef(r, {
               rank: r.baseRank || 1,
-              isCantrip: Boolean(r.isCantrip),
               isFocus: false,
               unlockLevel: 1,
               targetSourceKey: bardSpellKey,
               targetClassSlug: "bard",
               sourceLabel: f.name,
-              tier: "gift",
-              countsTowardRepertoire: false
+              tier: "gift"
             });
           }
         }
@@ -4692,19 +4590,11 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
     // Collect any order slug/UUID explicitly selected inside Order Explorer's rulesSelections/ChoiceSets
     const exploredOrderTokens = new Set();
     for (const oe of orderExplorerFeats) {
-      const sels = oe.flags?.pf2e?.rulesSelections;
-      if (sels && typeof sels === "object") {
-        for (const val of Object.values(sels)) {
-          if (typeof val === "string" && val.trim()) {
-            exploredOrderTokens.add(val.trim().toLowerCase());
-            exploredOrderTokens.add(normalizeSlug(val));
-          }
-        }
-      }
-      for (const r of (Array.isArray(oe.system?.rules) ? oe.system.rules : [])) {
-        if (r?.key === "ChoiceSet" && typeof r.selection === "string" && r.selection.trim()) {
-          exploredOrderTokens.add(r.selection.trim().toLowerCase());
-          exploredOrderTokens.add(normalizeSlug(r.selection));
+      for (const val of Object.values(getItemRuleSelectionsMap(oe))) {
+        const s = unwrapStringValue(val).trim();
+        if (s) {
+          exploredOrderTokens.add(s.toLowerCase());
+          exploredOrderTokens.add(normalizeSlug(s));
         }
       }
     }
@@ -4716,16 +4606,15 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
 
     const allOrderFeatures = feats.filter(isOrderFeature);
     const druidicOrderFeatIds = new Set(feats.filter(f => getItemSlug(f) === "druidic-order").map(f => f.id));
-    const hasPrimaryMarkedOrder = allOrderFeatures.some(f => druidicOrderFeatIds.has(f.flags?.pf2e?.grantedBy?.id));
+    const hasPrimaryMarkedOrder = allOrderFeatures.some(f => druidicOrderFeatIds.has(getItemGrantedById(f)));
     const isExploredOrder = (f) => {
       if (!isOrderFeature(f) || orderExplorerFeats.length === 0) return false;
-      const gBy = f.flags?.pf2e?.grantedBy?.id;
+      const gBy = getItemGrantedById(f);
       if (gBy && orderExplorerIds.has(gBy)) return true;
       if (hasPrimaryMarkedOrder && (!gBy || !druidicOrderFeatIds.has(gBy))) return true;
       const fSlug = getItemSlug(f);
-      const srcUuid = String(f._stats?.compendiumSource || f.flags?.core?.sourceId || "").toLowerCase();
+      const srcUuid = getItemSourceUuid(f).toLowerCase();
       if (exploredOrderTokens.has(fSlug) || (srcUuid && exploredOrderTokens.has(srcUuid))) return true;
-      // If multiple order features exist alongside Order Explorer, any order acquired at Lv 2+ is explored
       if (allOrderFeatures.length > 1 && inferFeatAcquiredLevel(f, 1) >= 2) return true;
       return false;
     };
@@ -4742,7 +4631,6 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
     ]);
     const druidGrantRe = /(?:you\s+(?:gain|learn|receive)|grants?\s+you)\s+(?:the\s+)?[^.<]{0,80}\border\s+spell\b/i;
 
-    // Elementalist Storm Order Druid may replace `Tempest Surge` with `Updraft` (if Air is in philosophy)
     const primaryStormOrder = (hasElementalist && elemCfg.allowedElements.includes("air"))
       ? allOrderFeatures.find(f => !exploredOrderIdSet.has(f.id) && getItemSlug(f) === "storm-order")
       : null;
@@ -4769,86 +4657,36 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
       const hasTempestOnSheet = stormRef && existingSpellSlugs.has(normalizeSlug(stormRef.name));
 
       if (updraftRef && (elemCfg.swappedToUpdraft || (hasUpdraftOnSheet && !hasTempestOnSheet))) {
-        pushAutoSpell({
-          uuid: updraftRef.uuid,
-          name: updraftRef.name,
-          img: updraftRef.img,
-          rank: null,
-          isCantrip: false,
-          isFocus: true,
-          unlockLevel: 1,
-          targetSourceKey: key,
-          targetClassSlug: "druid",
-          sourceLabel: "Storm Order (Elementalist · Air Swap)",
-          tier: "order",
-          countsTowardRepertoire: false
-        });
+        pushSpellRef(updraftRef, { isCantrip: false, unlockLevel: 1, targetSourceKey: key, targetClassSlug: "druid", sourceLabel: "Storm Order (Elementalist · Air Swap)", tier: "order" });
       } else if (hasTempestOnSheet || !updraftRef) {
-        pushAutoSpell({
-          uuid: stormRef.uuid,
-          name: stormRef.name,
-          img: stormRef.img,
-          rank: null,
-          isCantrip: false,
-          isFocus: true,
-          unlockLevel: 1,
-          targetSourceKey: key,
-          targetClassSlug: "druid",
-          sourceLabel: primaryStormOrder.name,
-          tier: "order",
-          countsTowardRepertoire: false
-        });
+        pushSpellRef(stormRef, { isCantrip: false, unlockLevel: 1, targetSourceKey: key, targetClassSlug: "druid", sourceLabel: primaryStormOrder.name, tier: "order" });
       } else {
-        choiceGroups.push({
+        pushOrMergeChoiceGroup({
           id: `${key}:storm-elementalist-swap`,
           targetSourceKey: key,
           targetClassSlug: "druid",
           sourceLabel: "Storm Order (Elementalist)",
-          rank: 1,
-          isCantrip: false,
-          isFocus: true,
-          isCurriculum: false,
           unlockLevel: 1,
-          pickCount: 1,
           label: "Storm Order (Elementalist) — Choose Initial Order Spell",
           options: [
-            { uuid: stormRef.uuid, name: stormRef.name, img: stormRef.img, rank: 1, isCantrip: false, qualifier: "Storm Order" },
-            { uuid: updraftRef.uuid, name: updraftRef.name, img: updraftRef.img, rank: 1, isCantrip: false, qualifier: "Elementalist (Air)" }
+            toChoiceOption(stormRef, { rank: 1, isCantrip: false, qualifier: "Storm Order" }),
+            toChoiceOption(updraftRef, { rank: 1, isCantrip: false, qualifier: "Elementalist (Air)" })
           ]
         });
       }
     }
 
     // Advanced Elemental Spell (Druid Lv 6): resolves strictly to the Druid's actual elemental order(s)
-    // (Flame -> Combustion, Stone -> Stone Lance, Storm -> Powerful Inhalation, Wave -> Pulverizing Cascade)
     const advElemUnlock = getFeatUnlockLevel(["advanced-elemental-spell"]);
     if (advElemUnlock.unlocked) {
       const advElemFeat = advElemUnlock.feat;
       const directRefs = advElemFeat ? extractDirectRuleSpellUuids(advElemFeat) : [];
       if (directRefs.length > 0) {
         for (const r of directRefs) {
-          pushAutoSpell({
-            uuid: r.uuid,
-            name: r.name,
-            img: r.img,
-            rank: null,
-            isCantrip: false,
-            isFocus: true,
-            unlockLevel: advElemUnlock.level,
-            targetSourceKey: key,
-            targetClassSlug: "druid",
-            sourceLabel: advElemFeat.name,
-            tier: "advanced",
-            countsTowardRepertoire: false
-          });
+          pushSpellRef(r, { isCantrip: false, unlockLevel: advElemUnlock.level, targetSourceKey: key, targetClassSlug: "druid", sourceLabel: advElemFeat.name, tier: "advanced" });
         }
       } else {
-        const druidOrderToElement = {
-          "flame-order": "fire",
-          "stone-order": "earth",
-          "storm-order": "air",
-          "wave-order": "water"
-        };
+        const druidOrderToElement = { "flame-order": "fire", "stone-order": "earth", "storm-order": "air", "wave-order": "water" };
         const matchedElements = [];
         for (const ofeat of allOrderFeatures) {
           const el = druidOrderToElement[getItemSlug(ofeat)];
@@ -4857,41 +4695,24 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
         if (matchedElements.length === 1) {
           const advMeta = resolveElementalFocusSpellMeta(matchedElements[0], "advanced", elemCfg.elementalFeatures);
           if (advMeta) {
-            pushAutoSpell({
-              uuid: advMeta.uuid,
-              name: advMeta.name,
-              img: advMeta.img,
-              rank: null,
-              isCantrip: false,
-              isFocus: true,
-              unlockLevel: advElemUnlock.level,
-              targetSourceKey: key,
-              targetClassSlug: "druid",
-              sourceLabel: advElemFeat?.name || "Advanced Elemental Spell",
-              tier: "advanced",
-              countsTowardRepertoire: false
-            });
+            pushSpellRef(advMeta, { isCantrip: false, unlockLevel: advElemUnlock.level, targetSourceKey: key, targetClassSlug: "druid", sourceLabel: advElemFeat?.name || "Advanced Elemental Spell", tier: "advanced" });
           }
         } else {
           const candEls = matchedElements.length > 1 ? matchedElements : ["air", "earth", "fire", "water"];
           const advOpts = candEls
             .map(el => {
               const meta = resolveElementalFocusSpellMeta(el, "advanced", elemCfg.elementalFeatures);
-              return meta ? { uuid: meta.uuid, name: meta.name, img: meta.img, rank: meta.baseRank || 3, isCantrip: false, qualifier: capitalize(el) } : null;
+              return meta ? toChoiceOption(meta, { rank: meta.baseRank || 3, isCantrip: false, qualifier: capitalize(el) }) : null;
             })
             .filter(Boolean);
           if (advOpts.length > 0) {
-            choiceGroups.push({
+            pushOrMergeChoiceGroup({
               id: `${key}:advanced-elemental-spell`,
               targetSourceKey: key,
               targetClassSlug: "druid",
               sourceLabel: advElemFeat?.name || "Advanced Elemental Spell",
               rank: 3,
-              isCantrip: false,
-              isFocus: true,
-              isCurriculum: false,
               unlockLevel: advElemUnlock.level,
-              pickCount: 1,
               label: "Advanced Elemental Spell — Choose Order Focus Spell",
               options: advOpts
             });
@@ -4909,25 +4730,11 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
         const directRefs = extractDirectRuleSpellUuids(om);
         if (directRefs.length > 0) {
           for (const r of directRefs) {
-            pushAutoSpell({
-              uuid: r.uuid,
-              name: r.name,
-              img: r.img,
-              rank: r.isCantrip ? 0 : null,
-              isCantrip: Boolean(r.isCantrip),
-              isFocus: true,
-              unlockLevel: inferFeatAcquiredLevel(om, 4),
-              targetSourceKey: key,
-              targetClassSlug: "druid",
-              sourceLabel: om.name,
-              tier: "feat",
-              countsTowardRepertoire: false
-            });
+            pushSpellRef(r, { unlockLevel: inferFeatAcquiredLevel(om, 4), targetSourceKey: key, targetClassSlug: "druid", sourceLabel: om.name, tier: "feat" });
           }
           resolvedViaOrderMagic++;
           continue;
         }
-        // Check if Order Magic's ChoiceSet / rulesSelections names a specific explored order
         const omQuals = extractActorQualifiers(actor, om);
         const targetOrder = exploredOrders.find(eo => {
           if (matchedExploredIds.has(eo.id)) return false;
@@ -4939,20 +4746,7 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
           matchedExploredIds.add(targetOrder.id);
           const orderSec = extractNamedSectionHtml(String(targetOrder.system?.description?.value || ""), [/^order\s+spell$/i]);
           for (const r of extractSpellRefsFromText(orderSec)) {
-            pushAutoSpell({
-              uuid: r.uuid,
-              name: r.name,
-              img: r.img,
-              rank: r.isCantrip ? 0 : null,
-              isCantrip: Boolean(r.isCantrip),
-              isFocus: true,
-              unlockLevel: inferFeatAcquiredLevel(om, 4),
-              targetSourceKey: key,
-              targetClassSlug: "druid",
-              sourceLabel: `${om.name} (${targetOrder.name})`,
-              tier: "order",
-              countsTowardRepertoire: false
-            });
+            pushSpellRef(r, { unlockLevel: inferFeatAcquiredLevel(om, 4), targetSourceKey: key, targetClassSlug: "druid", sourceLabel: `${om.name} (${targetOrder.name})`, tier: "order" });
           }
           resolvedViaOrderMagic++;
         }
@@ -4966,48 +4760,23 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
           for (const eo of remainingExplored) {
             const orderSec = extractNamedSectionHtml(String(eo.system?.description?.value || ""), [/^order\s+spell$/i]);
             for (const r of extractSpellRefsFromText(orderSec)) {
-              pushAutoSpell({
-                uuid: r.uuid,
-                name: r.name,
-                img: r.img,
-                rank: r.isCantrip ? 0 : null,
-                isCantrip: Boolean(r.isCantrip),
-                isFocus: true,
-                unlockLevel: omUnlockLvl,
-                targetSourceKey: key,
-                targetClassSlug: "druid",
-                sourceLabel: `Order Magic (${eo.name})`,
-                tier: "order",
-                countsTowardRepertoire: false
-              });
+              pushSpellRef(r, { unlockLevel: omUnlockLvl, targetSourceKey: key, targetClassSlug: "druid", sourceLabel: `Order Magic (${eo.name})`, tier: "order" });
             }
           }
         } else {
-          // Multiple explored orders, fewer Order Magic feats without ChoiceSet -> offer a 1-click choice!
           const opts = [];
           for (const eo of remainingExplored) {
             const orderSec = extractNamedSectionHtml(String(eo.system?.description?.value || ""), [/^order\s+spell$/i]);
             for (const r of extractSpellRefsFromText(orderSec)) {
-              opts.push({
-                uuid: r.uuid,
-                name: r.name,
-                img: r.img,
-                rank: r.isCantrip ? 0 : (r.baseRank || 1),
-                isCantrip: Boolean(r.isCantrip),
-                qualifier: eo.name
-              });
+              opts.push(toChoiceOption(r, { qualifier: eo.name }));
             }
           }
           if (opts.length > 0) {
-            choiceGroups.push({
+            pushOrMergeChoiceGroup({
               id: `${key}:order-magic`,
               targetSourceKey: key,
               targetClassSlug: "druid",
               sourceLabel: "Order Magic",
-              rank: 1,
-              isCantrip: false,
-              isFocus: true,
-              isCurriculum: false,
               unlockLevel: inferFeatAcquiredLevel(orderMagicFeats[0], 4),
               pickCount: remainingMagicPicks,
               label: `Order Magic — Choose ${remainingMagicPicks} Explored Order Spell${remainingMagicPicks === 1 ? "" : "s"}`,
@@ -5018,9 +4787,7 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
       }
     }
 
-    // Filter out explored orders before passing to addDirectFocusFeats
-    const nonExploredDruidSlugs = new Set(druidSlugs);
-    addDirectFocusFeats(nonExploredDruidSlugs, key, "druid", { sectionPatterns: [/^order\s+spell$/i] });
+    addDirectFocusFeats(new Set(druidSlugs), key, "druid", { sectionPatterns: [/^order\s+spell$/i] });
   } else if (featBySlug.has("order-spell") || plannedFeatLevelsBySlug?.has("order-spell")) {
     const orderSpellUnlock = getFeatUnlockLevel(["order-spell"]);
     const archDruidSlugs = new Set(["order-spell"]);
@@ -5029,20 +4796,7 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
       if (/<(?:strong|b|h[1-6])[^>]*>\s*Order\s+Spell\s*[:<]/i.test(desc)) {
         const orderSec = extractNamedSectionHtml(desc, [/^order\s+spell$/i]);
         for (const r of extractSpellRefsFromText(orderSec)) {
-          pushAutoSpell({
-            uuid: r.uuid,
-            name: r.name,
-            img: r.img,
-            rank: null,
-            isCantrip: Boolean(r.isCantrip),
-            isFocus: true,
-            unlockLevel: orderSpellUnlock.level,
-            targetSourceKey: "focus:archetype:druid",
-            targetClassSlug: "druid",
-            sourceLabel: f.name,
-            tier: "order",
-            countsTowardRepertoire: false
-          });
+          pushSpellRef(r, { rank: null, unlockLevel: orderSpellUnlock.level, targetSourceKey: "focus:archetype:druid", targetClassSlug: "druid", sourceLabel: f.name, tier: "order" });
         }
       }
     }
@@ -5076,36 +4830,28 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
   }
 
   // Monk Qi Spells
-  const monkQiSlugs = new Set([
-    "qi-spells", "ki-strike", "inner-upheaval", "ki-rush", "qi-rush", "wholeness-of-body",
-    "harmonize-self", "abundant-step", "wind-jump", "quivering-palm", "ki-blast", "qi-blast",
-    "ki-form", "qi-form", "wronged-monks-wrath", "medusas-wrath", "ki-cutting-sight", "golden-body"
-  ]);
-  for (const f of [...feats, ...plannedFeatsList.map(p => p?.doc).filter(Boolean)]) {
+  const monkQiSlugs = new Set(MONK_QI_SLUGS);
+  const allLiveAndPlannedFeats = [...feats, ...plannedFeatsList.map(p => p?.doc).filter(Boolean)];
+  for (const f of allLiveAndPlannedFeats) {
     const desc = String(f.system?.description?.value || "");
     if (f.system?.traits?.value?.includes("monk") && /\b(?:qi|ki)\s+spell\b/i.test(desc)) {
       monkQiSlugs.add(getItemSlug(f));
     }
   }
-  if (feats.some(f => monkQiSlugs.has(getItemSlug(f))) || plannedFeatsList.some(p => p?.doc && monkQiSlugs.has(getItemSlug(p.doc)))) {
+  if (allLiveAndPlannedFeats.some(f => monkQiSlugs.has(getItemSlug(f)))) {
     const key = hasClassOrDual("monk") ? `focus:monk:${classKind("monk")}` : "focus:archetype:monk";
     addDirectFocusFeats(monkQiSlugs, key, "monk");
   }
 
   // Ranger Warden Spells
-  const rangerWardenSlugs = new Set([
-    "warden-spells", "initiate-warden", "advanced-warden", "masterful-warden", "peerless-warden",
-    "gravity-weapon", "heal-companion", "magic-hide", "snare-hopping", "animal-feature",
-    "soothing-mist", "terrain-transposition", "ephemeral-tracking", "enlarge-companion",
-    "hunters-vision", "hunter-s-vision"
-  ]);
-  for (const f of [...feats, ...plannedFeatsList.map(p => p?.doc).filter(Boolean)]) {
+  const rangerWardenSlugs = new Set(RANGER_WARDEN_SLUGS);
+  for (const f of allLiveAndPlannedFeats) {
     const desc = String(f.system?.description?.value || "");
     if (f.system?.traits?.value?.includes("ranger") && /\bwarden\s+spell\b/i.test(desc)) {
       rangerWardenSlugs.add(getItemSlug(f));
     }
   }
-  if (feats.some(f => rangerWardenSlugs.has(getItemSlug(f))) || plannedFeatsList.some(p => p?.doc && rangerWardenSlugs.has(getItemSlug(p.doc)))) {
+  if (allLiveAndPlannedFeats.some(f => rangerWardenSlugs.has(getItemSlug(f)))) {
     const key = hasClassOrDual("ranger") ? `focus:ranger:${classKind("ranger")}` : "focus:archetype:ranger";
     addDirectFocusFeats(rangerWardenSlugs, key, "ranger", { fallbackTradition: "primal" });
   }
@@ -5116,8 +4862,6 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
   }
 
   // Generic Focus-Granting Feats (matches `focus:feat:<slug>` or folded focus feats, incl. Elementalist focus feats)
-  const genericExclusions = /(?:^|-)(?:focus|wellspring|refocus|desperate-prayer|psi-strikes|psychic-dedication|conscious-mind|subconscious-mind|mercy|affliction-mercy|cruelty|covenant|order-explorer|martial-performance|storm-born|druidic-order|elementalist-dedication|expanded-elemental-magic|elemental-familiar|burning-spell|dousing-spell|current-spell|rockslide-spell|reverberating-spell|wind-tossed-spell|redirect-elements|metabolize-element)(?:$|-)|-(?:order|bloodline|mystery|patron|muse)$|^school-of-/;
-  const genericGrantRe = /(?:you\s+(?:gain|learn|receive)|grants?\s+you|you\s+can\s+cast)\s+(?:the\s+)?[^.<]{0,80}\b(?:focus\s+spell|focus\s+pool)\b/i;
   const elementalistFeatureIds = new Set(elemCfg.elementalFeatures.map(ef => ef.id).filter(Boolean));
   const elementalistTradHint = hasElementalist
     ? resolveElementalistTradition(actor, dualInfo, primarySlug)
@@ -5127,78 +4871,50 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
     if (f?.id && handledDirectFocusFeatIds.has(f.id)) continue;
     if (isElementalistClassFeature(f) || elementalistFeatureIds.has(f.id)) continue;
     const slug = getItemSlug(f);
-    if (genericExclusions.test(slug)) continue;
+    if (GENERIC_FOCUS_EXCLUSIONS_RE.test(slug)) continue;
     const desc = String(f.system?.description?.value || "");
     if (/<(?:strong|b|h[1-6])[^>]*>\s*(?:Order|Bloodline|School|Revelation|Conflux|Vessel)\s+Spells?\s*[:<]/i.test(desc)) continue;
-    if (!genericGrantRe.test(desc)) continue;
-    if (/(?:don't|do\s+not)\s+(?:gain|learn|receive)[^.<]{0,60}\b(?:focus|order|composition)\b/i.test(desc)) continue;
-    // Skip if already captured under a specific class/archetype focus source
+    if (!GENERIC_FOCUS_GRANT_RE.test(desc)) continue;
+    if (GENERIC_FOCUS_NEGATION_RE.test(desc)) continue;
     const fRefs = parseDirectFeatSpells(f, extractActorQualifiers(actor, f));
     if (fRefs.auto.length === 0 && !fRefs.choice) continue;
     const alreadyCovered = fRefs.auto.some(r => Array.from(autoKeySet).some(k => k.endsWith(`|${r.uuid.toLowerCase()}`)));
     if (alreadyCovered) continue;
 
-    // Route to matching generic key `focus:feat:<slug>` (and analyzeSpellcasting also matches by tradition fallback!)
     const targetKey = `focus:feat:${slug}`;
     const uLvl = inferFeatAcquiredLevel(f, 1);
     const detectedTrad = (desc.match(/\b(arcane|divine|occult|primal)\b/i)?.[1] || "").toLowerCase()
       || (elementalistTradHint && /elemental/i.test(`${f.name} ${slug} ${desc}`) ? elementalistTradHint : "");
     if (fRefs.auto.length > 0) {
       for (const r of fRefs.auto) {
-        pushAutoSpell({
-          uuid: r.uuid,
-          name: r.name,
-          img: r.img,
-          rank: r.isCantrip ? 0 : null,
-          isCantrip: Boolean(r.isCantrip),
-          isFocus: true,
+        pushSpellRef(r, {
           unlockLevel: uLvl,
           targetSourceKey: targetKey,
           targetClassSlug: slug,
           sourceLabel: f.name,
           tier: "feat",
-          countsTowardRepertoire: false,
           fallbackTradition: detectedTrad
         });
       }
     } else if (fRefs.choice?.length > 0) {
       const choiceAlreadyInAuto = fRefs.choice.some(opt => Array.from(autoKeySet).some(k => k.endsWith(`|${opt.uuid.toLowerCase()}`)));
+      const genericId = `${targetKey}:choice`;
       const choiceAlreadyInGroup = choiceGroups.some(g =>
         g.isFocus
-        && g.id !== `${targetKey}:choice`
+        && g.id !== genericId
         && (g.options || []).some(o => fRefs.choice.some(opt => opt.uuid.toLowerCase() === String(o.uuid || "").toLowerCase()))
       );
       if (!choiceAlreadyInAuto && !choiceAlreadyInGroup) {
-        const genericId = `${targetKey}:choice`;
-        const existingGeneric = choiceGroups.find(g => g.id === genericId);
-        if (existingGeneric) {
-          existingGeneric.pickCount = (existingGeneric.pickCount || 1) + 1;
-          existingGeneric.unlockLevel = Math.min(existingGeneric.unlockLevel || uLvl, uLvl);
-          existingGeneric.label = `${f.name} — Choose ${existingGeneric.pickCount} Focus Spells`;
-        } else {
-          choiceGroups.push({
-            id: genericId,
-            targetSourceKey: targetKey,
-            targetClassSlug: slug,
-            sourceLabel: f.name,
-            rank: 1,
-            isCantrip: false,
-            isFocus: true,
-            isCurriculum: false,
-            unlockLevel: uLvl,
-            pickCount: 1,
-            label: `${f.name} — Choose Focus Spell`,
-            fallbackTradition: detectedTrad,
-            options: fRefs.choice.map(r => ({
-              uuid: r.uuid,
-              name: r.name,
-              img: r.img,
-              rank: r.isCantrip ? 0 : (r.baseRank || 1),
-              isCantrip: Boolean(r.isCantrip),
-              qualifier: r.qualifier || ""
-            }))
-          });
-        }
+        pushOrMergeChoiceGroup({
+          id: genericId,
+          targetSourceKey: targetKey,
+          targetClassSlug: slug,
+          sourceLabel: f.name,
+          unlockLevel: uLvl,
+          label: `${f.name} — Choose Focus Spell`,
+          fallbackTradition: detectedTrad,
+          options: fRefs.choice.map(r => toChoiceOption(r))
+        }, { mergeRepeatable: true });
       }
     }
   }

@@ -47,8 +47,6 @@ import {
   openFeatQuickPickerDialog
 } from "./level-planner-app.js";
 
-export { collectCandidateActors };
-
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 /* ------------------------------------------------------------------------- */
@@ -61,6 +59,66 @@ function isSheetGuidesEnabled() {
   } catch {
     return true;
   }
+}
+
+async function executeCreateSpellEntry(actor, spec, traditionVal = "", { verb = "Created", prep = "on" } = {}) {
+  const resOut = {};
+  const created = await createSpellcastingEntry(actor, spec, {
+    ...(traditionVal ? { tradition: traditionVal } : {}),
+    resultOut: resOut
+  });
+  if (created) {
+    const extras = [];
+    if (resOut.addedSpells?.length) extras.push(`auto-added: ${resOut.addedSpells.join(", ")}`);
+    if (resOut.preparedFont) extras.push(`prepared ${resOut.preparedFont.count}× R${resOut.preparedFont.rank} ${resOut.preparedFont.spellName}`);
+    const spellNote = extras.length ? ` (${extras.join("; ")})` : "";
+    ui.notifications?.info(`${verb} spellcasting entry "${created.name}" ${prep} ${actor.name}${spellNote}!`);
+  }
+  return created;
+}
+
+async function executeSyncSpellEntry(actor, entryId, spec, level, { notifyIfUnchanged = false } = {}) {
+  const resOut = {};
+  const ok = await syncSpellcastingEntrySlots(actor, entryId, spec, { includeAutoSpells: true, resultOut: resOut });
+  if (ok) {
+    const parts = [];
+    if (resOut.slotsChanged) parts.push(`synced slots to Level ${level}`);
+    if (resOut.addedSpells?.length) parts.push(`added ${resOut.addedSpells.join(", ")}`);
+    if (resOut.preparedFont) parts.push(`prepared ${resOut.preparedFont.count}× R${resOut.preparedFont.rank} ${resOut.preparedFont.spellName}`);
+    ui.notifications?.info(`${spec.matchedEntryName || spec.title}: ${parts.join(" & ") || "up to date"}!`);
+  } else if (notifyIfUnchanged) {
+    ui.notifications?.info(`"${spec.matchedEntryName || spec.title}" is already up to date.`);
+  }
+  return ok;
+}
+
+async function executeAddChoiceSpell(actor, entryId, uuid, rank, { notifyIfDuplicate = false } = {}) {
+  const created = await addSingleSpellToEntry(actor, entryId, uuid, { rank });
+  if (created) {
+    ui.notifications?.info(`Added "${created.name}" to ${actor.name}'s spellcasting entry!`);
+  } else if (notifyIfDuplicate) {
+    ui.notifications?.info("That spell is already in this spellcasting entry.");
+  }
+  return created;
+}
+
+async function executeSyncAllSpells(actor, { includeActorName = true } = {}) {
+  const res = await createOrSyncAllSpellcastingEntries(actor);
+  const parts = [];
+  if (res.created.length > 0) parts.push(`Created: ${res.created.join(", ")}`);
+  if (res.synced.length > 0) parts.push(`Synced slots: ${res.synced.join(", ")}`);
+  if (res.addedSpells?.length > 0) parts.push(`Auto-added spells: ${res.addedSpells.join(", ")}`);
+  if (res.preparedFonts?.length > 0) parts.push(`Prepared Font: ${res.preparedFonts.join(", ")}`);
+  if (res.skippedNeedsTradition.length > 0) {
+    parts.push(`Choose tradition first for: ${res.skippedNeedsTradition.join(", ")}`);
+  }
+  const prefix = includeActorName ? `Spellcasting Sync (${actor.name})` : "Spellcasting";
+  ui.notifications?.info(
+    parts.length > 0
+      ? `${prefix} | ${parts.join(" | ")}`
+      : `All spellcasting entries on ${actor.name} are already up to date.`
+  );
+  return res;
 }
 
 function canAutoModifySpellcasting(actor) {
@@ -624,26 +682,12 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
           ui.notifications?.warn("You do not have permission to auto-create spellcasting entries on this character.");
           return;
         }
-        const sourceKey = btn.dataset.sourceKey;
         const report = analyzeCharacter(actor);
-        const spec = report?.spellcasting?.sources?.find(s => s.key === sourceKey);
+        const spec = report?.spellcasting?.sources?.find(s => s.key === btn.dataset.sourceKey);
         if (!spec) return;
 
-        const card = btn.closest(".pf2e-cc-spell-card");
-        const tradSelect = card?.querySelector(".pf2e-cc-trad-select");
-        const resOut = {};
-        const overrides = {
-          ...(tradSelect?.value ? { tradition: tradSelect.value } : {}),
-          resultOut: resOut
-        };
-
-        const created = await createSpellcastingEntry(actor, spec, overrides);
-        if (created) {
-          const extras = [];
-          if (resOut.addedSpells?.length) extras.push(`auto-added: ${resOut.addedSpells.join(", ")}`);
-          if (resOut.preparedFont) extras.push(`prepared ${resOut.preparedFont.count}× R${resOut.preparedFont.rank} ${resOut.preparedFont.spellName}`);
-          const spellNote = extras.length ? ` (${extras.join("; ")})` : "";
-          ui.notifications?.info(`Created spellcasting entry "${created.name}" on ${actor.name}${spellNote}!`);
+        const tradVal = btn.closest(".pf2e-cc-spell-card")?.querySelector(".pf2e-cc-trad-select")?.value || "";
+        if (await executeCreateSpellEntry(actor, spec, tradVal)) {
           this.render({ force: false });
         }
         break;
@@ -651,23 +695,13 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
 
       case "sync-spell-entry": {
         if (!actor || !canAutoModifySpellcasting(actor)) return;
-        const sourceKey = btn.dataset.sourceKey;
         const entryId = btn.dataset.entryId;
         const report = analyzeCharacter(actor);
-        const spec = report?.spellcasting?.sources?.find(s => s.key === sourceKey);
+        const spec = report?.spellcasting?.sources?.find(s => s.key === btn.dataset.sourceKey);
         if (!spec || !entryId) return;
 
-        const resOut = {};
-        const ok = await syncSpellcastingEntrySlots(actor, entryId, spec, { includeAutoSpells: true, resultOut: resOut });
-        if (ok) {
-          const parts = [];
-          if (resOut.slotsChanged) parts.push(`synced slots to Level ${report.level}`);
-          if (resOut.addedSpells?.length) parts.push(`added ${resOut.addedSpells.join(", ")}`);
-          if (resOut.preparedFont) parts.push(`prepared ${resOut.preparedFont.count}× R${resOut.preparedFont.rank} ${resOut.preparedFont.spellName}`);
-          ui.notifications?.info(`${spec.matchedEntryName || spec.title}: ${parts.join(" & ") || "up to date"}!`);
+        if (await executeSyncSpellEntry(actor, entryId, spec, report.level, { notifyIfUnchanged: true })) {
           this.render({ force: false });
-        } else {
-          ui.notifications?.info(`"${spec.matchedEntryName || spec.title}" is already up to date.`);
         }
         break;
       }
@@ -679,32 +713,15 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
         const rank = btn.dataset.rank ? Number(btn.dataset.rank) : null;
         if (!entryId || !uuid) return;
 
-        const created = await addSingleSpellToEntry(actor, entryId, uuid, { rank });
-        if (created) {
-          ui.notifications?.info(`Added "${created.name}" to ${actor.name}'s spellcasting entry!`);
+        if (await executeAddChoiceSpell(actor, entryId, uuid, rank, { notifyIfDuplicate: true })) {
           this.render({ force: false });
-        } else {
-          ui.notifications?.info("That spell is already in this spellcasting entry.");
         }
         break;
       }
 
       case "sync-all-spells": {
         if (!actor || !canAutoModifySpellcasting(actor)) return;
-        const res = await createOrSyncAllSpellcastingEntries(actor);
-        const parts = [];
-        if (res.created.length > 0) parts.push(`Created: ${res.created.join(", ")}`);
-        if (res.synced.length > 0) parts.push(`Synced slots: ${res.synced.join(", ")}`);
-        if (res.addedSpells?.length > 0) parts.push(`Auto-added spells: ${res.addedSpells.join(", ")}`);
-        if (res.preparedFonts?.length > 0) parts.push(`Prepared Font: ${res.preparedFonts.join(", ")}`);
-        if (res.skippedNeedsTradition.length > 0) {
-          parts.push(`Choose tradition first for: ${res.skippedNeedsTradition.join(", ")}`);
-        }
-        if (parts.length > 0) {
-          ui.notifications?.info(`Spellcasting Sync (${actor.name}) | ${parts.join(" | ")}`);
-        } else {
-          ui.notifications?.info(`All spellcasting entries on ${actor.name} are already up to date.`);
-        }
+        await executeSyncAllSpells(actor, { includeActorName: true });
         this.render({ force: false });
         break;
       }
@@ -1307,37 +1324,17 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
       panel.querySelector('[data-cc-sync-all="1"]')?.addEventListener("click", async (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
-        const res = await createOrSyncAllSpellcastingEntries(actor);
-        const msg = [];
-        if (res.created.length) msg.push(`Created: ${res.created.join(", ")}`);
-        if (res.synced.length) msg.push(`Synced: ${res.synced.join(", ")}`);
-        if (res.addedSpells?.length) msg.push(`Auto-added spells: ${res.addedSpells.join(", ")}`);
-        if (res.preparedFonts?.length) msg.push(`Prepared Font: ${res.preparedFonts.join(", ")}`);
-        if (res.skippedNeedsTradition.length) msg.push(`Pick tradition for: ${res.skippedNeedsTradition.join(", ")}`);
-        ui.notifications?.info(msg.length ? `Spellcasting | ${msg.join(" | ")}` : "Spellcasting entries are already up to date.");
+        await executeSyncAllSpells(actor, { includeActorName: false });
       });
 
       panel.querySelectorAll("[data-cc-create]").forEach(btn => {
         btn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
-          const key = btn.dataset.ccCreate;
-          const spec = report.spellcasting.sources.find(s => s.key === key);
+          const spec = report.spellcasting.sources.find(s => s.key === btn.dataset.ccCreate);
           if (!spec) return;
-          const row = btn.closest(".pf2e-cc-sheet-spell-row");
-          const tradVal = row?.querySelector(".pf2e-cc-sheet-trad")?.value;
-          const resOut = {};
-          const created = await createSpellcastingEntry(actor, spec, {
-            ...(tradVal ? { tradition: tradVal } : {}),
-            resultOut: resOut
-          });
-          if (created) {
-            const extras = [];
-            if (resOut.addedSpells?.length) extras.push(`auto-added: ${resOut.addedSpells.join(", ")}`);
-            if (resOut.preparedFont) extras.push(`prepared ${resOut.preparedFont.count}× R${resOut.preparedFont.rank} ${resOut.preparedFont.spellName}`);
-            const spellNote = extras.length ? ` (${extras.join("; ")})` : "";
-            ui.notifications?.info(`Added spellcasting entry "${created.name}" to ${actor.name}${spellNote}!`);
-          }
+          const tradVal = btn.closest(".pf2e-cc-sheet-spell-row")?.querySelector(".pf2e-cc-sheet-trad")?.value || "";
+          await executeCreateSpellEntry(actor, spec, tradVal, { verb: "Added", prep: "to" });
         });
       });
 
@@ -1345,19 +1342,10 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
         btn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
-          const key = btn.dataset.ccSync;
           const entryId = btn.dataset.entryId;
-          const spec = report.spellcasting.sources.find(s => s.key === key);
+          const spec = report.spellcasting.sources.find(s => s.key === btn.dataset.ccSync);
           if (!spec || !entryId) return;
-          const resOut = {};
-          const ok = await syncSpellcastingEntrySlots(actor, entryId, spec, { includeAutoSpells: true, resultOut: resOut });
-          if (ok) {
-            const parts = [];
-            if (resOut.slotsChanged) parts.push(`synced slots to Level ${report.level}`);
-            if (resOut.addedSpells?.length) parts.push(`added ${resOut.addedSpells.join(", ")}`);
-            if (resOut.preparedFont) parts.push(`prepared ${resOut.preparedFont.count}× R${resOut.preparedFont.rank} ${resOut.preparedFont.spellName}`);
-            ui.notifications?.info(`${spec.matchedEntryName || spec.title}: ${parts.join(" & ") || "up to date"}!`);
-          }
+          await executeSyncSpellEntry(actor, entryId, spec, report.level);
         });
       });
 
@@ -1369,10 +1357,7 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
           const uuid = btn.dataset.uuid;
           const rank = btn.dataset.rank ? Number(btn.dataset.rank) : null;
           if (!entryId || !uuid) return;
-          const created = await addSingleSpellToEntry(actor, entryId, uuid, { rank });
-          if (created) {
-            ui.notifications?.info(`Added "${created.name}" to ${actor.name}!`);
-          }
+          await executeAddChoiceSpell(actor, entryId, uuid, rank);
         });
       });
 
