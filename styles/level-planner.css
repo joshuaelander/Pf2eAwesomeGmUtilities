@@ -1804,7 +1804,8 @@
 
 .pf2e-lp-picker-scope,
 .pf2e-lp-picker-trad,
-.pf2e-lp-picker-rank {
+.pf2e-lp-picker-rank,
+.pf2e-lp-picker-rarity-filter {
   height: 28px;
   padding: 2px 6px;
   background: var(--pf2e-gm-bg-input);
@@ -1971,6 +1972,17 @@
 
 .pf2e-lp-picker-rarity.rarity-unique {
   background: rgba(var(--pf2e-gm-purple-rgb), 0.28);
+  color: var(--pf2e-gm-purple-soft);
+}
+
+.pf2e-lp-picker-planned {
+  font-size: 0.68em;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 3px;
+  text-transform: uppercase;
+  background: rgba(var(--pf2e-gm-purple-rgb), 0.24);
+  border: 1px solid rgba(var(--pf2e-gm-purple-rgb), 0.5);
   color: var(--pf2e-gm-purple-soft);
 }
 

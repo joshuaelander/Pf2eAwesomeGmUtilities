@@ -14,6 +14,7 @@ import {
   TRADITION_LABELS,
   buildFeatSnapshot,
   capitalize,
+  getItemSourceUuid,
   indexSpellUuidsAndNames,
   isDedicationFeat,
   isLikelyCompendiumOrItemUuid,
@@ -25,6 +26,7 @@ import {
   resolveSpellDocumentByUuid
 } from "./character-checker-engine.js";
 import {
+  ANCESTRY_HERITAGE_TRAIT_EXPANSIONS,
   ANCESTRY_SEARCH_ALIASES,
   FORMULA_CRAFTABLE_TYPES,
   applyPlannedLevelChoices,
@@ -34,6 +36,7 @@ import {
   clearPlannedFeat,
   clearPlannedFeatChoice,
   computeMatchingArchetypeFeatUuids,
+  deriveBrowserFilterFromChoiceSet,
   embedLiveCoreItem,
   evaluateFeatPrerequisites,
   formatTraitSummaryList,
@@ -55,6 +58,7 @@ import {
   preloadPlannerProjectionData,
   revertActorToLevel,
   setPlannedFeatSnapshot,
+  stripLevelConstraintsFromFilter,
   updatePlannedLevelData,
   warmPlannerItemMeta
 } from "./level-planner-engine.js";
@@ -247,9 +251,28 @@ function openQuickPickerDialog({
   dialog.render({ force: true });
 }
 
+const PICKER_RARITY_OPTIONS_HTML = `
+  <option value="">All Rarities</option>
+  <option value="common">Common</option>
+  <option value="uncommon">Uncommon</option>
+  <option value="rare">Rare</option>
+  <option value="unique">Unique</option>
+`;
+
+function matchesRarityFilter(itemRarity, selectedRarity) {
+  if (!selectedRarity) return true;
+  return normalizeSlug(itemRarity || "common") === selectedRarity;
+}
+
+function getSearchAliasTerms(query) {
+  const querySlug = normalizeSlug(query);
+  return ANCESTRY_SEARCH_ALIASES[querySlug] || (querySlug && querySlug !== query ? [query, querySlug] : [query]);
+}
+
 /**
- * Shared Feat Quick Picker dialog (with prerequisite evaluation, sorting, `"Prereqs Met"` toggle,
- * and Free Archetype Dedication auto-default). Used by both Level Planner and Character Checker!
+ * Shared Feat Quick Picker dialog (with prerequisite evaluation, rarity & owned/planned filtering,
+ * sorting, `"Prereqs Met"` toggle, and Free Archetype / Class Archetype support).
+ * Used by both Level Planner and Character Checker!
  */
 export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: rawPrereqState = null, choiceSetSpec = null, onSelectFeat } = {}) {
   const esc = foundry.utils.escapeHTML;
@@ -271,7 +294,47 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
       ? (hasDedications ? "my-archetypes" : "archetype-dedications")
       : (slot.groupId === "class" || slot.groupId === "dualclass" ? "class-only" : "slot"));
 
-  const defaultPrereqsOnly = isChoiceSetMode || slot.category === "skill" || slot.category === "general";
+  // Half-Elf/Aiuvarin Multitalented legally bypasses attribute prereqs on multiclass dedications
+  const isMultitalentedChoice = isChoiceSetMode && normalizeSlug(slot.feat?.name).startsWith("multitalented");
+  const defaultPrereqsOnly = (!isMultitalentedChoice && isChoiceSetMode)
+    || slot.category === "skill"
+    || slot.category === "general";
+
+  // Build live-owned and future-planned feat sets so Quick Picker can badge & optionally hide non-repeatable duplicates
+  const currentActorLevel = Math.max(1, Number(actor.level ?? actor.system?.details?.level?.value ?? 1));
+  const ownedUuids = new Set();
+  const ownedNames = new Set();
+  for (const f of actor.itemTypes?.feat || []) {
+    const cat = String(f.system?.category || "").toLowerCase();
+    if (cat === "classfeature" || cat === "ancestryfeature") continue;
+    const src = getItemSourceUuid(f);
+    if (src) ownedUuids.add(src.toLowerCase());
+    if (f.name) ownedNames.add(String(f.name).trim().toLowerCase());
+  }
+  const plannedLevelByUuid = new Map();
+  const plannedLevelByName = new Map();
+  const fullPlan = getActorLevelPlan(actor);
+  for (const [lvlKey, lvlEntry] of Object.entries(fullPlan?.levels || {})) {
+    const pLvl = Number(lvlKey);
+    if (!Number.isFinite(pLvl) || pLvl <= currentActorLevel) continue;
+    for (const [sKey, fSnap] of Object.entries(lvlEntry?.feats || {})) {
+      if (!fSnap) continue;
+      const isThisSlotMain = !isChoiceSetMode && pLvl === levelNum && sKey === slot.slotKey;
+      if (isThisSlotMain) continue;
+      const u = String(fSnap.uuid || "").toLowerCase();
+      const n = String(fSnap.name || "").trim().toLowerCase();
+      if (u && !plannedLevelByUuid.has(u)) plannedLevelByUuid.set(u, pLvl);
+      if (n && !plannedLevelByName.has(n)) plannedLevelByName.set(n, pLvl);
+      for (const [chFlag, ch] of Object.entries(fSnap.choices || {})) {
+        if (!ch?.isFeat) continue;
+        if (isChoiceSetMode && pLvl === levelNum && sKey === slot.slotKey && chFlag === choiceSetSpec.flag) continue;
+        const chU = String(ch.value || "").toLowerCase();
+        const chN = String(ch.name || "").trim().toLowerCase();
+        if (chU && !plannedLevelByUuid.has(chU)) plannedLevelByUuid.set(chU, pLvl);
+        if (chN && !plannedLevelByName.has(chN)) plannedLevelByName.set(chN, pLvl);
+      }
+    }
+  }
 
   // Build a clean prereq snapshot for this slot (excluding the feat currently sitting in THIS slot if replacing it)
   let prereqState = rawPrereqState;
@@ -300,7 +363,7 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
     `;
   } else if (slot.groupId === "class" || slot.groupId === "dualclass") {
     scopeOptionsHtml = `
-      <option value="class-only" selected>Class Feats Only${esc(traitSummary)}</option>
+      <option value="class-only" selected>Class Feats${effectiveMaxLevel === 2 ? " &amp; Class Archetypes" : ""}${esc(traitSummary)}</option>
       ${hasDedications ? `<option value="my-archetypes">${esc(myArchLabel)}</option>` : ""}
       <option value="class-and-archetype">Class + Archetypes</option>
       <option value="archetype-dedications">Archetype Dedications</option>
@@ -330,6 +393,12 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
       <option value="general-only">General Feats Only</option>
       <option value="all">All Feats (Unfiltered)</option>
     `;
+  } else if (slot.category === "skill") {
+    scopeOptionsHtml = `
+      <option value="slot" selected>Matching Slot (Skill)</option>
+      <option value="archetype-skill">Archetype Skill Feats</option>
+      <option value="all">All Feats (Unfiltered)</option>
+    `;
   } else {
     scopeOptionsHtml = `
       <option value="slot" selected>Matching Slot (${esc(capitalize(slot.category || "All"))})</option>
@@ -348,16 +417,21 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
   openQuickPickerDialog({
     title: dialogTitle,
     icon: "fa-solid fa-star",
-    width: 680,
+    width: 720,
     closeAction: "close",
     closeLabel: "Close",
     closeIcon: "fa-solid fa-xmark",
     controlsHtml: `
       <input type="text" class="pf2e-lp-picker-search" placeholder="${esc(searchPlaceholder)}" autofocus />
       <select class="pf2e-lp-picker-scope" title="Filter scope">${scopeOptionsHtml}</select>
+      <select class="pf2e-lp-picker-rarity-filter" title="Filter by rarity">${PICKER_RARITY_OPTIONS_HTML}</select>
       <label class="pf2e-lp-picker-check" title="Show only feats whose skill, attribute, proficiency, and feat prerequisites are met by your character sheet (and planned increases/class features up to Level ${levelNum}). Uncheck to show all with unmet prereqs sorted to the bottom.">
         <input type="checkbox" class="pf2e-lp-picker-prereqs" ${defaultPrereqsOnly ? "checked" : ""} />
         <span>Prereqs Met</span>
+      </label>
+      <label class="pf2e-lp-picker-check" title="Hide non-repeatable feats already owned on sheet or planned at another level">
+        <input type="checkbox" class="pf2e-lp-picker-hide-owned" checked />
+        <span>Hide Owned</span>
       </label>
       <label class="pf2e-lp-picker-check" title="Include feats higher than Level ${effectiveMaxLevel}">
         <input type="checkbox" class="pf2e-lp-picker-any-lvl" />
@@ -365,9 +439,24 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
       </label>
     `,
     loadingText: "Loading lightweight feat index...",
-    changeSelectors: [".pf2e-lp-picker-scope", ".pf2e-lp-picker-prereqs", ".pf2e-lp-picker-any-lvl"],
+    changeSelectors: [
+      ".pf2e-lp-picker-scope",
+      ".pf2e-lp-picker-rarity-filter",
+      ".pf2e-lp-picker-prereqs",
+      ".pf2e-lp-picker-hide-owned",
+      ".pf2e-lp-picker-any-lvl"
+    ],
     onBrowse: isChoiceSetMode
-      ? () => openNativeBrowserForFeatSlot({ ...slot, level: effectiveMaxLevel, groupId: "general", category: "", traits: [] })
+      ? () => {
+        const hints = deriveBrowserFilterFromChoiceSet(choiceSetSpec.filter, actor);
+        return openNativeBrowserForFeatSlot({
+          ...slot,
+          level: effectiveMaxLevel,
+          groupId: hints.category || "general",
+          category: hints.category,
+          traits: hints.traits
+        });
+      }
       : () => openNativeBrowserForFeatSlot(slot),
     loadItems: async (root, ctx) => {
       const allFeats = await getLightweightFeatIndex();
@@ -387,12 +476,14 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
       }
 
       const scopeSelect = root.querySelector(".pf2e-lp-picker-scope");
-      if (!isChoiceSetMode && slot.groupId === "archetype" && scopeSelect) {
-        const hasEligibleOwnedAtLevel = hasDedications && allFeats.some(f =>
+      if (!isChoiceSetMode && slot.groupId === "archetype" && scopeSelect && hasDedications) {
+        const hasEligibleOwnedAtLevel = allFeats.some(f =>
           ctx.myArchetypeUuids.has(f.uuid) && f.level <= slot.level
         );
+        // If an owned dedication only uses shared class feats at this level (e.g. Archer/Bastion/Mauler),
+        // default to "All Archetype Feats" instead of flipping back to Dedications!
         if (!hasEligibleOwnedAtLevel) {
-          scopeSelect.value = "archetype-dedications";
+          scopeSelect.value = "archetype";
         }
       }
 
@@ -400,8 +491,10 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
     },
     filterItems: (allFeats, { root, query, ctx }) => {
       const scope = root.querySelector(".pf2e-lp-picker-scope")?.value || defaultScope;
+      const rarityFilter = root.querySelector(".pf2e-lp-picker-rarity-filter")?.value || "";
       const anyLvl = Boolean(root.querySelector(".pf2e-lp-picker-any-lvl")?.checked);
       const prereqsOnly = Boolean(root.querySelector(".pf2e-lp-picker-prereqs")?.checked);
+      const hideOwned = Boolean(root.querySelector(".pf2e-lp-picker-hide-owned")?.checked);
       const matched = [];
       let eligibleCount = 0;
       let unmetCount = 0;
@@ -409,22 +502,27 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
       for (const f of allFeats) {
         if (!anyLvl && f.level > effectiveMaxLevel) continue;
         if (f.category === "classfeature" || f.category === "ancestryfeature") continue;
+        if (!matchesRarityFilter(f.rarity, rarityFilter)) continue;
+
+        const uuidLower = String(f.uuid || "").toLowerCase();
+        const nameLower = String(f.name || "").trim().toLowerCase();
+        const isOwned = ownedUuids.has(uuidLower) || ownedNames.has(nameLower);
+        const plannedLvl = plannedLevelByUuid.get(uuidLower) ?? plannedLevelByName.get(nameLower) ?? null;
+        const isRepeatable = Number(f.maxTakable ?? 1) > 1;
+        if (hideOwned && !isRepeatable && (isOwned || plannedLvl !== null)) continue;
 
         if (scope === "choiceset" && isChoiceSetMode) {
           const filterToUse = anyLvl
-            ? (choiceSetSpec.filter || []).filter(stmt => {
-              if (typeof stmt === "string" && stmt.startsWith("item:level:")) return false;
-              if (stmt && typeof stmt === "object") {
-                const pair = stmt.lte || stmt.lt || stmt.eq;
-                if (Array.isArray(pair) && pair[0] === "item:level") return false;
-              }
-              return true;
-            })
+            ? stripLevelConstraintsFromFilter(choiceSetSpec.filter || [])
             : (choiceSetSpec.filter || []);
           if (!matchesChoiceSetFeatFilter(f, filterToUse, { actor, slotLevel: levelNum })) continue;
         } else if (scope === "class-only") {
           if (f.category !== "class") continue;
-          if (slotTraits.length > 0 && !slotTraits.some(t => f.traits.includes(t))) continue;
+          const isClassArchDedication = effectiveMaxLevel === 2
+            && f.traits.includes("archetype")
+            && f.traits.includes("dedication")
+            && f.traits.includes("class");
+          if (!isClassArchDedication && slotTraits.length > 0 && !slotTraits.some(t => f.traits.includes(t))) continue;
         } else if (scope === "class-and-archetype") {
           const isMyClass = f.category === "class" && (slotTraits.length === 0 || slotTraits.some(t => f.traits.includes(t)));
           const isArchetype = f.traits.includes("archetype") || f.traits.includes("dedication");
@@ -438,6 +536,8 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
           if (!f.traits.includes("dedication") && !/\bdedication\b/i.test(f.name || "")) continue;
         } else if (scope === "archetype") {
           if (!f.traits.includes("archetype") && !f.traits.includes("dedication") && !/\bdedication\b/i.test(f.name || "")) continue;
+        } else if (scope === "archetype-skill") {
+          if (f.category !== "skill" || !f.traits.includes("archetype")) continue;
         } else if (scope === "all-ancestry") {
           if (f.category !== "ancestry") continue;
         } else if (scope === "general-only") {
@@ -454,12 +554,12 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
         }
 
         if (query) {
-          const querySlug = normalizeSlug(query);
-          const traitQueryTerms = ANCESTRY_SEARCH_ALIASES[querySlug] || (querySlug && querySlug !== query ? [query, querySlug] : [query]);
+          const traitQueryTerms = getSearchAliasTerms(query);
           const matchesName = f.name.toLowerCase().includes(query);
           const matchesTrait = f.traits.some(t => traitQueryTerms.some(term => t.includes(term)));
           const matchesPrereq = f.prerequisites.some(p => p.toLowerCase().includes(query));
-          if (!matchesName && !matchesTrait && !matchesPrereq) continue;
+          const matchesRarity = String(f.rarity || "").toLowerCase().includes(query);
+          if (!matchesName && !matchesTrait && !matchesPrereq && !matchesRarity) continue;
         }
 
         const evalRes = prereqState
@@ -476,7 +576,9 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
         matched.push({
           ...f,
           _prereqMet: evalRes.met,
-          _prereqUnmetReasons: evalRes.unmetReasons
+          _prereqUnmetReasons: evalRes.unmetReasons,
+          _isOwned: isOwned,
+          _plannedLvl: plannedLvl
         });
       }
 
@@ -521,6 +623,8 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
               <a class="pf2e-lp-picker-inspect" data-idx="${idx}" title="Open full feat sheet">${esc(f.name)}</a>
               <span class="pf2e-lp-picker-lvl">Lv ${f.level}</span>
               ${f.rarity && f.rarity !== "common" ? `<span class="pf2e-lp-picker-rarity rarity-${esc(f.rarity)}">${esc(capitalize(f.rarity))}</span>` : ""}
+              ${f._isOwned ? `<span class="pf2e-lp-picker-known">Owned</span>` : ""}
+              ${!f._isOwned && f._plannedLvl !== null ? `<span class="pf2e-lp-picker-planned">Planned Lv ${f._plannedLvl}</span>` : ""}
               ${unmet ? `<span class="pf2e-lp-picker-unmet-badge" title="${esc(unmetReasonsStr ? `Missing: ${unmetReasonsStr}` : "Prerequisites not met")}">Prereq Not Met</span>` : ""}
             </div>
             ${unmetReasonsStr ? `<div class="pf2e-lp-picker-unmet-note">Missing: ${esc(unmetReasonsStr)}</div>` : ""}
@@ -555,6 +659,9 @@ export function openCoreBuildQuickPickerDialog(actor, itemKey, { onDone } = {}) 
   const actorAncSlug = actor.ancestry
     ? normalizeSlug(actor.ancestry.slug || actor.ancestry.system?.slug || actor.ancestry.name)
     : "";
+  const actorAncSlugs = new Set(
+    [actorAncSlug, ...(ANCESTRY_HERITAGE_TRAIT_EXPANSIONS[actorAncSlug] || [])].filter(Boolean)
+  );
   const isHeritage = itemKey === "heritage";
 
   const heritageScopeHtml = isHeritage
@@ -570,7 +677,7 @@ export function openCoreBuildQuickPickerDialog(actor, itemKey, { onDone } = {}) 
   openQuickPickerDialog({
     title: `Choose ${meta.title} — ${actor.name}`,
     icon: meta.icon,
-    width: 600,
+    width: 640,
     closeAction: "close",
     closeLabel: "Close",
     closeIcon: "fa-solid fa-xmark",
@@ -579,21 +686,32 @@ export function openCoreBuildQuickPickerDialog(actor, itemKey, { onDone } = {}) 
     controlsHtml: `
       <input type="text" class="pf2e-lp-picker-search" placeholder="Search ${esc(meta.title)}..." autofocus />
       ${heritageScopeHtml}
+      <select class="pf2e-lp-picker-rarity-filter" title="Filter by rarity">${PICKER_RARITY_OPTIONS_HTML}</select>
     `,
     loadingText: `Loading PF2e ${meta.title.toLowerCase()} index...`,
-    changeSelectors: isHeritage ? [".pf2e-lp-picker-scope"] : [],
+    changeSelectors: isHeritage
+      ? [".pf2e-lp-picker-scope", ".pf2e-lp-picker-rarity-filter"]
+      : [".pf2e-lp-picker-rarity-filter"],
     onBrowse: () => openNativePackForCoreBuild(itemKey),
     loadItems: () => getLightweightCoreBuildIndex(itemKey),
     filterItems: (allItems, { root, query }) => {
       const scope = isHeritage ? (root.querySelector(".pf2e-lp-picker-scope")?.value || (actorAncSlug ? "matching" : "versatile")) : "all";
+      const rarityFilter = root.querySelector(".pf2e-lp-picker-rarity-filter")?.value || "";
       const matched = [];
       for (const item of allItems) {
+        if (!matchesRarityFilter(item.rarity, rarityFilter)) continue;
         if (isHeritage) {
-          if (scope === "matching" && !item.isVersatile && item.ancestrySlug !== actorAncSlug) continue;
+          if (scope === "matching" && !item.isVersatile && !actorAncSlugs.has(item.ancestrySlug)) continue;
           if (scope === "versatile" && !item.isVersatile) continue;
         }
-        if (query && !item.name.toLowerCase().includes(query) && !item.traits.some(t => t.includes(query)) && !(item.ancestryName && item.ancestryName.toLowerCase().includes(query))) {
-          continue;
+        if (query) {
+          const aliasTerms = getSearchAliasTerms(query);
+          const nameLower = item.name.toLowerCase();
+          const nameMatches = aliasTerms.some(term => nameLower.includes(term) || normalizeSlug(nameLower).includes(term));
+          const traitMatches = item.traits.some(t => aliasTerms.some(term => t.includes(term)));
+          const ancMatches = Boolean(item.ancestryName && aliasTerms.some(term => item.ancestryName.toLowerCase().includes(term)));
+          const rarityMatches = String(item.rarity || "").toLowerCase().includes(query);
+          if (!nameMatches && !traitMatches && !ancMatches && !rarityMatches) continue;
         }
         matched.push(item);
       }
@@ -765,6 +883,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
     let hasAnySpellcasting = false;
     let primarySpellTradition = "";
     let primarySpellEntryKey = "";
+    let primarySpellElementsCsv = "";
     let nextLevelReadyCount = 0;
     let nextLevelTotalCount = 0;
 
@@ -775,6 +894,9 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if (nonFocusSources.length > 0) {
         primarySpellTradition = nonFocusSources[0].tradition || "";
         primarySpellEntryKey = nonFocusSources[0].key || "";
+        primarySpellElementsCsv = nonFocusSources[0].isElementalist && Array.isArray(nonFocusSources[0].allowedElements)
+          ? nonFocusSources[0].allowedElements.filter(Boolean).join(",")
+          : "";
       }
 
       navLevels = roadmap.levels
@@ -817,10 +939,12 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
       const rawFocused = roadmap.levels.find(l => l.level === this._selectedLevel) || roadmap.levels[0];
       if (rawFocused) {
-        const defaultTrad = rawFocused.spellMilestones?.[0]?.tradition || primarySpellTradition;
-        const defaultEntryKey = rawFocused.spellMilestones?.[0]?.entryKey || primarySpellEntryKey;
-        const defaultMaxRank = rawFocused.spellMilestones?.[0]?.maxRank || Math.min(10, Math.ceil(rawFocused.level / 2));
-        const defaultUnlockRank = rawFocused.spellMilestones?.[0]?.unlockedNewRank || 0;
+        const firstMilestone = rawFocused.spellMilestones?.[0] || null;
+        const defaultTrad = firstMilestone?.tradition || primarySpellTradition;
+        const defaultEntryKey = firstMilestone?.entryKey || primarySpellEntryKey;
+        const defaultElementsCsv = firstMilestone ? (firstMilestone.elementalistElementsCsv || "") : primarySpellElementsCsv;
+        const defaultMaxRank = firstMilestone?.maxRank || Math.min(10, Math.ceil(rawFocused.level / 2));
+        const defaultUnlockRank = firstMilestone?.unlockedNewRank || 0;
 
         focusedLevel = {
           ...rawFocused,
@@ -847,11 +971,12 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
           showFormulasPanel: Boolean(rawFocused.hasFormulaMilestone || rawFocused.hasPlannedFormulas),
           defaultSpellTradition: defaultTrad,
           defaultSpellEntryKey: defaultEntryKey,
+          defaultSpellElementsCsv: defaultElementsCsv,
           defaultSpellMaxRank: defaultMaxRank,
           defaultSpellUnlockRank: defaultUnlockRank,
           plannedSpellsDisplay: (rawFocused.plannedSpells || []).map(sp => ({
             ...sp,
-            rankLabel: sp.isCantrip ? "Cantrip" : `Rank ${sp.rank || 1}`
+            rankLabel: sp.isFocus ? "Focus" : (sp.isCantrip ? "Cantrip" : `Rank ${sp.rank || 1}`)
           }))
         };
       }
@@ -1314,7 +1439,8 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         const tradition = el.dataset.tradition || "";
         const maxRank = Number(el.dataset.maxRank || 1);
         const unlockedNewRank = Number(el.dataset.unlockRank || 0);
-        await openNativeBrowserForSpells({ tradition, maxRank, unlockedNewRank });
+        const elementalistElements = String(el.dataset.elements || "").split(",").map(s => s.trim()).filter(Boolean);
+        await openNativeBrowserForSpells({ tradition, maxRank, unlockedNewRank, elementalistElements });
         break;
       }
 
@@ -1325,7 +1451,8 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         const entryKey = el.dataset.entryKey || "";
         const maxRank = Number(el.dataset.maxRank || Math.min(10, Math.ceil(levelNum / 2)));
         const unlockedNewRank = Number(el.dataset.unlockRank || 0);
-        await this._openSpellQuickPicker(actor, levelNum, { tradition, entryKey, maxRank, unlockedNewRank });
+        const elementalistElements = String(el.dataset.elements || "").split(",").map(s => s.trim()).filter(Boolean);
+        await this._openSpellQuickPicker(actor, levelNum, { tradition, entryKey, maxRank, unlockedNewRank, elementalistElements });
         break;
       }
 
@@ -1591,39 +1718,54 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
     });
   }
 
-  async _openSpellQuickPicker(actor, levelNum, { tradition = "", entryKey = "", maxRank = 1, unlockedNewRank = 0 } = {}) {
+  async _openSpellQuickPicker(actor, levelNum, { tradition = "", entryKey = "", maxRank = 1, unlockedNewRank = 0, elementalistElements = [] } = {}) {
     const esc = foundry.utils.escapeHTML;
+    const cleanElements = Array.isArray(elementalistElements) ? elementalistElements.filter(Boolean) : [];
+    const isElementalist = cleanElements.length > 0;
+    const defaultTradVal = isElementalist ? "elemental" : tradition;
     const defaultRankVal = unlockedNewRank > 0 ? String(unlockedNewRank) : "upto";
     const rankOpts = [
       `<option value="upto" ${defaultRankVal === "upto" ? "selected" : ""}>All Ranks ≤ ${maxRank}</option>`,
-      `<option value="cantrip">Cantrips</option>`
+      `<option value="cantrip">Cantrips</option>`,
+      `<option value="focus">Focus Spells</option>`
     ];
     for (let r = 1; r <= 10; r++) {
       rankOpts.push(`<option value="${r}" ${defaultRankVal === String(r) ? "selected" : ""}>Rank ${r}</option>`);
     }
     const tradOpts = [
-      `<option value="" ${!tradition ? "selected" : ""}>All Traditions</option>`,
+      ...(isElementalist
+        ? [`<option value="elemental" selected>Elemental (${esc(cleanElements.map(capitalize).join("/"))})</option>`]
+        : []),
+      `<option value="" ${!defaultTradVal ? "selected" : ""}>All Traditions</option>`,
       ...Object.entries(TRADITION_LABELS).map(([k, lbl]) =>
-        `<option value="${k}" ${tradition === k ? "selected" : ""}>${lbl}</option>`
+        `<option value="${k}" ${defaultTradVal === k ? "selected" : ""}>${lbl}</option>`
       )
     ];
 
     openQuickPickerDialog({
       title: `Plan Spells — Level ${levelNum}`,
       icon: "fa-solid fa-hat-wizard",
+      width: 700,
       showGoal: true,
       controlsHtml: `
-        <input type="text" class="pf2e-lp-picker-search" placeholder="Search spells to plan for Level ${levelNum}..." autofocus />
+        <input type="text" class="pf2e-lp-picker-search" placeholder="Search spells or traits for Level ${levelNum}..." autofocus />
         <select class="pf2e-lp-picker-trad" title="Spell Tradition">${tradOpts.join("")}</select>
         <select class="pf2e-lp-picker-rank" title="Spell Rank">${rankOpts.join("")}</select>
+        <select class="pf2e-lp-picker-rarity-filter" title="Filter by rarity">${PICKER_RARITY_OPTIONS_HTML}</select>
       `,
       loadingText: "Loading lightweight spell index...",
-      changeSelectors: [".pf2e-lp-picker-trad", ".pf2e-lp-picker-rank"],
-      onBrowse: (root) => openNativeBrowserForSpells({
-        tradition: root.querySelector(".pf2e-lp-picker-trad")?.value || tradition,
-        maxRank,
-        unlockedNewRank
-      }),
+      changeSelectors: [".pf2e-lp-picker-trad", ".pf2e-lp-picker-rank", ".pf2e-lp-picker-rarity-filter"],
+      onBrowse: (root) => {
+        const pickedTrad = root.querySelector(".pf2e-lp-picker-trad")?.value ?? "";
+        const pickedRank = root.querySelector(".pf2e-lp-picker-rank")?.value || defaultRankVal;
+        return openNativeBrowserForSpells({
+          tradition: pickedTrad === "elemental" ? "" : pickedTrad,
+          maxRank,
+          unlockedNewRank,
+          selectedRank: pickedRank,
+          elementalistElements: pickedTrad === "elemental" ? cleanElements : []
+        });
+      },
       onReady: (root) => {
         const goalEl = root.querySelector(".pf2e-lp-picker-goal");
         const updateGoalBanner = () => {
@@ -1646,26 +1788,56 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         updateGoalBanner();
 
         const { uuids: knownSpellUuids, names: knownSpellNames } = indexSpellUuidsAndNames(actor.itemTypes?.spell);
-        const levelPlan = getActorLevelPlan(actor).levels[String(levelNum)];
+        const currentActorLevel = Math.max(1, Number(actor.level ?? actor.system?.details?.level?.value ?? 1));
+        const fullPlan = getActorLevelPlan(actor);
+        const levelPlan = fullPlan.levels[String(levelNum)];
         const addedUuids = new Set((levelPlan?.spells || []).map(s => s?.uuid).filter(Boolean));
-        return { updateGoalBanner, knownSpellUuids, knownSpellNames, addedUuids };
+        const plannedOtherByUuid = new Map();
+        for (const [lvlKey, lvlEntry] of Object.entries(fullPlan.levels || {})) {
+          const pLvl = Number(lvlKey);
+          if (!Number.isFinite(pLvl) || pLvl <= currentActorLevel || pLvl === levelNum) continue;
+          for (const sp of lvlEntry?.spells || []) {
+            const u = String(sp?.uuid || "").toLowerCase();
+            if (u && !plannedOtherByUuid.has(u)) plannedOtherByUuid.set(u, pLvl);
+          }
+        }
+        return { updateGoalBanner, knownSpellUuids, knownSpellNames, addedUuids, plannedOtherByUuid };
       },
       loadItems: () => getLightweightSpellIndex(),
       filterItems: (allSpells, { root, query }) => {
         const trad = root.querySelector(".pf2e-lp-picker-trad")?.value || "";
         const rankFilter = root.querySelector(".pf2e-lp-picker-rank")?.value || "upto";
+        const rarityFilter = root.querySelector(".pf2e-lp-picker-rarity-filter")?.value || "";
         const matched = [];
         for (const sp of allSpells) {
-          if (sp.isRitual && (trad || !query)) continue;
-          if (trad && !sp.traditions.includes(trad)) continue;
-          if (rankFilter === "cantrip") {
-            if (!sp.isCantrip) continue;
-          } else if (rankFilter === "upto") {
-            if (sp.isCantrip || sp.rank > maxRank) continue;
+          if (!matchesRarityFilter(sp.rarity, rarityFilter)) continue;
+          if (sp.isRitual && (trad || rankFilter === "focus" || !query)) continue;
+
+          if (rankFilter === "focus") {
+            if (!sp.isFocus) continue;
           } else {
-            if (sp.isCantrip || sp.rank !== Number(rankFilter)) continue;
+            // Keep class-exclusive Focus Spells out of normal leveled spell & cantrip lists
+            if (sp.isFocus) continue;
+            if (trad === "elemental") {
+              if (!cleanElements.some(el => sp.traits.includes(el))) continue;
+            } else if (trad && !sp.traditions.includes(trad)) {
+              continue;
+            }
+            if (rankFilter === "cantrip") {
+              if (!sp.isCantrip) continue;
+            } else if (rankFilter === "upto") {
+              if (sp.isCantrip || sp.rank > maxRank) continue;
+            } else {
+              if (sp.isCantrip || sp.rank !== Number(rankFilter)) continue;
+            }
           }
-          if (query && !sp.name.toLowerCase().includes(query)) continue;
+
+          if (query) {
+            const nameMatch = sp.name.toLowerCase().includes(query);
+            const traitMatch = sp.traits.some(t => t.includes(query));
+            const rarityMatch = String(sp.rarity || "").toLowerCase().includes(query);
+            if (!nameMatch && !traitMatch && !rarityMatch) continue;
+          }
           matched.push(sp);
         }
         return matched.sort((a, b) => (b.rank - a.rank) || a.name.localeCompare(b.name));
@@ -1673,23 +1845,28 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       formatStatus: (total) => total > 120
         ? `Showing top 120 of ${total} matching spells — type to narrow search`
         : `${total} matching spell(s) — click Add to bookmark multiple`,
-      emptyText: "No spells match the current filter. Try switching Tradition or Rank filter above.",
+      emptyText: "No spells match the current filter. Try switching Tradition, Rank, or Rarity filter above.",
       renderRow: (sp, idx, ctx) => {
         const isAdded = ctx.addedUuids.has(sp.uuid);
-        const isKnown = ctx.knownSpellUuids.has(String(sp.uuid || "").toLowerCase())
+        const spUuidLower = String(sp.uuid || "").toLowerCase();
+        const isKnown = ctx.knownSpellUuids.has(spUuidLower)
           || ctx.knownSpellNames.has(String(sp.name || "").trim().toLowerCase());
+        const plannedOtherLvl = ctx.plannedOtherByUuid.get(spUuidLower) ?? null;
         const tradText = sp.traditions.map(capitalize).join(", ") || (sp.isFocus ? "Focus" : "Special");
+        const traitHint = sp.traits.filter(t => t !== "cantrip" && t !== "focus").slice(0, 4).join(" · ");
+        const subText = traitHint ? `${tradText} — ${traitHint}` : tradText;
         return `
           <div class="pf2e-lp-picker-row">
             <img src="${esc(sp.img)}" alt="" class="pf2e-lp-picker-img" />
             <div class="pf2e-lp-picker-info">
               <div class="pf2e-lp-picker-name-line">
                 <a class="pf2e-lp-picker-inspect" data-idx="${idx}" title="Open full spell sheet">${esc(sp.name)}</a>
-                <span class="pf2e-lp-picker-lvl">${sp.isCantrip ? "Cantrip" : `Rank ${sp.rank}`}</span>
+                <span class="pf2e-lp-picker-lvl">${sp.isFocus ? `Focus R${sp.rank}` : (sp.isCantrip ? "Cantrip" : `Rank ${sp.rank}`)}</span>
                 ${sp.rarity && sp.rarity !== "common" ? `<span class="pf2e-lp-picker-rarity rarity-${esc(sp.rarity)}">${esc(capitalize(sp.rarity))}</span>` : ""}
                 ${isKnown ? `<span class="pf2e-lp-picker-known">Known</span>` : ""}
+                ${!isKnown && plannedOtherLvl !== null ? `<span class="pf2e-lp-picker-planned">Planned Lv ${plannedOtherLvl}</span>` : ""}
               </div>
-              <div class="pf2e-lp-picker-sub">${esc(tradText)}</div>
+              <div class="pf2e-lp-picker-sub">${esc(subText)}</div>
             </div>
             <button type="button" class="pf2e-lp-picker-select ${isAdded ? "is-added" : ""}" data-idx="${idx}">
               ${isAdded ? "Added ✓" : "+ Add"}
@@ -1698,20 +1875,40 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         `;
       },
       onSelect: async (chosen, { btn, root, ctx }) => {
-        const chosenTrad = root.querySelector(".pf2e-lp-picker-trad")?.value || tradition || chosen.traditions[0] || "";
-        await this._appendPlannedSpell(actor, levelNum, {
-          id: foundry.utils.randomID(8),
-          uuid: chosen.uuid,
-          name: chosen.name,
-          img: chosen.img,
-          rank: chosen.rank,
-          isCantrip: chosen.isCantrip,
-          tradition: chosenTrad,
-          entryKey
-        });
-        ctx.addedUuids.add(chosen.uuid);
-        btn.classList.add("is-added");
-        btn.textContent = "Added ✓";
+        if (ctx.addedUuids.has(chosen.uuid)) {
+          await updatePlannedLevelData(actor, levelNum, (entry) => {
+            entry.spells = (entry.spells || []).filter(s => s.uuid !== chosen.uuid);
+          });
+          ctx.addedUuids.delete(chosen.uuid);
+          btn.classList.remove("is-added");
+          btn.textContent = "+ Add";
+        } else {
+          const pickedTrad = root.querySelector(".pf2e-lp-picker-trad")?.value || "";
+          const chosenTrad = (pickedTrad && pickedTrad !== "elemental" ? pickedTrad : "")
+            || tradition
+            || chosen.traditions[0]
+            || "";
+          const focusSources = chosen.isFocus
+            ? (analyzeCharacter(actor)?.spellcasting?.sources || []).filter(s => s.isFocus || s.castingType === "focus")
+            : [];
+          const focusEntryKey = chosen.isFocus
+            ? ((chosenTrad && focusSources.find(s => s.tradition === chosenTrad)?.key) || focusSources[0]?.key || "")
+            : entryKey;
+          await this._appendPlannedSpell(actor, levelNum, {
+            id: foundry.utils.randomID(8),
+            uuid: chosen.uuid,
+            name: chosen.name,
+            img: chosen.img,
+            rank: chosen.isCantrip ? 0 : chosen.rank,
+            isCantrip: chosen.isCantrip,
+            isFocus: Boolean(chosen.isFocus),
+            tradition: chosenTrad,
+            entryKey: focusEntryKey
+          });
+          ctx.addedUuids.add(chosen.uuid);
+          btn.classList.add("is-added");
+          btn.textContent = "Added ✓";
+        }
         ctx.updateGoalBanner();
         this.render({ force: false });
       }
@@ -1740,21 +1937,35 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       `,
       loadingText: "Loading lightweight equipment index...",
       changeSelectors: [".pf2e-lp-picker-scope", ".pf2e-lp-picker-any-lvl"],
-      onBrowse: () => openNativeBrowserForFormulas({ maxLevel: levelNum }),
+      onBrowse: (root) => {
+        const scope = root.querySelector(".pf2e-lp-picker-scope")?.value || "common-alchemical-consumables";
+        return openNativeBrowserForFormulas({ maxLevel: levelNum, alchemicalOnly: scope !== "all-items" });
+      },
       onReady: () => {
         const knownSheetUuids = new Set(
           (Array.isArray(actor.system?.crafting?.formulas) ? actor.system.crafting.formulas : [])
             .map(f => f?.uuid)
             .filter(Boolean)
         );
-        const levelPlan = getActorLevelPlan(actor).levels[String(levelNum)];
+        const currentActorLevel = Math.max(1, Number(actor.level ?? actor.system?.details?.level?.value ?? 1));
+        const fullPlan = getActorLevelPlan(actor);
+        const levelPlan = fullPlan.levels[String(levelNum)];
         const plannedOnThisLevel = new Set((levelPlan?.formulas || []).map(f => f?.uuid).filter(Boolean));
-        return { knownSheetUuids, plannedOnThisLevel };
+        const plannedOtherByUuid = new Map();
+        for (const [lvlKey, lvlEntry] of Object.entries(fullPlan.levels || {})) {
+          const pLvl = Number(lvlKey);
+          if (!Number.isFinite(pLvl) || pLvl <= currentActorLevel || pLvl === levelNum) continue;
+          for (const fm of lvlEntry?.formulas || []) {
+            if (fm?.uuid && !plannedOtherByUuid.has(fm.uuid)) plannedOtherByUuid.set(fm.uuid, pLvl);
+          }
+        }
+        return { knownSheetUuids, plannedOnThisLevel, plannedOtherByUuid };
       },
       loadItems: () => getLightweightFormulaIndex(),
       filterItems: (allItems, { root, query }) => {
         const scope = root.querySelector(".pf2e-lp-picker-scope")?.value || "common-alchemical-consumables";
         const anyLvl = Boolean(root.querySelector(".pf2e-lp-picker-any-lvl")?.checked);
+        const singularQuery = query.length > 3 && query.endsWith("s") ? query.slice(0, -1) : query;
         const matched = [];
         for (const item of allItems) {
           if (!anyLvl && item.level > levelNum) continue;
@@ -1768,9 +1979,10 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
             if (!item.isAlchemical) continue;
           }
           if (query) {
-            const nameMatch = item.name.toLowerCase().includes(query);
-            const traitMatch = item.traits.some(t => t.includes(query));
-            const catMatch = (item.category && item.category.includes(query)) || (item.group && item.group.includes(query));
+            const nameMatch = item.name.toLowerCase().includes(query) || item.name.toLowerCase().includes(singularQuery);
+            const traitMatch = item.traits.some(t => t.includes(query) || t.includes(singularQuery));
+            const catMatch = (item.category && (item.category.includes(query) || item.category.includes(singularQuery)))
+              || (item.group && (item.group.includes(query) || item.group.includes(singularQuery)));
             if (!nameMatch && !traitMatch && !catMatch) continue;
           }
           matched.push(item);
@@ -1784,6 +1996,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       renderRow: (item, idx, ctx) => {
         const isAdded = ctx.plannedOnThisLevel.has(item.uuid);
         const isKnown = ctx.knownSheetUuids.has(item.uuid);
+        const plannedOtherLvl = ctx.plannedOtherByUuid.get(item.uuid) ?? null;
         const traitStr = item.traits.slice(0, 5).join(" · ");
         return `
           <div class="pf2e-lp-picker-row">
@@ -1794,6 +2007,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
                 <span class="pf2e-lp-picker-lvl">Lv ${item.level}</span>
                 ${item.rarity && item.rarity !== "common" ? `<span class="pf2e-lp-picker-rarity rarity-${esc(item.rarity)}">${esc(capitalize(item.rarity))}</span>` : ""}
                 ${isKnown ? `<span class="pf2e-lp-picker-known">Known</span>` : ""}
+                ${!isKnown && plannedOtherLvl !== null ? `<span class="pf2e-lp-picker-planned">Planned Lv ${plannedOtherLvl}</span>` : ""}
               </div>
               ${traitStr ? `<div class="pf2e-lp-picker-sub">${esc(traitStr)}</div>` : ""}
             </div>

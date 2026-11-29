@@ -61,6 +61,14 @@ function isSheetGuidesEnabled() {
   }
 }
 
+function countUnackedActionableSpells(sources, isAck) {
+  return (sources || []).filter(s =>
+    (!s.entryExists && !isAck(`spells:missing-entry:${s.key}`))
+    || (s.entryExists && s.slotsOutdated && !isAck(`spells:slots-outdated:${s.key}`))
+    || (s.entryExists && (s.hasMissingAutoSpells || s.needsFontPrepare) && !isAck((s.isFocus || s.castingType === "focus") ? `spells:focus-missing:${s.key}` : `spells:incomplete:${s.key}`))
+  ).length;
+}
+
 async function executeCreateSpellEntry(actor, spec, traditionVal = "", { verb = "Created", prep = "on" } = {}) {
   const resOut = {};
   const created = await createSpellcastingEntry(actor, spec, {
@@ -304,12 +312,13 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
       const ackMap = selectedReport.overrides?.acknowledgedIssues || {};
       const isAck = (id) => Boolean(id && ackMap[sanitizeIssueId(id)]);
 
+      const hasClass = Boolean(selectedActor?.class);
       const activeLoreAckId = selectedReport.skills.hasMissingBgLore ? "skills:missing-bg-lore" : "skills:missing-lore";
-      selectedReport.skills.isTrainedMissing = selectedReport.skills.trainedStatus === "missing" && !isAck("skills:missing-trained");
-      selectedReport.skills.isIncreasesMissing = selectedReport.skills.increasesStatus === "missing" && !isAck("skills:missing-increases");
+      selectedReport.skills.isTrainedMissing = hasClass && selectedReport.skills.trainedStatus === "missing" && !isAck("skills:missing-trained");
+      selectedReport.skills.isIncreasesMissing = hasClass && selectedReport.skills.increasesStatus === "missing" && !isAck("skills:missing-increases");
       selectedReport.skills.isLoreMissing = selectedReport.skills.missingLoreCount > 0 && !isAck(activeLoreAckId);
       const hasUnackedOverCap = (selectedReport.skills.overCapSkills || []).some(s => !isAck(s.issueId));
-      const hasUnackedExcessInc = selectedReport.skills.excessIncreases > 0 && !isAck("skills:excess-increases");
+      const hasUnackedExcessInc = hasClass && selectedReport.skills.excessIncreases > 0 && !isAck("skills:excess-increases");
       selectedReport.skills.isTrainedWarn = Boolean(selectedReport.skills.isTrainedMissing || selectedReport.skills.isLoreMissing);
       selectedReport.skills.isIncreasesWarn = Boolean(selectedReport.skills.isIncreasesMissing || hasUnackedExcessInc || hasUnackedOverCap);
       selectedReport.skills.knownLoresText = selectedReport.skills.knownLoreNames.join(", ");
@@ -385,7 +394,9 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
         && canEditActor
       );
       selectedReport.canModifySpells = canModifySpells;
-      selectedReport.hasActionableSpells = Boolean(canModifySpells && selectedReport.spellcasting.needsActionCount > 0);
+      selectedReport.hasActionableSpells = Boolean(
+        canModifySpells && countUnackedActionableSpells(selectedReport.spellcasting.sources, isAck) > 0
+      );
     }
 
     return {
@@ -574,7 +585,11 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
 
       case "browse-formulas":
         if (actor && canEdit) {
-          await openNativeBrowserForFormulas({ maxLevel: Math.max(1, Number(actor.level ?? 1)) });
+          const rep = analyzeCharacter(actor);
+          await openNativeBrowserForFormulas({
+            maxLevel: Math.max(1, Number(actor.level ?? 1)),
+            alchemicalOnly: Boolean(rep?.formulas?.hasAlchemicalFormulas)
+          });
         }
         break;
 
@@ -1014,13 +1029,14 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
       const lang = report.languages;
       const isExpanded = expandedSkillsGuideActors.has(actor.id);
 
-      const unackedMissingTrained = sk.missingTrained > 0 && !isAck("skills:missing-trained");
-      const unackedMissingInc = sk.missingIncreases > 0 && !isAck("skills:missing-increases");
+      const hasClass = Boolean(actor.class);
+      const unackedMissingTrained = hasClass && sk.missingTrained > 0 && !isAck("skills:missing-trained");
+      const unackedMissingInc = hasClass && sk.missingIncreases > 0 && !isAck("skills:missing-increases");
       const unackedMissingBgLore = sk.hasMissingBgLore && !isAck("skills:missing-bg-lore");
       const unackedMissingLore = !sk.hasMissingBgLore && sk.missingLoreCount > 0 && !isAck("skills:missing-lore");
       const unackedMissingLang = lang.expected > 0 && lang.missing > 0 && !isAck("languages:missing");
       const unackedOverCap = (sk.overCapSkills || []).filter(s => !isAck(s.issueId));
-      const unackedExcessInc = sk.excessIncreases > 0 && !isAck("skills:excess-increases");
+      const unackedExcessInc = hasClass && sk.excessIncreases > 0 && !isAck("skills:excess-increases");
 
       const hasMissing = unackedMissingTrained || unackedMissingInc || unackedMissingBgLore || unackedMissingLore || unackedMissingLang;
       const hasSoftWarn = unackedOverCap.length > 0 || unackedExcessInc;
@@ -1157,8 +1173,11 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
       );
       const readyCount = totalSources - unackedMissingSources.length - unackedOutdatedSources.length - incompleteSources.length;
 
-      const hasCritical = unackedMissingSources.length > 0 || incompleteSources.length > 0;
-      const statusCls = hasCritical ? "critical" : (unackedOutdatedSources.length > 0 ? "warning" : "complete");
+      const hasCritical = unackedMissingSources.length > 0;
+      const statusCls = hasCritical
+        ? "critical"
+        : (unackedOutdatedSources.length > 0 ? "warning" : (incompleteSources.length > 0 ? "info" : "complete"));
+      const unackedActionableSpells = countUnackedActionableSpells(sp.sources, isAck);
 
       const panel = document.createElement("div");
       panel.className = `pf2e-cc-sheet-banner pf2e-cc-sheet-collapsible pf2e-cc-sheet-spells-bar status-${statusCls} ${isExpanded ? "" : "is-collapsed"}`;
@@ -1180,7 +1199,7 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
         const incompleteSummary = incompleteSources
           .map(s => `${s.title} (${s.spellsMissingNote || "Needs Spells"})`)
           .join(" · ");
-        headerSegments.push(`<span class="pf2e-cc-sheet-missing-list">${readyCount}/${totalSources} Ready — ${esc(incompleteSummary)}</span>`);
+        headerSegments.push(`<span class="pf2e-cc-sheet-auto-line">${readyCount}/${totalSources} Ready — ${esc(incompleteSummary)}</span>`);
       } else if (unackedMissingSources.length === 0 && unackedOutdatedSources.length === 0) {
         headerSegments.push(`<span class="pf2e-cc-sheet-ok-text">${readyCount}/${totalSources} Ready</span>`);
       }
@@ -1301,7 +1320,7 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
             <strong>Spellcasting (Lv ${report.level}):</strong> ${headerSegments.join(' <span class="pf2e-cc-sheet-sep">·</span> ')}
           </div>
           <div class="pf2e-cc-sheet-header-btns">
-            ${isEditable && sp.needsActionCount > 0 ? `
+            ${isEditable && unackedActionableSpells > 0 ? `
               <button type="button" class="pf2e-cc-sheet-btn is-primary" data-cc-sync-all="1" title="Create missing entries, sync outdated slots, and auto-add focus / subclass / deity spells">
                 Auto-Add / Sync
               </button>

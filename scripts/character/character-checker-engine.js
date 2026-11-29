@@ -28,6 +28,7 @@ import {
   capitalize,
   evalPf2eNumericExpr,
   extractLevelArray,
+  getChoiceSetFlag,
   getForcedDeletionOperator,
   getItemGrantedById,
   getItemRuleSelectionsMap,
@@ -385,13 +386,20 @@ function analyzeAttributeBoosts(actor, level, variants, dualInfo) {
 
   // Background Boosts
   if (actor.background) {
-    const expectedBg = Number(allowed.background ?? 2);
+    let expectedBg = Number(allowed.background ?? 0);
+    if (!expectedBg) {
+      const bgBoosts = Object.values(actor.background.system?.boosts || {});
+      expectedBg = bgBoosts.filter(b => Array.isArray(b?.value) && b.value.length > 0).length || 2;
+    }
     checkTier("background", "Background", boosts.background, expectedBg);
   }
 
   // Primary Class Key Boost
   if (actor.class) {
-    const classKeySelected = boosts.class || actor.system?.details?.keyability?.value;
+    const classKeyOpts = Array.isArray(actor.class.system?.keyAbility?.value)
+      ? actor.class.system.keyAbility.value
+      : [];
+    const classKeySelected = boosts.class || (classKeyOpts.length === 1 ? actor.system?.details?.keyability?.value : "");
     checkTier("class", "Class Key", classKeySelected, 1);
   }
 
@@ -412,6 +420,16 @@ function analyzeAttributeBoosts(actor, level, variants, dualInfo) {
   // Dual Class Key Boost check (when enabled & set)
   if (dualInfo?.summary?.keyAbility) {
     const ka = dualInfo.summary.keyAbility;
+    const missing = ka.selected ? 0 : 1;
+    missingBoostsTotal += missing;
+    tiers.push({
+      key: "dual-key",
+      label: `Dual Class (${dualInfo.name}) Key`,
+      selected: ka.selected ? 1 : 0,
+      expected: 1,
+      missing,
+      complete: missing === 0
+    });
     if (!ka.selected) {
       issues.push({
         id: "attributes:missing-dual-key",
@@ -493,6 +511,8 @@ function evaluateSkillRulePredicate(predicate, actor, level, baseClassBgSet) {
     if ("not" in clause) return !evalClause(clause.not);
     if (Array.isArray(clause.and)) return clause.and.every(evalClause);
     if (Array.isArray(clause.or)) return clause.or.some(evalClause);
+    if (Array.isArray(clause.nor)) return !clause.nor.some(evalClause);
+    if (Array.isArray(clause.nand)) return !clause.nand.every(evalClause);
 
     for (const op of ["gte", "gt", "lte", "lt", "eq"]) {
       if (Array.isArray(clause[op]) && clause[op].length === 2) {
@@ -632,7 +652,31 @@ function extractClassFeatureTrainedSkillsFromDescription(rawHtml, plainDesc, lev
  *  4. Trained-skill overlap replacements from Class Features, Ancestry Lore feats & Dedications
  *  5. Free-choice skill feats (`Skill Mastery` +2 increases, unautomated `Skill Training` +1 trained)
  */
-function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlugs = new Set() } = {}) {
+const LORE_GRANTING_FEAT_SLUGS = new Set([
+  "additional-lore",
+  "esoteric-lore",
+  "bardic-lore",
+  "gossip-lore",
+  "loremaster-dedication",
+  "gnome-obsession",
+  "warfare-lore"
+]);
+
+const AUTO_SCALING_LORE_FEAT_SLUGS = new Set([
+  ...LORE_GRANTING_FEAT_SLUGS,
+  "warfare-expertise"
+]);
+
+const ITEM_SKILL_BUILD_ORDER = {
+  ancestry: 0,
+  heritage: 1,
+  background: 2,
+  class: 3,
+  deity: 4,
+  feat: 5
+};
+
+function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlugs = new Set(), hasVindicator = false, dualSlug = "" } = {}) {
   const autoTrainedSlugs = new Set();
   const autoMinRankBySkill = {};
   const autoAddDeltaBySkill = {};
@@ -640,6 +684,7 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
   const seenTrainedSources = new Set(baseClassBgSet);
   const featBonusIncreaseSources = [];
   const autoScalingLoreKeys = new Set();
+  if (dualSlug === "commander") autoScalingLoreKeys.add("warfare");
   let featOverlapReplacements = 0;
   let featBonusIncreases = 0;
   let featBonusTrained = 0;
@@ -664,10 +709,17 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
       .filter(Boolean)
   );
 
-  const inspectableTypes = new Set(["feat", "heritage", "ancestry", "class", "background", "deity"]);
+  // Process in PF2e build order (Ancestry -> Heritage -> Background -> Class -> Deity -> Class Features -> Feats)
+  // so subclass RE-granted skills satisfy downstream archetype/feat `skill:<slug>:rank` predicates!
+  const inspectableItems = Array.from(actor.items || [])
+    .filter(item => item.type in ITEM_SKILL_BUILD_ORDER)
+    .sort((a, b) => {
+      const oa = a.type === "feat" && a.system?.category === "classfeature" ? 4.5 : ITEM_SKILL_BUILD_ORDER[a.type];
+      const ob = b.type === "feat" && b.system?.category === "classfeature" ? 4.5 : ITEM_SKILL_BUILD_ORDER[b.type];
+      return oa - ob;
+    });
 
-  for (const item of actor.items || []) {
-    if (!inspectableTypes.has(item.type)) continue;
+  for (const item of inspectableItems) {
 
     // Skip secondary Druidic Orders granted by Order Explorer (no trained skill granted)
     const grantedById = getItemGrantedById(item);
@@ -682,11 +734,7 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
     const rawDesc = String(item.system?.description?.value || "");
     const plainDesc = stripHtmlToPlainText(rawDesc);
     const isDeityContainer = item.type === "deity"
-      || (isClassFeature && (
-        itemSlug === "deity"
-        || itemSlug === "deity-and-cause"
-        || /\bdeity'?s\s+(?:listed\s+)?skill\b|\bskill\s+listed\s+for\s+your\s+deity\b/i.test(plainDesc)
-      ));
+      || (isClassFeature && (itemSlug === "deity" || itemSlug === "deity-and-cause"));
     const prereqText = (Array.isArray(item.system?.prerequisites?.value) ? item.system.prerequisites.value : [])
       .map(p => (typeof p === "string" ? p : (p?.value || "")))
       .join(" ")
@@ -699,19 +747,32 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
       return false;
     };
 
-    // Track auto-scaling Lore feats (e.g. Additional Lore, Esoteric Lore, Bardic Lore)
-    if (item.type === "feat" && (itemSlug === "additional-lore" || itemSlug === "esoteric-lore" || itemSlug === "bardic-lore" || itemSlug === "loremaster-dedication")) {
+    // Track auto-scaling Lore feats & class features (Additional Lore, Esoteric/Bardic/Gossip/Warfare Lore, Gnome Obsession)
+    if (item.type === "class" && itemSlug === "commander") {
+      autoScalingLoreKeys.add("warfare");
+    }
+    if (item.type === "feat" && AUTO_SCALING_LORE_FEAT_SLUGS.has(itemSlug)) {
       for (const val of Object.values(selections)) {
         const k = normalizeLoreKey(unwrapStringValue(val));
         if (k) autoScalingLoreKeys.add(k);
       }
       if (itemSlug === "esoteric-lore") autoScalingLoreKeys.add("esoteric");
       if (itemSlug === "bardic-lore") autoScalingLoreKeys.add("bardic");
+      if (itemSlug === "gossip-lore") autoScalingLoreKeys.add("gossip");
       if (itemSlug === "loremaster-dedication") autoScalingLoreKeys.add("loremaster");
+      if (itemSlug === "warfare-lore" || itemSlug === "warfare-expertise") autoScalingLoreKeys.add("warfare");
     }
 
     // Identify whether this item already resolved any ChoiceSet to a core skill
     const resolvedChoiceSkillSlugs = new Set();
+    const boundedChoiceFlags = new Set();
+    for (let rIdx = 0; rIdx < rules.length; rIdx++) {
+      const r = rules[rIdx];
+      if (r?.key === "ChoiceSet" && Array.isArray(r.choices) && r.choices.length > 0) {
+        const fl = getChoiceSetFlag(r, itemSlug || itemName, rIdx);
+        if (fl) boundedChoiceFlags.add(fl);
+      }
+    }
     for (const val of Object.values(selections)) {
       const norm = normalizeSkillSlug(unwrapStringValue(val));
       if (CORE_SKILL_SLUGS.includes(norm)) resolvedChoiceSkillSlugs.add(norm);
@@ -720,6 +781,7 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
     const itemResolvedTrainedSlugs = new Set();
     const itemResolvedUpgradeSlugs = new Set();
     const itemPendingGrants = [];
+    const unresolvedOverlapPredicatedSlugs = new Set();
     let unresolvedTrainedTemplateCount = 0;
 
     // Pass 1: PF2e ActiveEffectLike Rule Elements targeting `system.skills.<slug>.rank`
@@ -728,17 +790,35 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
       if (rule?.key !== "ActiveEffectLike" || typeof rule.path !== "string") continue;
 
       const templateRe = /\{item\|flags\.(?:pf2e|system)\.rulesSelections\.([^}]+)\}/g;
-      const hadTemplate = templateRe.test(rule.path);
-      templateRe.lastIndex = 0;
-      const resolvedPath = rule.path.replace(templateRe, (_, k) => unwrapStringValue(selections[k]));
+      const templateKeys = [];
+      let hadTemplate = false;
+      const resolvedPath = rule.path.replace(templateRe, (_, k) => {
+        hadTemplate = true;
+        templateKeys.push(k);
+        return unwrapStringValue(selections[k]);
+      });
 
       const m = resolvedPath.match(/^system\.skills\.([a-z]+)\.rank$/i);
       if (!m) {
-        // Track unresolved ChoiceSet-driven trained skill rules on classes/classfeatures (e.g. unpicked choice)
-        if (hadTemplate && /^system\.skills\.\.rank$/i.test(resolvedPath) && (item.type === "class" || isClassFeature)) {
-          if (evaluateSkillRulePredicate(rule.predicate, actor, level, baseClassBgSet)) {
+        // Track unresolved ChoiceSet-driven trained skill rules on class/classfeature/background/heritage
+        if (
+          hadTemplate
+          && /^system\.skills\.\.rank$/i.test(resolvedPath)
+          && (item.type === "class" || item.type === "background" || item.type === "heritage" || isClassFeature)
+        ) {
+          if (evaluateSkillRulePredicate(rule.predicate, actor, level, seenTrainedSources)) {
             const rv = evaluateSkillRuleRankValue(rule.value, level, itemLevel);
-            if (rv === null || rv === 1) unresolvedTrainedTemplateCount++;
+            if (rv === null || rv === 1) {
+              unresolvedTrainedTemplateCount++;
+              // Record any skill:<slug>:rank predicate so this unresolved replacement isn't ALSO double-counted in featOverlapReplacements
+              if (Array.isArray(rule.predicate)) {
+                const predStr = JSON.stringify(rule.predicate).toLowerCase();
+                for (const skMatch of predStr.matchAll(/skill:([a-z]+):rank/g)) {
+                  const pSlug = normalizeSkillSlug(skMatch[1]);
+                  if (CORE_SKILL_SLUGS.includes(pSlug)) unresolvedOverlapPredicatedSlugs.add(pSlug);
+                }
+              }
+            }
           }
         }
         continue;
@@ -746,7 +826,7 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
       const slug = normalizeSkillSlug(m[1]);
       if (!CORE_SKILL_SLUGS.includes(slug)) continue;
 
-      if (!evaluateSkillRulePredicate(rule.predicate, actor, level, baseClassBgSet)) continue;
+      if (!evaluateSkillRulePredicate(rule.predicate, actor, level, seenTrainedSources)) continue;
 
       const mode = String(rule.mode || "upgrade").toLowerCase();
       let grantedRank = evaluateSkillRuleRankValue(rule.value, level, itemLevel);
@@ -767,6 +847,7 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
         slug,
         grantedRank,
         hadTemplate,
+        fromBoundedChoice: templateKeys.some(k => boundedChoiceFlags.has(k)),
         mode,
         srcRank,
         hasSkillPredicate: Array.isArray(rule.predicate) && JSON.stringify(rule.predicate).toLowerCase().includes(`skill:${slug}:rank`)
@@ -778,7 +859,7 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
     const upgradedOnThisItem = new Set(itemPendingGrants.filter(g => g.grantedRank >= 2).map(g => g.slug));
 
     for (const g of itemPendingGrants) {
-      const { slug, grantedRank, hadTemplate, mode, srcRank, hasSkillPredicate } = g;
+      const { slug, grantedRank, hadTemplate, fromBoundedChoice, mode, srcRank, hasSkillPredicate } = g;
       const isUpgradeOnly = (
         (grantedRank >= 2 && (itemRequiresTrainedIn(slug) || hasSkillPredicate || srcRank >= 1))
         || (upgradedOnThisItem.has(slug) && srcRank >= 1 && !baseClassBgSet.has(slug))
@@ -789,31 +870,37 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
       itemResolvedTrainedSlugs.add(slug);
       if (grantedRank >= 2) itemResolvedUpgradeSlugs.add(slug);
 
-      // Detect Trained-skill overlap replacement on Class Features, Ancestry Lore feats & Dedications
-      // (skip redundant Deity item/feature rules already accounted for via `deityGrantedSlugs`, and
-      // skip only when an automated overlap-replacement ChoiceSet on this same item already resolved `slug`)
-      const isRedundantDeityGrant = isDeityContainer && deityGrantedSlugs.has(slug);
-      const hasAutomatedReplacementChoice = !isClassFeature
-        ? Array.from(resolvedChoiceSkillSlugs).some(s => s !== slug)
-        : rules.some(r =>
+      // Detect Trained-skill overlap replacement on Class Features, Backgrounds, Classes, Ancestry Lore feats & Dedications
+      // (skip redundant Deity/Vindicator grants and Kineticist Skill Junctions that give a status bonus instead)
+      const isRedundantDeityGrant = (isDeityContainer || itemSlug === "avenger") && deityGrantedSlugs.has(slug);
+      const isRedundantVindicatorReligion = hasVindicator && itemSlug === "vindicator" && slug === "religion";
+      const hasAutomatedReplacementChoice = unresolvedOverlapPredicatedSlugs.has(slug)
+        || rules.some(r =>
           r?.key === "ChoiceSet"
           && Array.isArray(r.predicate)
           && JSON.stringify(r.predicate).toLowerCase().includes(`skill:${slug}:rank`)
           && Array.from(resolvedChoiceSkillSlugs).some(s => s !== slug)
         );
+      const isBoundedTemplateOverlap = hadTemplate
+        && fromBoundedChoice
+        && (item.type === "background" || item.type === "class" || isClassFeature);
+
       if (
-        item.type === "feat"
+        item.type !== "deity"
         && grantedRank === 1
         && !isUpgradeOnly
         && !upgradedOnThisItem.has(slug)
-        && !hadTemplate
+        && (!hadTemplate || isBoundedTemplateOverlap)
         && !isRedundantDeityGrant
+        && !isRedundantVindicatorReligion
         && seenTrainedSources.has(slug)
         && !hasAutomatedReplacementChoice
       ) {
-        const isAncestryLoreFeat = /-lore$/.test(itemSlug) && itemSlug !== "additional-lore";
+        const isAncestryLoreFeat = item.type === "feat" && /-lore$/.test(itemSlug) && itemSlug !== "additional-lore";
         const descGrantsReplacement = /(?:already\s+trained|would\s+automatically\s+become\s+trained)[\s\S]{0,180}?(?:skill\s+of\s+your\s+choice|another\s+skill)/i.test(plainDesc);
-        if (isClassFeature || isAncestryLoreFeat || descGrantsReplacement) {
+        const descGrantsNonSkillAlt = !descGrantsReplacement
+          && /(?:already\s+trained|if\s+you(?:'re|\s+are)\s+already\s+trained)[\s\S]{0,150}?(?:(?:status|circumstance|item)\s+bonus|\+\d+\s+(?:status|circumstance|item))/i.test(plainDesc);
+        if (!descGrantsNonSkillAlt && (isClassFeature || isAncestryLoreFeat || descGrantsReplacement || isBoundedTemplateOverlap)) {
           featOverlapReplacements++;
         }
       }
@@ -823,7 +910,7 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
       }
     }
 
-    if (unresolvedTrainedTemplateCount > 0 && !isDeityContainer) {
+    if (unresolvedTrainedTemplateCount > 0 && !isDeityContainer && itemSlug !== "avenger") {
       featBonusTrained += unresolvedTrainedTemplateCount;
     }
 
@@ -833,6 +920,10 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
     if (isClassFeature && !isDeityContainer && itemResolvedTrainedSlugs.size === 0 && unresolvedTrainedTemplateCount === 0 && (rawDesc || plainDesc)) {
       const descTrained = extractClassFeatureTrainedSkillsFromDescription(rawDesc, plainDesc, level);
       for (const slug of descTrained.fixed) {
+        if (hasVindicator && itemSlug === "vindicator" && slug === "religion") {
+          itemResolvedTrainedSlugs.add(slug);
+          continue;
+        }
         if (seenTrainedSources.has(slug)) {
           featOverlapReplacements++;
         } else {
@@ -867,6 +958,11 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
       } else if (itemSlug === "skill-training") {
         if (itemResolvedTrainedSlugs.size === 0) {
           featBonusTrained += 1;
+        }
+      } else if (itemSlug === "natural-skill") {
+        const remaining = Math.max(0, 2 - itemResolvedTrainedSlugs.size);
+        if (remaining > 0) {
+          featBonusTrained += remaining;
         }
       }
     }
@@ -971,13 +1067,32 @@ function analyzeSkills(actor, level, dualInfo, overrides = null) {
   const expertMinLevel = isFastProgression ? 2 : 3;
 
   // 1. Gather automatic core skill grants from Class, Dual Class, Background, and Item Rule Elements / Archetypes
-  const primaryAutoSkills = (Array.isArray(pClassSys.trainedSkills?.value) ? pClassSys.trainedSkills.value : [])
-    .map(normalizeSkillSlug)
-    .filter(s => CORE_SKILL_SLUGS.includes(s));
+  const primarySlug = actor.class ? getItemSlug(actor.class) : "";
+  const dualSlug = dualInfo?.slug || "";
+  const actorFeatSlugs = new Set((actor.itemTypes?.feat || []).map(getItemSlug));
+  const hasAvenger = (primarySlug === "rogue" || dualSlug === "rogue") && actorFeatSlugs.has("avenger");
+  const hasVindicator = (primarySlug === "ranger" || dualSlug === "ranger") && actorFeatSlugs.has("vindicator");
 
-  const dualAutoSkills = (Array.isArray(dClassSys?.trainedSkills?.value) ? dClassSys.trainedSkills.value : [])
-    .map(normalizeSkillSlug)
-    .filter(s => CORE_SKILL_SLUGS.includes(s));
+  const applyVindicatorSkillSwap = (skills, classSlug) => {
+    if (!hasVindicator || classSlug !== "ranger") return skills;
+    const swapped = skills.filter(s => s !== "nature");
+    if (!swapped.includes("religion")) swapped.push("religion");
+    return swapped;
+  };
+
+  const primaryAutoSkills = applyVindicatorSkillSwap(
+    (Array.isArray(pClassSys.trainedSkills?.value) ? pClassSys.trainedSkills.value : [])
+      .map(normalizeSkillSlug)
+      .filter(s => CORE_SKILL_SLUGS.includes(s)),
+    primarySlug
+  );
+
+  const dualAutoSkills = applyVindicatorSkillSwap(
+    (Array.isArray(dClassSys?.trainedSkills?.value) ? dClassSys.trainedSkills.value : [])
+      .map(normalizeSkillSlug)
+      .filter(s => CORE_SKILL_SLUGS.includes(s)),
+    dualSlug
+  );
 
   const bgAutoSkills = (Array.isArray(bgSys.trainedSkills?.value) ? bgSys.trainedSkills.value : [])
     .map(normalizeSkillSlug)
@@ -985,16 +1100,15 @@ function analyzeSkills(actor, level, dualInfo, overrides = null) {
 
   const bgLores = Array.isArray(bgSys.trainedSkills?.lore) ? bgSys.trainedSkills.lore.filter(Boolean) : [];
 
-  // Deity skill grant for Cleric, Champion, or any class feature explicitly granting your deity's listed skill
-  const primarySlug = actor.class ? getItemSlug(actor.class) : "";
-  const dualSlug = dualInfo?.slug || "";
+  // Deity skill grant for Cleric, Champion, Avenger Rogue, or any class feature explicitly granting your deity's listed skill
   const grantsDeitySkill = primarySlug === "cleric"
     || primarySlug === "champion"
     || dualSlug === "cleric"
     || dualSlug === "champion"
+    || hasAvenger
     || (actor.itemTypes?.feat || []).some(f =>
       f.system?.category === "classfeature"
-      && /\bdeity'?s\s+(?:listed\s+)?skill\b|\bskill\s+listed\s+for\s+your\s+deity\b/i.test(stripHtmlToPlainText(f.system?.description?.value))
+      && /\bdeity'?s\s+(?:listed\s+)?skill\b|\bskill\s+listed\s+for\s+your\s+deity\b|\bdivine\s+skill\s+granted\s+by\s+your\s+racket\b/i.test(stripHtmlToPlainText(f.system?.description?.value))
     );
 
   const deityAutoSkills = [];
@@ -1012,10 +1126,10 @@ function analyzeSkills(actor, level, dualInfo, overrides = null) {
     } else if (deityPool.length > 1) {
       // Multi-skill deity (e.g. Norgorber: Deception or Thievery) grants choice of ONE skill
       const preSet = new Set([...primaryAutoSkills, ...dualAutoSkills, ...bgAutoSkills]);
-      // Prefer an explicit ChoiceSet selection on the Deity item or Deity class feature if present
+      // Prefer an explicit ChoiceSet selection on the Deity item or Deity/Avenger class feature if present
       const deityFeat = (actor.itemTypes?.feat || []).find(f => {
         const sl = getItemSlug(f);
-        return f.system?.category === "classfeature" && (sl === "deity" || sl === "deity-and-cause");
+        return f.system?.category === "classfeature" && (sl === "deity" || sl === "deity-and-cause" || sl === "avenger");
       });
       const deitySels = { ...getItemRuleSelectionsMap(actor.deity), ...getItemRuleSelectionsMap(deityFeat) };
       let picked = Object.values(deitySels)
@@ -1041,7 +1155,7 @@ function analyzeSkills(actor, level, dualInfo, overrides = null) {
   const baseOverlapReplacements = Math.max(0, allClassBgRaw.length - uniqueClassBgSet.size);
 
   // Detect skills, rank auto-upgrades (Medic/Acrobat/Inventor/etc.), overlaps & bonus feats from embedded items
-  const itemGrants = collectItemSkillGrants(actor, level, uniqueClassBgSet, { deityGrantedSlugs });
+  const itemGrants = collectItemSkillGrants(actor, level, uniqueClassBgSet, { deityGrantedSlugs, hasVindicator, dualSlug });
   const overlapReplacements = baseOverlapReplacements + itemGrants.featOverlapReplacements;
   const autoTrainedSet = new Set([...uniqueClassBgSet, ...itemGrants.autoTrainedSlugs]);
 
@@ -1115,8 +1229,11 @@ function analyzeSkills(actor, level, dualInfo, overrides = null) {
   }
 
   // 2. Additional trained skills from Class (higher of Dual Classes) + INT modifier + Feats + GM Bonus
-  const primaryAdd = Number(pClassSys.trainedSkills?.additional ?? 0);
-  const dualAdd = dClassSys ? Number(dClassSys.trainedSkills?.additional ?? 0) : 0;
+  // Avenger Rogue (War of Immortals) changes Rogue's 7+INT starting additional skills to 3+INT
+  const rawPrimaryAdd = Number(pClassSys.trainedSkills?.additional ?? 0);
+  const rawDualAdd = dClassSys ? Number(dClassSys.trainedSkills?.additional ?? 0) : 0;
+  const primaryAdd = hasAvenger && primarySlug === "rogue" ? Math.min(rawPrimaryAdd, 3) : rawPrimaryAdd;
+  const dualAdd = hasAvenger && dualSlug === "rogue" ? Math.min(rawDualAdd, 3) : rawDualAdd;
   const effectiveClassAdd = dualInfo ? Math.max(primaryAdd, dualAdd) : primaryAdd;
   const classAddSource = dualInfo && dualAdd > primaryAdd
     ? dualInfo.name
@@ -1141,11 +1258,12 @@ function analyzeSkills(actor, level, dualInfo, overrides = null) {
   const knownLoreKeys = new Set(loreItems.map(l => normalizeLoreKey(l.name)).filter(Boolean));
   const knownLoreNames = loreItems.map(l => l.name).filter(Boolean);
 
-  // Detect named Background Lore(s) AND choice-based/custom Background Lore(s)
+  // Detect named Background Lore(s) AND choice-based/custom Background Lore(s) (skip negated descriptions like Amnesiac)
   const bgCustomSkillText = String(bgSys.trainedSkills?.custom || "").trim();
-  const bgDescText = String(bgSys.description?.value || "").toLowerCase();
-  const hasCustomBgLore = bgLores.length === 0 && Boolean(
-    actor.background && (/\blore\b/i.test(bgCustomSkillText) || /\blore\s+skill\b/i.test(bgDescText))
+  const bgDescPlain = stripHtmlToPlainText(bgSys.description?.value).toLowerCase();
+  const bgNegatesLore = /(?:\b(?:don['’]?t|do\s+not|never)\s+(?:receive|gain|get|have)\b[^.;]{0,60}?\blore\s+skill\b|\b(?:receive|gain|get|have)\s+no\s+lore\s+skill\b|\bno\s+lore\s+skill\b)/i.test(bgDescPlain);
+  const hasCustomBgLore = bgLores.length === 0 && !bgNegatesLore && Boolean(
+    actor.background && (/\blore\b/i.test(bgCustomSkillText) || /\blore\s+skill\b/i.test(bgDescPlain))
   );
   const expectedBgLoreCount = bgLores.length > 0 ? bgLores.length : (hasCustomBgLore ? 1 : 0);
 
@@ -1166,30 +1284,36 @@ function analyzeSkills(actor, level, dualInfo, overrides = null) {
   let featLoreCount = 0;
   let manualLoreIncreasesSpent = 0;
 
-  // Feats that auto-grant a Lore item (Additional Lore, Esoteric Lore, Bardic Lore, Ancestry Lore feats like Goblin/Elven Lore, etc.)
-  // Important: in Foundry PF2e, Ancestry Lore feats like "Goblin Lore" often use GrantItem to embed
-  // an "Additional Lore" child feat (flags.pf2e.grantedBy.id === parent.id). Never double-count the
-  // parent container AND its granted Additional Lore child (or a Background that already counted its Lore)!
-  const loreGrantingFeatSlugs = new Set([
-    "additional-lore",
-    "bardic-lore",
-    "esoteric-lore",
-    "gossip-lore",
-    "loremaster-dedication",
-    "gnome-obsession"
-  ]);
+  // Feats/class features that auto-grant a Lore item (Additional Lore, Esoteric/Bardic/Warfare Lore, Ancestry Lore feats, etc.)
+  // Never double-count a parent container AND its granted Additional Lore child (or a Background Lore).
   const loreCandidateFeats = [];
   for (const feat of actor.itemTypes?.feat || []) {
     const slug = getItemSlug(feat);
+    if (slug === "warfare-expertise") continue; // Lv 3 upgrade-only feature; does not grant a second Lore skill
     const isAncestryLoreFeat = feat.system?.category === "ancestry" && /-lore$/.test(slug);
     const hasLoreRule = Array.isArray(feat.system?.rules)
       && feat.system.rules.some(r =>
         (r?.key === "Lore" || (r?.key === "GrantItem" && typeof r?.uuid === "string" && /\blore\b/i.test(r.uuid)))
         && evaluateSkillRulePredicate(r.predicate, actor, level, uniqueClassBgSet)
       );
-    if (loreGrantingFeatSlugs.has(slug) || isAncestryLoreFeat || hasLoreRule) {
+    if (LORE_GRANTING_FEAT_SLUGS.has(slug) || isAncestryLoreFeat || hasLoreRule) {
       loreCandidateFeats.push(feat);
     }
+  }
+  // Include class-level Lore grants (e.g. Primary or Dual Class Commander Warfare Lore) without double-counting
+  const alreadyHasWarfareFeat = loreCandidateFeats.some(f => getItemSlug(f) === "warfare-lore");
+  if (actor.class) {
+    const hasClassLoreRule = Array.isArray(actor.class.system?.rules)
+      && actor.class.system.rules.some(r =>
+        r?.key === "Lore" && evaluateSkillRulePredicate(r.predicate, actor, level, uniqueClassBgSet)
+      );
+    const isCommanderClass = primarySlug === "commander";
+    if ((isCommanderClass ? !alreadyHasWarfareFeat : hasClassLoreRule) && !loreCandidateFeats.includes(actor.class)) {
+      loreCandidateFeats.push(actor.class);
+    }
+  }
+  if (dualSlug === "commander" && primarySlug !== "commander" && !alreadyHasWarfareFeat) {
+    featLoreCount++;
   }
   const grantedLoreChildParentIds = new Set(
     loreCandidateFeats
@@ -1233,14 +1357,30 @@ function analyzeSkills(actor, level, dualInfo, overrides = null) {
     featLoreCount++;
   }
 
-  // Count Lore items with PF2e grantedBy flag or auto-scaling Lore feat match
+  // Count Lore items with PF2e grantedBy flag, and distinguish truly auto-scaling Lores
+  // (Additional Lore, Esoteric/Bardic/Gossip/Warfare Lore, Gnome Obsession, or RE-derived rank > source rank)
+  // from non-scaling granted Lores (e.g. Background or Ancestry Lore manually increased by the player!)
   const grantedLoreIds = new Set();
   for (const lore of loreItems) {
-    if (getItemGrantedById(lore)) grantedLoreIds.add(lore.id);
+    const grantedById = getItemGrantedById(lore);
+    if (grantedById) grantedLoreIds.add(lore.id);
     const loreKey = normalizeLoreKey(lore.name);
-    const isAutoScalingLore = grantedLoreIds.has(lore.id)
-      || (loreKey && itemGrants.autoScalingLoreKeys.has(loreKey));
+    const grantingParent = grantedById ? actor.items?.get(grantedById) : null;
+    const parentSlug = grantingParent ? getItemSlug(grantingParent) : "";
+    const parentAutoScales = Boolean(
+      grantingParent && (
+        AUTO_SCALING_LORE_FEAT_SLUGS.has(parentSlug)
+        || (grantingParent.type === "class" && parentSlug === "commander")
+        || (Array.isArray(grantingParent.system?.rules) && grantingParent.system.rules.some(r =>
+          r?.key === "ActiveEffectLike" && typeof r.path === "string" && /proficient\.value$/i.test(r.path)
+        ))
+      )
+    );
     const srcLoreRank = Number(lore._source?.system?.proficient?.value ?? 1);
+    const effLoreRank = Number(lore.system?.proficient?.value ?? srcLoreRank);
+    const isAutoScalingLore = parentAutoScales
+      || effLoreRank > srcLoreRank
+      || Boolean(loreKey && itemGrants.autoScalingLoreKeys.has(loreKey));
     if (srcLoreRank > 1 && !isAutoScalingLore) {
       manualLoreIncreasesSpent += (srcLoreRank - 1);
     }
@@ -1434,11 +1574,15 @@ function analyzeSkills(actor, level, dualInfo, overrides = null) {
 function analyzeFormulas(actor, level, dualInfo = null) {
   const primarySlug = actor.class ? getItemSlug(actor.class) : "";
   const isAlchemist = primarySlug === "alchemist" || dualInfo?.slug === "alchemist";
+  const isInvestigator = primarySlug === "investigator" || dualInfo?.slug === "investigator";
   const feats = actor.itemTypes?.feat || [];
   const featSlugs = new Set(feats.map(getItemSlug));
 
-  const hasAlchemicalCrafting = featSlugs.has("alchemical-crafting") || featSlugs.has("alchemist-dedication");
+  const hasAlchemicalCrafting = featSlugs.has("alchemical-crafting");
+  const hasAlchemistDedication = featSlugs.has("alchemist-dedication");
+  const hasAlchemicalSciences = isInvestigator && featSlugs.has("alchemical-sciences");
   const hasSnareCrafting = featSlugs.has("snare-crafting");
+  const hasSnarecrafterDedication = featSlugs.has("snarecrafter-dedication");
   const hasMagicalCrafting = featSlugs.has("magical-crafting");
 
   let expected = 0;
@@ -1448,20 +1592,42 @@ function analyzeFormulas(actor, level, dualInfo = null) {
     // 4 Alchemical Crafting + 2 Formula Book + 2 Research Field at Lv 1, plus +2 per level for Lv 2..level
     const lvlUps = Math.max(0, level - 1) * 2;
     expected += 8 + lvlUps;
-    parts.push(`8 Alchemist Lv 1 (4 Alchemical Crafting + 2 Formula Book + 2 Research Field)`);
+    parts.push("8 Alchemist Lv 1 (4 Alchemical Crafting + 2 Formula Book + 2 Research Field)");
     if (lvlUps > 0) parts.push(`+${lvlUps} Level-Ups (2/lv for Lv 2–${level})`);
-  } else if (hasAlchemicalCrafting) {
-    expected += 4;
-    parts.push("4 Alchemical Crafting");
+  } else {
+    if (hasAlchemicalCrafting || hasAlchemicalSciences) {
+      expected += 4;
+      parts.push("4 Alchemical Crafting");
+    }
+    if (hasAlchemistDedication) {
+      // Remaster Player Core 2: Alchemist Dedication grants 4 additional formulas on top of Alchemical Crafting
+      expected += 4;
+      parts.push(`${parts.length ? "+" : ""}4 Alchemist Dedication`);
+    }
+    if (hasAlchemicalSciences) {
+      // Player Core 2: Alchemical Sciences Investigator gains 2 starting elixir/tool formulas + 1 per level after 1st
+      const invExtra = 2 + Math.max(0, level - 1);
+      expected += invExtra;
+      parts.push(`+${invExtra} Alchemical Sciences (2 Lv 1${level > 1 ? ` + ${level - 1} Lv 2–${level}` : ""})`);
+    }
   }
 
-  if (hasSnareCrafting) {
+  if (hasSnareCrafting || hasSnarecrafterDedication) {
     expected += 4;
-    parts.push("+4 Snare Crafting");
+    parts.push(`${parts.length ? "+" : ""}4 Snare Crafting`);
+  }
+  if (hasSnarecrafterDedication) {
+    // Player Core 2: Snarecrafter Dedication grants +3 snare formulas at Expert, Master, and Legendary Crafting
+    const craftingRank = Number(actor.system?.skills?.crafting?.rank ?? 0);
+    const snareBonus = Math.max(0, Math.min(3, craftingRank - 1)) * 3;
+    if (snareBonus > 0) {
+      expected += snareBonus;
+      parts.push(`+${snareBonus} Snarecrafter Dedication`);
+    }
   }
   if (hasMagicalCrafting) {
     expected += 4;
-    parts.push("+4 Magical Crafting");
+    parts.push(`${parts.length ? "+" : ""}4 Magical Crafting`);
   }
 
   const rawFormulas = actor.system?.crafting?.formulas;
@@ -1469,6 +1635,7 @@ function analyzeFormulas(actor, level, dualInfo = null) {
     ? rawFormulas.filter(Boolean).length
     : (rawFormulas && typeof rawFormulas === "object" ? Object.values(rawFormulas).filter(Boolean).length : 0);
 
+  const hasAlchemicalFormulas = Boolean(isAlchemist || hasAlchemicalCrafting || hasAlchemistDedication || hasAlchemicalSciences);
   const hasFormulas = expected > 0 || current > 0;
   const missing = Math.max(0, expected - current);
   const formulaText = parts.join(" ");
@@ -1487,7 +1654,8 @@ function analyzeFormulas(actor, level, dualInfo = null) {
   return {
     hasFormulas,
     isAlchemist,
-    perLevelGain: isAlchemist ? 2 : 0,
+    hasAlchemicalFormulas,
+    perLevelGain: isAlchemist ? 2 : (hasAlchemicalSciences ? 1 : 0),
     current,
     expected,
     missing,
@@ -1519,7 +1687,7 @@ function analyzeFeats(actor, level, dualInfo) {
 
   // Inspect every slotted FeatGroup natively prepared on `actor.feats`
   // Covers Ancestry, Ancestry Paragon, Class, Dual Class, Free Archetype, Skill, General!
-  const skipGroupIds = new Set(["classfeature", "pfsboon", "deityboon", "curse", "bonus", "mythic", "calling"]);
+  const skipGroupIds = new Set(["classfeature", "ancestryfeature", "pfsboon", "deityboon", "curse", "bonus", "mythic", "calling"]);
   const featsCol = actor.feats;
 
   if (featsCol && typeof featsCol.values === "function") {
@@ -1669,12 +1837,43 @@ function analyzeSpellcasting(actor, level, dualInfo) {
     }
   }
 
-  // Pass 2: Best heuristic match (name/class/archetype + castingType + tradition)
+  // Pass 2: Global best-score heuristic matching (prevents greedy stealing across Dual-Class / Multiclass entries)
+  const KNOWN_SOURCE_NAME_TOKENS = [
+    "wizard", "cleric", "druid", "witch", "bard", "sorcerer", "oracle", "psychic",
+    "animist", "magus", "summoner", "necromancer", "champion", "monk", "ranger",
+    "vindicator", "captivator", "cathartic", "hedge mage", "eldritch archer",
+    "eldritch researcher", "beast gunner", "rivethun", "bloodrager", "halcyon",
+    "blessed one", "apparition"
+  ];
+  const hasWordToken = (text, tok) => {
+    if (!text || !tok) return false;
+    const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?:^|[^a-z])${escaped}(?:$|[^a-z])`, "i").test(text);
+  };
+  const getOwnSourceTokens = (src) => {
+    const toks = new Set();
+    const cleanSlug = String(src.classSlug || "").toLowerCase().replace(/-/g, " ").trim();
+    if (cleanSlug) {
+      toks.add(cleanSlug);
+      const firstWord = cleanSlug.split(/\s+/)[0];
+      if (firstWord && KNOWN_SOURCE_NAME_TOKENS.includes(firstWord)) toks.add(firstWord);
+    }
+    if (src.key.includes(":apparition:")) toks.add("apparition");
+    if (src.classSlug === "ranger" && /vindicator/i.test(String(src.title || ""))) toks.add("vindicator");
+    if (Array.isArray(src.focusMatchKeywords)) {
+      for (const kw of src.focusMatchKeywords) {
+        const k = String(kw || "").toLowerCase().trim();
+        if (k && k !== "focus") toks.add(k);
+      }
+    }
+    return toks;
+  };
+
+  const candidatePairs = [];
   for (const src of expectedSources) {
     if (matchedPairs.has(src.key)) continue;
-
-    let bestEntry = null;
-    let bestScore = -1;
+    const ownTokens = getOwnSourceTokens(src);
+    const kindRank = src.sourceKind === "primary" ? 0 : (src.sourceKind === "dual" ? 1 : 2);
 
     for (const entry of existingEntries) {
       if (usedEntryIds.has(entry.id)) continue;
@@ -1692,23 +1891,31 @@ function analyzeSpellcasting(actor, level, dualInfo) {
         continue; // Never match Divine Font as a normal entry
       }
 
-      // Animist Apparition special matching
-      if (src.key.includes(":apparition:")) {
-        if (eName.includes("apparition") || eType === "spontaneous") score += 25;
-      }
-
       if (eType === src.castingType) score += 20;
       else if (src.castingType === "innate" && eType === "spontaneous") score += 8;
       else continue; // Must match casting type (focus ONLY matches focus!)
 
+      // Name ownership & cross-class / archetype conflict checks
+      const matchesOwnName = Array.from(ownTokens).some(tok => hasWordToken(eName, tok));
+      const mentionsOtherSource = KNOWN_SOURCE_NAME_TOKENS.some(tok => !ownTokens.has(tok) && hasWordToken(eName, tok));
+      if (mentionsOtherSource && !matchesOwnName) continue;
+
+      const entryLooksArchetype = /\b(?:archetype|dedication)\b/i.test(eName);
+      if (src.sourceKind !== "archetype" && entryLooksArchetype && !matchesOwnName) continue;
+
+      // Animist Apparition special matching (only bonus on explicit "apparition" name, not every spontaneous entry!)
+      if (src.key.includes(":apparition:")) {
+        if (eName.includes("apparition")) score += 25;
+      }
+
       if (src.tradition && eTrad === src.tradition) score += 18;
       else if (!src.tradition && eTrad) score += 6;
-      else if (src.tradition && eTrad && eTrad !== src.tradition) score -= 15;
+      else if (src.tradition && eTrad && eTrad !== src.tradition) score -= 25;
 
       // Focus keyword matching (e.g. "Devotion", "Conflux", "Composition", "Hex", "Order", "Qi", "Warden")
       if (src.isFocus && Array.isArray(src.focusMatchKeywords)) {
         for (const kw of src.focusMatchKeywords) {
-          if (kw && eName.includes(kw)) {
+          if (kw && kw !== "focus" && hasWordToken(eName, kw)) {
             score += 22;
             break;
           }
@@ -1716,20 +1923,27 @@ function analyzeSpellcasting(actor, level, dualInfo) {
       }
 
       // Name contains class/archetype keyword
-      if (src.classSlug && eName.includes(src.classSlug.replace(/-/g, " "))) score += 25;
-      if (src.sourceKind === "archetype" && (eName.includes("archetype") || eName.includes("dedication"))) score += 15;
-      if (src.sourceKind !== "archetype" && !eName.includes("archetype") && !eName.includes("dedication")) score += 5;
+      if (src.classSlug && hasWordToken(eName, src.classSlug.replace(/-/g, " "))) score += 25;
+      else if (matchesOwnName) score += 18;
+      if (src.sourceKind === "archetype" && entryLooksArchetype) score += 15;
+      if (src.sourceKind !== "archetype" && !entryLooksArchetype) score += 5;
 
-      if (score > bestScore && score >= 20) {
-        bestScore = score;
-        bestEntry = entry;
+      if (score >= 20) {
+        candidatePairs.push({ src, entry, score, explicitName: matchesOwnName ? 1 : 0, kindRank });
       }
     }
+  }
 
-    if (bestEntry) {
-      usedEntryIds.add(bestEntry.id);
-      matchedPairs.set(src.key, bestEntry);
-    }
+  // Assign highest-scoring pairs globally first so explicit class/archetype matches always claim their own entry
+  candidatePairs.sort((a, b) =>
+    (b.score - a.score)
+    || (b.explicitName - a.explicitName)
+    || (a.kindRank - b.kindRank)
+  );
+  for (const pair of candidatePairs) {
+    if (matchedPairs.has(pair.src.key) || usedEntryIds.has(pair.entry.id)) continue;
+    usedEntryIds.add(pair.entry.id);
+    matchedPairs.set(pair.src.key, pair.entry);
   }
 
   // Evaluate each expected source against its matched entry (if any)
@@ -1747,7 +1961,10 @@ function analyzeSpellcasting(actor, level, dualInfo) {
   for (const src of expectedSources) {
     const entry = matchedPairs.get(src.key) || null;
     totalExpectedCantrips += src.cantrips;
-    totalExpectedSlots += src.totalLeveledSlots;
+    const effectiveCastingType = entry?.system?.prepared?.value || src.castingType;
+    if (effectiveCastingType !== "innate") {
+      totalExpectedSlots += src.totalLeveledSlots;
+    }
 
     const unlockedAutoSpells = grantedProg.autoSpells.filter(sp =>
       sp.targetSourceKey === src.key && sp.unlockLevel <= level
@@ -1933,26 +2150,31 @@ function analyzeSpellcasting(actor, level, dualInfo) {
     totalCurrentCantrips += currentCantrips;
 
     // Compare slot maximums against expected slots for this level
+    // Note: Foundry PF2e Innate entries track daily uses per embedded spell rather than via `system.slots.slot1..10.max`.
+    const entryCastingType = entry.system?.prepared?.value || src.castingType;
+    const isInnateEntry = entryCastingType === "innate";
     const slotDiffs = [];
     const curSlotsObj = {};
-    for (let r = 0; r <= 10; r++) {
-      const curMax = Number(entry.system?.slots?.[`slot${r}`]?.max ?? 0);
-      curSlotsObj[r] = curMax;
-      if (r >= 1) totalCurrentSlots += curMax;
+    if (!isInnateEntry) {
+      for (let r = 0; r <= 10; r++) {
+        const curMax = Number(entry.system?.slots?.[`slot${r}`]?.max ?? 0);
+        curSlotsObj[r] = curMax;
+        if (r >= 1) totalCurrentSlots += curMax;
 
-      if (r === 0 && src.castingType !== "prepared") continue;
-      const expMax = Number(src.slots[r] || 0);
-      if (curMax !== expMax) {
-        slotDiffs.push({
-          rank: r,
-          label: r === 0 ? "Cantrips" : `R${r}`,
-          current: curMax,
-          expected: expMax
-        });
+        if (r === 0 && src.castingType !== "prepared") continue;
+        const expMax = Number(src.slots[r] || 0);
+        if (curMax !== expMax) {
+          slotDiffs.push({
+            rank: r,
+            label: r === 0 ? "Cantrips" : `R${r}`,
+            current: curMax,
+            expected: expMax
+          });
+        }
       }
     }
 
-    const flexibleMismatch = src.flexible && !entry.system?.prepared?.flexible && entry.system?.prepared?.value === "prepared";
+    const flexibleMismatch = !isInnateEntry && src.flexible && !entry.system?.prepared?.flexible && entryCastingType === "prepared";
     const slotsOutdated = slotDiffs.length > 0 || flexibleMismatch;
     if (slotsOutdated) outdatedSlotCount++;
 
@@ -2017,7 +2239,8 @@ function analyzeSpellcasting(actor, level, dualInfo) {
     }
     if (missingCantrips > 0) missingParts.push(`${missingCantrips} cantrip${missingCantrips === 1 ? "" : "s"}`);
     if (src.repertoireExpected != null && missingRepertoire > 0) {
-      missingParts.push(`${missingRepertoire} repertoire spell${missingRepertoire === 1 ? "" : "s"}`);
+      const repNoun = isInnateEntry ? "innate spell" : "repertoire spell";
+      missingParts.push(`${missingRepertoire} ${repNoun}${missingRepertoire === 1 ? "" : "s"}`);
     } else if (src.totalLeveledSlots > 0 && currentLeveledSpells === 0 && missingAutoSpells.length === 0) {
       missingParts.push(`no leveled spells added yet`);
     }
@@ -2045,7 +2268,9 @@ function analyzeSpellcasting(actor, level, dualInfo) {
       currentCantrips,
       currentLeveledSpells,
       currentFocusSpells: 0,
-      currentSlotsSummary: formatSlotsSummary(curSlotsObj),
+      currentSlotsSummary: isInnateEntry
+        ? `${currentCantrips} cantrip${currentCantrips === 1 ? "" : "s"}, ${currentLeveledSpells} innate spell${currentLeveledSpells === 1 ? "" : "s"}`
+        : formatSlotsSummary(curSlotsObj),
       unlockedAutoSpells,
       missingAutoSpells,
       missingAutoSpellsCount: missingAutoSpells.length,
@@ -2092,7 +2317,7 @@ function analyzeSpellcasting(actor, level, dualInfo) {
     outdatedSlotCount,
     entriesNeedingAutoSpellsCount,
     totalMissingAutoSpells,
-    needsActionCount: missingEntryCount + outdatedSlotCount + entriesNeedingAutoSpellsCount,
+    needsActionCount: items.filter(s => !s.entryExists || s.slotsOutdated || s.hasMissingAutoSpells || s.needsFontPrepare).length,
     totalExpectedCantrips,
     totalCurrentCantrips,
     totalExpectedSlots,
@@ -2256,10 +2481,10 @@ async function prepareDivineFontSlots(actor, entryId, spec) {
   const desiredLower = fontChoice === "harm" ? "harm" : "heal";
   const fontSpellTitle = fontChoice === "harm" ? "Harm" : "Heal";
   const entrySpells = (actor.itemTypes?.spell || []).filter(sp => sp.system?.location?.value === entryId);
-  const fontSpellDoc = entrySpells.find(sp => getItemSlug(sp) === desiredLower);
-  if (!fontSpellDoc) return null;
-
   const validFontIds = getMatchingDivineFontSpellIds(actor, entrySpells, fontChoice);
+  const fontSpellDoc = entrySpells.find(sp => getItemSlug(sp) === desiredLower)
+    || entrySpells.find(sp => validFontIds.has(sp.id));
+  if (!fontSpellDoc) return null;
   const makeDeleteOp = () => getForcedDeletionOperator({ id: null, expended: false });
 
   const prepUpdates = {};
@@ -2420,7 +2645,9 @@ export async function createSpellcastingEntry(actor, spec, overrides = {}) {
 
   const slots = {};
   for (let r = 0; r <= 10; r++) {
-    const max = (castingType === "focus" || (r === 0 && castingType !== "prepared")) ? 0 : Number(spec.slots?.[r] || 0);
+    const max = (castingType === "focus" || castingType === "innate" || (r === 0 && castingType !== "prepared"))
+      ? 0
+      : Number(spec.slots?.[r] || 0);
     slots[`slot${r}`] = { value: max, max };
   }
 
@@ -2478,7 +2705,12 @@ export async function createSpellcastingEntry(actor, spec, overrides = {}) {
  * @param {{ includeAutoSpells?: boolean, resultOut?: object }} [options]
  * @returns {Promise<boolean>}
  */
-export async function syncSpellcastingEntrySlots(actor, entryId, spec, { includeAutoSpells = true, resultOut = null } = {}) {
+export async function syncSpellcastingEntrySlots(
+  actor,
+  entryId,
+  spec,
+  { includeAutoSpells = true, syncDivineFont = includeAutoSpells, resultOut = null } = {}
+) {
   if (!actor || !entryId || !spec) return false;
   const entry = actor.items?.get(entryId);
   if (!entry || entry.type !== "spellcastingEntry") return false;
@@ -2486,7 +2718,7 @@ export async function syncSpellcastingEntrySlots(actor, entryId, spec, { include
   const castingType = entry.system?.prepared?.value || spec.castingType || "prepared";
   const updates = {};
 
-  if (castingType !== "focus" && !spec.isFocus) {
+  if (castingType !== "focus" && castingType !== "innate" && !spec.isFocus) {
     for (let r = 0; r <= 10; r++) {
       if (r === 0 && castingType !== "prepared") continue;
       const targetMax = Number(spec.slots?.[r] || 0);
@@ -2528,6 +2760,12 @@ export async function syncSpellcastingEntrySlots(actor, entryId, spec, { include
       preparedFont = spellRes.preparedFont || null;
     } catch (err) {
       console.warn(`PF2e Awesome GM Utilities | Failed syncing auto-granted spells for "${entry.name}":`, err);
+    }
+  } else if (syncDivineFont && spec.isDivineFont) {
+    try {
+      preparedFont = await prepareDivineFontSlots(actor, entryId, spec);
+    } catch (err) {
+      console.warn(`PF2e Awesome GM Utilities | Failed re-preparing Divine Font slots for "${entry.name}":`, err);
     }
   }
 
@@ -2608,10 +2846,13 @@ export function analyzeCharacter(actor) {
   const isAck = (issueId) => Boolean(issueId && ackMap[sanitizeIssueId(issueId)]);
 
   const primarySlug = actor.class ? getItemSlug(actor.class) : "";
+  const actorFeatSlugs = new Set((actor.itemTypes?.feat || []).map(getItemSlug));
   const requiresDeity = primarySlug === "cleric"
     || primarySlug === "champion"
     || dualInfo?.slug === "cleric"
-    || dualInfo?.slug === "champion";
+    || dualInfo?.slug === "champion"
+    || ((primarySlug === "rogue" || dualInfo?.slug === "rogue") && actorFeatSlugs.has("avenger"))
+    || ((primarySlug === "ranger" || dualInfo?.slug === "ranger") && actorFeatSlugs.has("vindicator"));
 
   // 1. Core Identity checks
   const coreIssues = [];
@@ -2678,7 +2919,7 @@ export function analyzeCharacter(actor) {
     }
   }
 
-  // Languages check (includes Multilingual & GM Bonus Languages)
+  // Languages check (includes non-ancestry RE-granted languages, Remaster Multilingual scaling, Gnome Polyglot, INT -1->0 & GM Bonus)
   const knownLangs = Array.isArray(actor.system?.details?.languages?.value)
     ? actor.system.details.languages.value.filter(Boolean)
     : [];
@@ -2686,24 +2927,72 @@ export function analyzeCharacter(actor) {
   const customLangCount = customLangStr ? customLangStr.split(",").map(s => s.trim()).filter(Boolean).length : 0;
   const currentLangCount = knownLangs.length + customLangCount;
 
-  const ancBaseLangs = Array.isArray(actor.ancestry?.system?.languages?.value)
-    ? actor.ancestry.system.languages.value.length
-    : 0;
+  const ancBaseLangList = Array.isArray(actor.ancestry?.system?.languages?.value)
+    ? actor.ancestry.system.languages.value.filter(Boolean)
+    : [];
+  const ancBaseLangs = ancBaseLangList.length;
+  const ancBaseLangSet = new Set(ancBaseLangList.map(s => String(s).toLowerCase()));
+  const extraGrantedLangs = new Set();
+  for (const g of (Array.isArray(actor.system?.build?.languages?.granted) ? actor.system.build.languages.granted : [])) {
+    const slug = String(typeof g === "string" ? g : (g?.slug || "")).toLowerCase().trim();
+    if (slug && !ancBaseLangSet.has(slug)) extraGrantedLangs.add(slug);
+  }
   const ancExtraLangs = Number(actor.ancestry?.system?.additionalLanguages?.count ?? 0);
   const multilingualCount = (actor.itemTypes?.feat || []).filter(f => getItemSlug(f) === "multilingual").length;
+  const hasGnomePolyglot = actorFeatSlugs.has("gnome-polyglot");
+  const societyRank = Number(actor.system?.skills?.society?.rank ?? 0);
+  const perMultilingual = (hasGnomePolyglot ? 3 : 2) + (societyRank >= 4 ? 2 : (societyRank >= 3 ? 1 : 0));
+  const multilingualBonus = multilingualCount * perMultilingual;
+  const gnomePolyglotBonus = hasGnomePolyglot ? 3 : 0;
+
+  // Raising INT from negative (e.g. -1) to 0+ via a post-Lv-1 Attribute Boost grants +1 language per point recovered to 0
+  let intNegToZeroLangBonus = 0;
+  const buildAttrs = actor.system?.build?.attributes;
+  if (intMod >= 0 && buildAttrs && !buildAttrs.manual) {
+    const b = buildAttrs.boosts || {};
+    const fl = buildAttrs.flaws || {};
+    const countInt = (arr) => (typeof arr === "string" ? (arr === "int" ? 1 : 0) : (Array.isArray(arr) ? arr.filter(a => a === "int").length : 0));
+    const dualIntKey = dualInfo?.summary?.keyAbility?.effectiveBoostAttribute === "int" ? 1 : 0;
+    const lv1NetInt = countInt(b.ancestry) + countInt(b.background) + countInt(b.class) + dualIntKey + countInt(b[1])
+      - countInt(fl.ancestry) - countInt(fl.voluntary);
+    if (lv1NetInt < 0) {
+      const postLv1Tiers = variants.gradualBoostsEnabled
+        ? [2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18, 19, 20]
+        : [5, 10, 15, 20];
+      // Under Gradual Boosts, PF2e stores Lv 2-5 boosts inside bucket `5` (and 7-10 in `10`, etc.), so include the bucket when active
+      const postLv1IntBoosts = postLv1Tiers.reduce((sum, l) => {
+        const minActiveLvl = variants.gradualBoostsEnabled && (l === 5 || l === 10 || l === 15 || l === 20) ? l - 3 : l;
+        return sum + (level >= minActiveLvl ? countInt(b[l]) : 0);
+      }, 0);
+      if (postLv1IntBoosts > 0) {
+        intNegToZeroLangBonus = Math.min(Math.abs(lv1NetInt), postLv1IntBoosts);
+      }
+    }
+  }
+
   const gmBonusLanguages = overrides.bonusLanguages || 0;
+  const intLangBonus = Math.max(0, intMod) + intNegToZeroLangBonus;
   const expectedLangCount = actor.ancestry
-    ? Math.max(0, ancBaseLangs + Math.max(0, ancExtraLangs + Math.max(0, intMod)) + (multilingualCount * 2) + gmBonusLanguages)
+    ? Math.max(0, ancBaseLangs + extraGrantedLangs.size + Math.max(0, ancExtraLangs + intLangBonus) + multilingualBonus + gnomePolyglotBonus + gmBonusLanguages)
     : 0;
   const missingLangs = Math.max(0, expectedLangCount - currentLangCount);
 
   if (actor.ancestry && missingLangs > 0) {
+    const langDetailParts = [
+      `${ancBaseLangs} base`,
+      extraGrantedLangs.size > 0 ? `+ ${extraGrantedLangs.size} granted` : "",
+      `+ ${ancExtraLangs} extra`,
+      `+ ${intLangBonus} from INT`,
+      multilingualBonus > 0 ? `+ ${multilingualBonus} Multilingual` : "",
+      gnomePolyglotBonus > 0 ? `+ ${gnomePolyglotBonus} Gnome Polyglot` : "",
+      gmBonusLanguages !== 0 ? `${gmBonusLanguages > 0 ? "+" : ""}${gmBonusLanguages} GM Bonus` : ""
+    ].filter(Boolean);
     coreIssues.push({
       id: "languages:missing",
       severity: "info",
       category: "Languages",
       title: `Missing ${missingLangs} Language${missingLangs === 1 ? "" : "s"} (${currentLangCount}/${expectedLangCount})`,
-      detail: `Ancestry grants ${ancBaseLangs} base + ${ancExtraLangs} extra + ${Math.max(0, intMod)} from INT${multilingualCount ? ` + ${multilingualCount * 2} Multilingual` : ""}${gmBonusLanguages !== 0 ? ` ${gmBonusLanguages > 0 ? "+" : ""}${gmBonusLanguages} GM Bonus` : ""}.`
+      detail: `Expected ${expectedLangCount} languages (${langDetailParts.join(" ")}).`
     });
   }
 
@@ -2773,6 +3062,14 @@ export function analyzeCharacter(actor) {
     totalChecks += 2;
     if (skills.missingTrained === 0 || isAck("skills:missing-trained")) passedChecks += 1;
     if (skills.missingIncreases === 0 || isAck("skills:missing-increases")) passedChecks += 1;
+    if (skills.excessIncreases > 0) {
+      totalChecks += 1;
+      if (isAck("skills:excess-increases")) passedChecks += 1;
+    }
+  }
+  for (const oc of skills.overCapSkills || []) {
+    totalChecks += 1;
+    if (isAck(oc.issueId)) passedChecks += 1;
   }
   if (skills.expectedMinLores > 0) {
     totalChecks += 1;
@@ -2784,12 +3081,16 @@ export function analyzeCharacter(actor) {
     totalChecks += 1;
     if (formulas.complete || isAck("formulas:missing")) passedChecks += 1;
   }
-  // Feat slots
+  // Feat slots & Dual Class features
   if (feats.totalSlots > 0) {
     for (const g of feats.groups) {
       totalChecks += g.total;
       passedChecks += isAck(`feats:empty-${g.id}`) ? g.total : g.filled;
     }
+  }
+  if (feats.hasMissingDualFeatures) {
+    totalChecks += 1;
+    if (isAck("feats:missing-dual-features")) passedChecks += 1;
   }
   // Spellcasting entries
   for (const s of spellcasting.sources) {

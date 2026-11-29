@@ -37,12 +37,17 @@ import {
   isDedicationFeat,
   isLikelyCompendiumOrItemUuid,
   normalizeSlug,
-  stripFeatDescriptionBody
+  stripFeatDescriptionBody,
+  unwrapStringValue
 } from "./pf2e-helpers.js";
 import {
+  ELEMENTAL_NAMES,
+  ELEMENTALIST_ELIGIBLE_CLASSES,
   SPELLBOOK_ARCHETYPE_SLUGS,
   SPELLBOOK_CLASS_SLUGS,
-  computeExpectedSlotsForSourceAtLevel
+  computeExpectedSlotsForSourceAtLevel,
+  getArchetypeSpellcastingTierSlugs,
+  warmDomainSpellCache
 } from "./spellcasting-rules.js";
 import {
   analyzeCharacter,
@@ -330,7 +335,7 @@ const GENERIC_NON_ANCESTRY_TRAITS = new Set([
  * Ensures Aiuvarin/Half-Elf unlocks Elf + Aiuvarin + Half-Elf feats, Dromaar/Half-Orc
  * unlocks Orc + Dromaar + Half-Orc feats, and Remaster/Legacy renames interoperate cleanly.
  */
-const ANCESTRY_HERITAGE_TRAIT_EXPANSIONS = {
+export const ANCESTRY_HERITAGE_TRAIT_EXPANSIONS = {
   "aiuvarin": ["elf", "half-elf"],
   "half-elf": ["elf", "aiuvarin"],
   "dromaar": ["orc", "half-orc"],
@@ -339,13 +344,27 @@ const ANCESTRY_HERITAGE_TRAIT_EXPANSIONS = {
   "tiefling": ["nephilim"],
   "aphorite": ["nephilim"],
   "ganzi": ["nephilim"],
-  "nephilim": ["aasimar", "tiefling"],
+  "nephilim": ["aasimar", "tiefling", "aphorite", "ganzi"],
   "gnoll": ["kholo"],
   "kholo": ["gnoll"],
   "grippli": ["tripkee"],
   "tripkee": ["grippli"],
-  "ifrit": ["naari"],
-  "naari": ["ifrit"]
+  "catfolk": ["amurrun"],
+  "amurrun": ["catfolk"],
+  "lizardfolk": ["iruxi"],
+  "iruxi": ["lizardfolk"],
+  "ratfolk": ["ysoki"],
+  "ysoki": ["ratfolk"],
+  "fetchling": ["kayal"],
+  "kayal": ["fetchling"],
+  "ifrit": ["naari", "geniekin"],
+  "naari": ["ifrit", "geniekin"],
+  "ardande": ["geniekin"],
+  "oread": ["geniekin"],
+  "suli": ["geniekin"],
+  "sylph": ["geniekin"],
+  "talos": ["geniekin"],
+  "undine": ["geniekin"]
 };
 
 /** Legacy trait slugs hidden from dropdown display labels when their Remaster equivalent is already shown */
@@ -354,6 +373,8 @@ const LEGACY_DISPLAY_ALIAS_TO_REMASTER = {
   "half-orc": "dromaar",
   "aasimar": "nephilim",
   "tiefling": "nephilim",
+  "aphorite": "nephilim",
+  "ganzi": "nephilim",
   "gnoll": "kholo",
   "grippli": "tripkee",
   "ifrit": "naari"
@@ -367,13 +388,30 @@ export const ANCESTRY_SEARCH_ALIASES = {
   "dromaar": ["dromaar", "half-orc"],
   "aasimar": ["aasimar", "nephilim"],
   "tiefling": ["tiefling", "nephilim"],
-  "nephilim": ["nephilim", "aasimar", "tiefling"],
+  "aphorite": ["aphorite", "nephilim"],
+  "ganzi": ["ganzi", "nephilim"],
+  "nephilim": ["nephilim", "aasimar", "tiefling", "aphorite", "ganzi"],
   "gnoll": ["gnoll", "kholo"],
   "kholo": ["kholo", "gnoll"],
   "grippli": ["grippli", "tripkee"],
   "tripkee": ["tripkee", "grippli"],
-  "ifrit": ["ifrit", "naari"],
-  "naari": ["naari", "ifrit"]
+  "catfolk": ["catfolk", "amurrun"],
+  "amurrun": ["amurrun", "catfolk"],
+  "lizardfolk": ["lizardfolk", "iruxi"],
+  "iruxi": ["iruxi", "lizardfolk"],
+  "ratfolk": ["ratfolk", "ysoki"],
+  "ysoki": ["ysoki", "ratfolk"],
+  "fetchling": ["fetchling", "kayal"],
+  "kayal": ["kayal", "fetchling"],
+  "ifrit": ["ifrit", "naari", "geniekin"],
+  "naari": ["naari", "ifrit", "geniekin"],
+  "ardande": ["ardande", "geniekin"],
+  "oread": ["oread", "geniekin"],
+  "suli": ["suli", "geniekin"],
+  "sylph": ["sylph", "geniekin"],
+  "talos": ["talos", "geniekin"],
+  "undine": ["undine", "geniekin"],
+  "geniekin": ["geniekin", "ardande", "ifrit", "naari", "oread", "suli", "sylph", "talos", "undine"]
 };
 
 /**
@@ -463,17 +501,32 @@ export function extractActorAncestryTraits(actor) {
     addTrait(t, { strictKnown: true });
   }
 
-  // Helper to inspect ActorTraits & ChoiceSet rules + rulesSelections on an ancestry/heritage/feat item
+  const addMaybeUuidTrait = (rawVal, opts = {}) => {
+    const str = unwrapStringValue(rawVal);
+    if (!str) return;
+    if (isLikelyCompendiumOrItemUuid(str)) {
+      const cached = _plannerItemMetaCache.get(str);
+      if (cached?.slug || cached?.name) {
+        addTrait(cached.slug || cached.name, opts);
+        return;
+      }
+      try {
+        const syncDoc = typeof fromUuidSync === "function" ? fromUuidSync(str) : null;
+        if (syncDoc?.slug || syncDoc?.name) {
+          addTrait(syncDoc.slug || syncDoc.name, opts);
+          return;
+        }
+      } catch { /* ignore */ }
+    }
+    addTrait(str, opts);
+  };
+
+  // Helper to inspect ActorTraits & ChoiceSet rules + rulesSelections (both flags.pf2e & PF2e v7/v8 flags.system)
   const ingestItemGrantedAncestryTraits = (item) => {
     if (!item) return;
-    const selections = item.flags?.pf2e?.rulesSelections && typeof item.flags.pf2e.rulesSelections === "object"
-      ? item.flags.pf2e.rulesSelections
-      : null;
-
-    if (selections) {
-      for (const val of Object.values(selections)) {
-        if (typeof val === "string") addTrait(val, { strictKnown: true, requireRegistry: true });
-      }
+    const selections = getItemRuleSelectionsMap(item);
+    for (const val of Object.values(selections)) {
+      addMaybeUuidTrait(val, { strictKnown: true, requireRegistry: true });
     }
 
     const rules = Array.isArray(item.system?.rules) ? item.system.rules : [];
@@ -482,16 +535,15 @@ export function extractActorAncestryTraits(actor) {
       if (rule.key === "ActorTraits") {
         for (const rawAdd of toStringArray(rule.add)) {
           if (typeof rawAdd !== "string") continue;
-          const tplMatch = rawAdd.match(/\{item\|flags\.pf2e\.rulesSelections\.([^}]+)\}/i);
-          if (tplMatch && selections) {
-            const resolved = selections[tplMatch[1].trim()];
-            if (typeof resolved === "string") addTrait(resolved, { strictKnown: true, requireRegistry: true });
+          const tplMatch = rawAdd.match(/\{item\|flags\.(?:pf2e|system)\.rulesSelections\.([^}]+)\}/i);
+          if (tplMatch) {
+            addMaybeUuidTrait(selections[tplMatch[1].trim()], { strictKnown: true, requireRegistry: true });
           } else if (!rawAdd.includes("{")) {
             addTrait(rawAdd, { strictKnown: true });
           }
         }
-      } else if (rule.key === "ChoiceSet" && typeof rule.selection === "string") {
-        addTrait(rule.selection, { strictKnown: true, requireRegistry: true });
+      } else if (rule.key === "ChoiceSet" && rule.selection !== undefined && rule.selection !== null && rule.selection !== "") {
+        addMaybeUuidTrait(rule.selection, { strictKnown: true, requireRegistry: true });
       }
     }
   };
@@ -501,7 +553,7 @@ export function extractActorAncestryTraits(actor) {
     for (const t of toStringArray(actor.ancestry.system?.traits?.value)) {
       addTrait(t);
     }
-    addTrait(actor.ancestry.slug || actor.ancestry.system?.slug || actor.ancestry.name);
+    addTrait(getItemSlug(actor.ancestry));
     ingestItemGrantedAncestryTraits(actor.ancestry);
   }
 
@@ -510,10 +562,14 @@ export function extractActorAncestryTraits(actor) {
     for (const t of toStringArray(actor.heritage.system?.traits?.value)) {
       addTrait(t);
     }
-    const herSlug = normalizeSlug(actor.heritage.slug || actor.heritage.system?.slug || actor.heritage.name);
-    // Include heritage slug if it is a Versatile Heritage (no bound parent ancestry) OR a known
+    const herSlug = getItemSlug(actor.heritage);
+    // Include heritage slug if it is a Versatile Heritage (no bound parent ancestry slug) OR a known
     // mixed/legacy heritage (e.g., Legacy Half-Elf / Half-Orc which bound `ancestry: human`).
-    const isVersatile = !actor.heritage.system?.ancestry;
+    const herAncRef = actor.heritage.system?.ancestry;
+    const herAncSlug = typeof herAncRef === "string"
+      ? normalizeSlug(herAncRef)
+      : normalizeSlug(herAncRef?.slug || herAncRef?.name || "");
+    const isVersatile = !herAncSlug;
     if (herSlug && (isVersatile || Object.prototype.hasOwnProperty.call(ANCESTRY_HERITAGE_TRAIT_EXPANSIONS, herSlug))) {
       addTrait(herSlug);
     }
@@ -569,13 +625,15 @@ export function computeMatchingArchetypeFeatUuids(allFeats, dedications = []) {
     return matchedUuids;
   }
 
-  const seedNames = new Set();
+  const dedicationSeeds = new Set();
+  const chainedSeeds = new Set();
   const shortSlugs = new Set();
   for (const d of dedications) {
-    if (d?.nameLower && d.nameLower.length >= 5) seedNames.add(d.nameLower);
+    if (d?.nameLower && d.nameLower.length >= 5) dedicationSeeds.add(d.nameLower);
     if (d?.shortSlug && d.shortSlug.length >= 3) shortSlugs.add(d.shortSlug);
   }
 
+  const classTraitsSet = new Set(Object.keys(CONFIG.PF2E?.classTraits || {}).map(normalizeSlug));
   const archetypeFeats = allFeats.filter(f =>
     f.traits.includes("archetype")
     && !f.traits.includes("dedication")
@@ -583,13 +641,19 @@ export function computeMatchingArchetypeFeatUuids(allFeats, dedications = []) {
     && f.category !== "ancestryfeature"
   );
 
-  const prereqMatches = (prereqs, nameSet) => {
+  const prereqMatches = (prereqs) => {
     for (const rawP of prereqs || []) {
       const p = String(rawP || "").toLowerCase().trim();
       if (!p) continue;
-      if (nameSet.has(p)) return true;
-      for (const known of nameSet) {
-        if (known.length >= 5 && p.includes(known)) return true;
+      if (dedicationSeeds.has(p) || chainedSeeds.has(p)) return true;
+      for (const ded of dedicationSeeds) {
+        if (p.includes(ded)) return true;
+      }
+      // For chained non-dedication feats, require exact clause match (split on ; / , / or) to prevent
+      // generic shared names like "enhanced familiar" or "shield warden" from pulling in unrelated archetypes
+      if (chainedSeeds.size > 0) {
+        const parts = p.split(/\s*(?:;|,|\bor\b)\s*/i).map(s => s.trim()).filter(Boolean);
+        if (parts.some(part => chainedSeeds.has(part))) return true;
       }
     }
     return false;
@@ -599,12 +663,14 @@ export function computeMatchingArchetypeFeatUuids(allFeats, dedications = []) {
     let addedAny = false;
     for (const f of archetypeFeats) {
       if (matchedUuids.has(f.uuid)) continue;
-      const matchesPrereq = prereqMatches(f.prerequisites, seedNames);
+      const matchesPrereq = prereqMatches(f.prerequisites);
       const matchesTrait = pass === 0 && f.traits.some(t => shortSlugs.has(t));
       if (matchesPrereq || matchesTrait) {
         matchedUuids.add(f.uuid);
+        // Only chain archetype-exclusive feats (no base class trait) to prevent cross-archetype false positives
+        const isSharedClassFeat = f.traits.some(t => classTraitsSet.has(t) && !shortSlugs.has(t));
         const fLower = String(f.name || "").toLowerCase().trim();
-        if (fLower.length >= 5) seedNames.add(fLower);
+        if (!isSharedClassFeat && fLower.length >= 5) chainedSeeds.add(fLower);
         addedAny = true;
       }
     }
@@ -613,18 +679,37 @@ export function computeMatchingArchetypeFeatUuids(allFeats, dedications = []) {
 
   return matchedUuids;
 }
+
 function extractActorClassTraits(actor, groupId, fallbackSlug) {
   const traits = new Set();
-  const ff = actor?.feats?.get?.(groupId)?.featFilter;
-  if (Array.isArray(ff)) {
-    for (const token of ff) {
-      if (typeof token === "string" && token.startsWith("traits-")) {
-        const slug = normalizeSlug(token.slice("traits-".length));
-        if (slug && !GENERIC_NON_ANCESTRY_TRAITS.has(slug)) traits.add(slug);
+  const grp = actor?.feats?.get?.(groupId);
+  const addClassTrait = (raw) => {
+    const slug = normalizeSlug(raw);
+    if (slug && !GENERIC_NON_ANCESTRY_TRAITS.has(slug)) traits.add(slug);
+  };
+  const ingestToken = (token) => {
+    if (typeof token !== "string") return;
+    if (token.startsWith("traits-")) addClassTrait(token.slice("traits-".length));
+    else if (token.startsWith("item:trait:")) addClassTrait(token.slice("item:trait:".length));
+    else if (token.startsWith("trait:")) addClassTrait(token.slice("trait:".length));
+  };
+  if (grp) {
+    for (const src of [grp.featFilter, grp.filter]) {
+      if (Array.isArray(src)) {
+        for (const token of src) ingestToken(token);
+      } else if (src && typeof src === "object") {
+        for (const t of toStringArray(src.traits)) {
+          if (typeof t === "string") {
+            if (t.startsWith("traits-") || t.includes("trait:")) ingestToken(t);
+            else addClassTrait(t);
+          } else if (t && typeof t === "object" && typeof t.value === "string") {
+            addClassTrait(t.value);
+          }
+        }
       }
     }
   }
-  if (fallbackSlug) traits.add(normalizeSlug(fallbackSlug));
+  if (fallbackSlug) addClassTrait(fallbackSlug);
   return Array.from(traits).filter(Boolean);
 }
 
@@ -768,34 +853,73 @@ function evaluateSinglePrereqAtom(rawAtom, prereqState, allFeatNamesLower = null
         : { status: "unmet", reason: `${capitalize(reqWord)} in Perception (sheet: ${RANK_FULL[percRank]})` };
     }
 
-    // 1e. Armor / Defense proficiency
-    const armorMatch = target.match(/\b(unarmored|light|medium|heavy)\s+(?:armor|defense)\b/i);
-    if (armorMatch && prereqState.armorRanks) {
-      const k = armorMatch[1].toLowerCase();
-      const cur = Number(prereqState.armorRanks[k] ?? 0);
-      return cur >= reqRank
-        ? { status: "met" }
-        : { status: "unmet", reason: `${capitalize(reqWord)} in ${armorMatch[0]} (sheet: ${RANK_FULL[cur]})` };
+    // 1e. Armor / Defense proficiency (supports single, "medium or heavy armor", "light and medium armor")
+    if (/\b(?:armor|defense)\b/i.test(target) && prereqState.armorRanks) {
+      const armorKeys = [...new Set([...target.matchAll(/\b(unarmored|light|medium|heavy)\b/gi)].map(m => m[1].toLowerCase()))];
+      if (armorKeys.length > 0) {
+        const checks = armorKeys.map(k => ({
+          label: k === "unarmored" ? "unarmored defense" : `${k} armor`,
+          cur: Number(prereqState.armorRanks[k] ?? 0)
+        }));
+        const isAndList = /\band\b/i.test(target) && !/\bor\b/i.test(target);
+        if (isAndList) {
+          const failed = checks.filter(c => c.cur < reqRank);
+          return failed.length === 0
+            ? { status: "met" }
+            : { status: "unmet", reason: `${capitalize(reqWord)} in ${failed.map(f => `${f.label} (${RANK_FULL[f.cur]})`).join(" & ")}` };
+        }
+        if (checks.some(c => c.cur >= reqRank)) return { status: "met" };
+        return {
+          status: "unmet",
+          reason: `${capitalize(reqWord)} in ${checks.map(c => c.label).join(" or ")} (sheet: ${checks.map(c => `${c.label} ${RANK_FULL[c.cur]}`).join(", ")})`
+        };
+      }
     }
 
-    // 1f. Weapon / Attack proficiency
-    const weapMatch = target.match(/\b(unarmed|simple|martial|advanced)\s+(?:weapons?|attacks?)\b/i);
-    if (weapMatch && prereqState.weaponRanks) {
-      const k = weapMatch[1].toLowerCase();
-      const cur = Number(prereqState.weaponRanks[k] ?? 0);
-      return cur >= reqRank
-        ? { status: "met" }
-        : { status: "unmet", reason: `${capitalize(reqWord)} in ${weapMatch[0]} (sheet: ${RANK_FULL[cur]})` };
+    // 1f. Weapon / Attack proficiency (supports single, "simple or martial weapons", "simple and martial weapons")
+    if (/\b(?:weapons?|attacks?)\b/i.test(target) && prereqState.weaponRanks) {
+      const weapKeys = [...new Set([...target.matchAll(/\b(unarmed|simple|martial|advanced)\b/gi)].map(m => m[1].toLowerCase()))];
+      if (weapKeys.length > 0) {
+        const checks = weapKeys.map(k => ({
+          label: k === "unarmed" ? "unarmed attacks" : `${k} weapons`,
+          cur: Number(prereqState.weaponRanks[k] ?? 0)
+        }));
+        const isAndList = /\band\b/i.test(target) && !/\bor\b/i.test(target);
+        if (isAndList) {
+          const failed = checks.filter(c => c.cur < reqRank);
+          return failed.length === 0
+            ? { status: "met" }
+            : { status: "unmet", reason: `${capitalize(reqWord)} in ${failed.map(f => `${f.label} (${RANK_FULL[f.cur]})`).join(" & ")}` };
+        }
+        if (checks.some(c => c.cur >= reqRank)) return { status: "met" };
+        return {
+          status: "unmet",
+          reason: `${capitalize(reqWord)} in ${checks.map(c => c.label).join(" or ")} (sheet: ${checks.map(c => `${c.label} ${RANK_FULL[c.cur]}`).join(", ")})`
+        };
+      }
     }
 
-    // 1g. Saving throws
-    const saveMatch = target.match(/\b(fortitude|reflex|will)(?:\s+saves?)?\b/i);
-    if (saveMatch && prereqState.saveRanks) {
-      const k = saveMatch[1].toLowerCase();
-      const cur = Number(prereqState.saveRanks[k] ?? 0);
-      return cur >= reqRank
-        ? { status: "met" }
-        : { status: "unmet", reason: `${capitalize(reqWord)} in ${capitalize(k)} (sheet: ${RANK_FULL[cur]})` };
+    // 1g. Saving throws (supports single, "Fortitude, Reflex, or Will", "Fortitude and Will")
+    if (prereqState.saveRanks) {
+      const saveKeys = [...new Set([...target.matchAll(/\b(fortitude|reflex|will)\b/gi)].map(m => m[1].toLowerCase()))];
+      if (saveKeys.length > 0) {
+        const checks = saveKeys.map(k => ({
+          label: capitalize(k),
+          cur: Number(prereqState.saveRanks[k] ?? 0)
+        }));
+        const isAndList = /\band\b/i.test(target) && !/\bor\b/i.test(target);
+        if (isAndList) {
+          const failed = checks.filter(c => c.cur < reqRank);
+          return failed.length === 0
+            ? { status: "met" }
+            : { status: "unmet", reason: `${capitalize(reqWord)} in ${failed.map(f => `${f.label} (${RANK_FULL[f.cur]})`).join(" & ")}` };
+        }
+        if (checks.some(c => c.cur >= reqRank)) return { status: "met" };
+        return {
+          status: "unmet",
+          reason: `${capitalize(reqWord)} in ${checks.map(c => c.label).join(" or ")} (sheet: ${checks.map(c => `${c.label} ${RANK_FULL[c.cur]}`).join(", ")})`
+        };
+      }
     }
 
     // 1h. Named core skill(s) (and optional Lore): supports single, "A or B", "A, B, or C", and "A and B"
@@ -918,6 +1042,57 @@ function evaluateSinglePrereqAtom(rawAtom, prereqState, allFeatNamesLower = null
  * @param {Set<string>|null} [allFeatNamesLower]
  * @returns {{ met: boolean, unmetReasons: string[] }}
  */
+function splitPrereqAndClauses(pText) {
+  const semiParts = pText.split(/\s*;\s*/).map(s => s.trim()).filter(Boolean);
+  const out = [];
+  const attrPrefixRe = /^(?:str(?:ength)?|dex(?:terity)?|con(?:stitution)?|int(?:elligence)?|wis(?:dom)?|cha(?:risma)?)\s*(?:\+|-|\d)/i;
+  const rankPrefixRe = /^(?:trained|expert|master|legendary)\s+in\b/i;
+  const rankListTargetRe = /^(?:(?:or|and)\s+)?(?:lore|perception|fortitude|reflex|will|unarmored|light|medium|heavy|unarmed|simple|martial|advanced)\b/i;
+
+  for (const part of semiParts) {
+    // Split "trained in A and expert in B" (two separate proficiency clauses joined by "and")
+    const subParts = part.split(/\s+and\s+(?=(?:trained|expert|master|legendary)\s+in\b)/i);
+    for (const sp of subParts) {
+      if (!sp.includes(",")) {
+        out.push(sp.trim());
+        continue;
+      }
+      const pieces = sp.split(/\s*,\s*/).map(s => s.trim()).filter(Boolean);
+      // Preserve Oxford-comma homogeneous OR-lists ("Strength +2, Dexterity +2, or Constitution +2",
+      // "Shield Block, Nimble Dodge, or Canny Acumen", "expert in Acrobatics, expert in Athletics, or expert in Stealth"),
+      // while allowing mixed clauses like "Strength +2, trained in Arcana, Nature, or Religion" to split into separate AND clauses.
+      if (/,\s*or\s+[^,]+$/i.test(sp) && pieces.length >= 2) {
+        const cleanOrPieces = pieces.map((p, idx) => (idx === pieces.length - 1 ? p.replace(/^or\s+/i, "").trim() : p));
+        const allAttrOr = cleanOrPieces.every(p => attrPrefixRe.test(p));
+        const allRankOr = cleanOrPieces.every(p => rankPrefixRe.test(p));
+        const noneStructuredOr = cleanOrPieces.every(p => !attrPrefixRe.test(p) && !rankPrefixRe.test(p));
+        if (allAttrOr || allRankOr || noneStructuredOr) {
+          out.push(sp.trim());
+          continue;
+        }
+      }
+      let buf = pieces[0] || "";
+      for (let i = 1; i < pieces.length; i++) {
+        const next = pieces[i];
+        const startsNewClause = rankPrefixRe.test(next) || attrPrefixRe.test(next);
+        const bufIsOpenRankList = rankPrefixRe.test(buf) && !startsNewClause && (
+          /^(?:or|and)\b/i.test(next)
+          || CORE_SKILL_SLUGS.some(sk => new RegExp(`^(?:(?:or|and)\\s+)?${sk}\\b`, "i").test(next))
+          || rankListTargetRe.test(next)
+        );
+        if (bufIsOpenRankList) {
+          buf = `${buf}, ${next}`;
+        } else {
+          out.push(buf);
+          buf = next;
+        }
+      }
+      if (buf) out.push(buf);
+    }
+  }
+  return out.filter(Boolean);
+}
+
 export function evaluateFeatPrerequisites(feat, prereqState, allFeatNamesLower = null) {
   const unmetReasons = [];
   if (!feat || !prereqState) return { met: true, unmetReasons };
@@ -927,16 +1102,19 @@ export function evaluateFeatPrerequisites(feat, prereqState, allFeatNamesLower =
     const pText = (typeof rawP === "string" ? rawP : (rawP?.value || "")).trim();
     if (!pText) continue;
 
-    // Split semicolon-separated AND clauses
-    const andClauses = pText.split(/\s*;\s*/).map(s => s.trim()).filter(Boolean);
+    // Split semicolon- and comma-separated AND clauses while keeping "trained in A, B, or C" & Oxford-comma OR-lists intact
+    const andClauses = splitPrereqAndClauses(pText);
     for (const clause of andClauses) {
       // First try evaluating the full clause directly (handles "trained in A, B, or C" as one proficiency check)
       const direct = evaluateSinglePrereqAtom(clause, prereqState, allFeatNamesLower);
       if (direct.status === "met") continue;
 
-      // If clause contains " or " (e.g. "Strength +2 or Dexterity +2", "expert in Acrobatics or trained in Athletics", "Feat A or Feat B")
+      // If clause contains " or " (e.g. "Strength +2 or Dexterity +2", "Strength +2, Dexterity +2, or Constitution +2",
+      // "expert in Acrobatics or trained in Athletics", "Feat A, Feat B, or Feat C")
       if (/\bor\b/i.test(clause) && !/^\s*(?:trained|expert|master|legendary)\s+in\s+(?:(?!(?:trained|expert|master|legendary)\s+in\b).)+$/i.test(clause)) {
-        const orBranches = clause.split(/\s+or\s+/i).map(s => s.trim()).filter(Boolean);
+        const orBranches = /,\s*or\s+/i.test(clause)
+          ? clause.split(/\s*,\s*or\s+|\s*,\s*/i).map(s => s.replace(/^or\s+/i, "").trim()).filter(Boolean)
+          : clause.split(/\s+or\s+/i).map(s => s.trim()).filter(Boolean);
         if (orBranches.length > 1) {
           const branchResults = orBranches.map(b => evaluateSinglePrereqAtom(b, prereqState, allFeatNamesLower));
           // If ANY branch is met or unknown (unverifiable prose), give benefit of the doubt
@@ -957,6 +1135,32 @@ export function evaluateFeatPrerequisites(feat, prereqState, allFeatNamesLower =
 }
 
 /**
+ * Returns a cached lowercase Set of known PF2e feat names when the feat index (or meta cache) is loaded
+ * so roadmap cards can warn on missing non-dedication feat prerequisites (e.g. Shield Block, Battle Medicine).
+ */
+let _cachedKnownFeatIndexNames = null;
+let _cachedKnownFeatIndexSource = null;
+
+function getCachedAllFeatNamesLower() {
+  if (Array.isArray(_featIndexCache) && _featIndexCache.length > 0) {
+    if (_cachedKnownFeatIndexSource !== _featIndexCache) {
+      const names = new Set();
+      for (const f of _featIndexCache) {
+        if (!f?.name || f.category === "classfeature" || f.category === "ancestryfeature") continue;
+        const n = String(f.name).toLowerCase().trim();
+        if (n) names.add(n);
+        const base = n.replace(/\s*\([^)]*\)\s*/g, "").trim();
+        if (base) names.add(base);
+      }
+      _cachedKnownFeatIndexNames = names;
+      _cachedKnownFeatIndexSource = _featIndexCache;
+    }
+    return _cachedKnownFeatIndexNames;
+  }
+  return null;
+}
+
+/**
  * Soft-checks a planned feat's level & text prerequisites against the character's
  * projected state at `slotLevel` (never blocks picking; returns friendly warning strings).
  */
@@ -969,7 +1173,7 @@ function checkPlannedFeatPrereqs(plannedFeat, slotLevel, prereqState) {
     warnings.push(`Feat level ${featLvl} exceeds Level ${slotLevel} slot`);
   }
 
-  const evalRes = evaluateFeatPrerequisites(plannedFeat, prereqState);
+  const evalRes = evaluateFeatPrerequisites(plannedFeat, prereqState, getCachedAllFeatNamesLower());
   for (const reason of evalRes.unmetReasons) {
     warnings.push(`Requires ${reason}`);
   }
@@ -982,7 +1186,7 @@ function checkPlannedFeatPrereqs(plannedFeat, slotLevel, prereqState) {
  * e.g. "Choose 2 Rank 2 spells", "Choose 1 more Rank 2 spell", "Choose 1 more spell (up to Rank 3)", "2/2 planned ✓".
  */
 function formatSpellPickPrompt(milestone, plannedForSource = [], claimedCurriculumSpells = null) {
-  const nonCantrips = plannedForSource.filter(sp => !sp?.isCantrip);
+  const nonCantrips = plannedForSource.filter(sp => !sp?.isCantrip && !sp?.isFocus);
 
   if (milestone.learnMode === "upto-rank") {
     const req = Math.max(0, Number(milestone.requiredTotal || 0));
@@ -1133,25 +1337,46 @@ function computeSpellMilestonesByLevel(baseReport) {
         ? computeExpectedSlotsForSourceAtLevel(src, lvl - 1, { projectAllArchetypeTiers: true })
         : { slots: {}, maxRank: 0 };
 
+      const slug = String(src.classSlug || "").toLowerCase();
+      const isSpellbookClass = src.sourceKind !== "archetype" && SPELLBOOK_CLASS_SLUGS.has(slug);
+      const isSpontaneous = src.castingType === "spontaneous" && !(slug === "animist");
+      const isSpellbookArchetype = src.sourceKind === "archetype" && SPELLBOOK_ARCHETYPE_SLUGS.has(slug);
+      const isInnateArchetype = src.sourceKind === "archetype" && src.castingType === "innate";
+      const isHalcyonArchetype = src.sourceKind === "archetype" && (slug === "halcyon-speaker" || src.slotMode === "halcyon-speaker");
+
+      // Wellspring Mage reduces daily spell slots by 1/rank, NOT repertoire spells learned ("You learn spells as normal for your class")
+      const repCur = (src.isWellspring && isSpontaneous)
+        ? computeExpectedSlotsForSourceAtLevel({ ...src, isWellspring: false }, lvl, { projectAllArchetypeTiers: true })
+        : cur;
+      const repPrev = (src.isWellspring && isSpontaneous && lvl > 1)
+        ? computeExpectedSlotsForSourceAtLevel({ ...src, isWellspring: false }, lvl - 1, { projectAllArchetypeTiers: true })
+        : prev;
+
       const gained = [];
       const requiredByRank = {};
       let unlockedNewRank = 0;
       let totalSlotGain = 0;
 
       for (let r = 1; r <= 10; r++) {
-        const diff = (cur.slots[r] || 0) - (prev.slots[r] || 0);
-        if (diff > 0) {
-          gained.push(`+${diff} Rank ${r} slot${diff === 1 ? "" : "s"}`);
-          requiredByRank[r] = diff;
-          totalSlotGain += diff;
+        const slotDiff = (cur.slots[r] || 0) - (prev.slots[r] || 0);
+        const repDiff = (repCur.slots[r] || 0) - (repPrev.slots[r] || 0);
+        if (slotDiff > 0) {
+          const unit = isInnateArchetype ? "innate spell" : "slot";
+          gained.push(`+${slotDiff} Rank ${r} ${unit}${slotDiff === 1 ? "" : "s"}`);
           if ((prev.slots[r] || 0) === 0) unlockedNewRank = Math.max(unlockedNewRank, r);
         }
+        let learnCount = 0;
+        if (isHalcyonArchetype && slotDiff > 0) {
+          // Halcyon Speaker learns 2 spells per newly unlocked rank (+1 extra with Flexible Halcyon when 0 -> 2)
+          learnCount = (prev.slots[r] || 0) === 0 ? (slotDiff + 1) : slotDiff;
+        } else if (repDiff > 0) {
+          learnCount = repDiff;
+        }
+        if (learnCount > 0) {
+          requiredByRank[r] = learnCount;
+          totalSlotGain += learnCount;
+        }
       }
-
-      const slug = String(src.classSlug || "").toLowerCase();
-      const isSpellbookClass = src.sourceKind !== "archetype" && SPELLBOOK_CLASS_SLUGS.has(slug);
-      const isSpontaneous = src.castingType === "spontaneous" && !(slug === "animist");
-      const isSpellbookArchetype = src.sourceKind === "archetype" && SPELLBOOK_ARCHETYPE_SLUGS.has(slug);
 
       let learnMode = "optional";
       let requiredTotal = 0;
@@ -1159,7 +1384,7 @@ function computeSpellMilestonesByLevel(baseReport) {
         if (isSpellbookClass) {
           learnMode = "upto-rank";
           requiredTotal = 2;
-        } else if (isSpontaneous || isSpellbookArchetype) {
+        } else if (isSpontaneous || isSpellbookArchetype || isInnateArchetype) {
           learnMode = "by-rank";
           requiredTotal = totalSlotGain;
         }
@@ -1169,10 +1394,13 @@ function computeSpellMilestonesByLevel(baseReport) {
         ? "+1 Signature Spell"
         : "";
 
-      if (gained.length > 0 || (isSpellbookClass && lvl >= 2 && cur.maxRank > 0)) {
+      if (gained.length > 0 || totalSlotGain > 0 || (isSpellbookClass && lvl >= 2 && cur.maxRank > 0)) {
         const deltaText = gained.length > 0
           ? gained.join(", ")
-          : `+2 Spellbook Spells (up to Rank ${cur.maxRank})`;
+          : (totalSlotGain > 0
+            ? `+${totalSlotGain} Repertoire Spell${totalSlotGain === 1 ? "" : "s"} (up to Rank ${cur.maxRank})`
+            : `+2 Spellbook Spells (up to Rank ${cur.maxRank})`);
+        const elemList = Array.isArray(src.allowedElements) ? src.allowedElements.filter(Boolean) : [];
         notes.push({
           entryKey: src.key,
           entryId: src.entryId || null,
@@ -1180,6 +1408,9 @@ function computeSpellMilestonesByLevel(baseReport) {
           classSlug: slug,
           sourceKind: src.sourceKind || "class",
           tradition: src.tradition || "",
+          isElementalist: Boolean(src.isElementalist),
+          elementalistElements: elemList,
+          elementalistElementsCsv: elemList.join(","),
           traditionLabel: src.isElementalist
             ? `Elemental (${TRADITION_LABELS[src.tradition] || "Any"})`
             : (TRADITION_LABELS[src.tradition] || "Any"),
@@ -1501,22 +1732,89 @@ function applyPlannedSpellcastingProjection(meta, projState) {
 }
 
 /**
+ * Recursively strips `item:level` constraints from a PF2e ChoiceSet filter array
+ * (including nested `and`/`or` arrays) when the user checks "Any Lv".
+ */
+export function stripLevelConstraintsFromFilter(filterArr) {
+  if (!Array.isArray(filterArr)) return [];
+  const isLevelLeaf = (stmt) => {
+    if (typeof stmt === "string" && stmt.startsWith("item:level:")) return true;
+    if (stmt && typeof stmt === "object") {
+      const pair = stmt.lte || stmt.lt || stmt.gte || stmt.gt || stmt.eq;
+      if (Array.isArray(pair) && pair[0] === "item:level") return true;
+    }
+    return false;
+  };
+  const cleanNode = (stmt) => {
+    if (isLevelLeaf(stmt)) return null;
+    if (stmt && typeof stmt === "object") {
+      if (Array.isArray(stmt.or)) {
+        const sub = stmt.or.map(cleanNode).filter(Boolean);
+        return sub.length > 0 ? { or: sub } : null;
+      }
+      if (Array.isArray(stmt.and)) {
+        const sub = stmt.and.map(cleanNode).filter(Boolean);
+        return sub.length > 0 ? { and: sub } : null;
+      }
+    }
+    return stmt;
+  };
+  return filterArr.map(cleanNode).filter(Boolean);
+}
+
+/**
+ * Extracts coarse `{ category, traits }` hints from a ChoiceSet feat filter so the
+ * "PF2e Browser" button opens with matching category/trait filters instead of unfiltered.
+ */
+export function deriveBrowserFilterFromChoiceSet(filterArr, actor = null) {
+  const cats = new Set();
+  const traits = new Set();
+  const actorClassSlug = actor?.class ? getItemSlug(actor.class) : "";
+  const actorAncSlug = actor?.ancestry ? getItemSlug(actor.ancestry) : "";
+  const subTokens = (s) => String(s || "")
+    .replace(/\{actor\|class\.slug\}/gi, actorClassSlug)
+    .replace(/\{actor\|ancestry\.slug\}/gi, actorAncSlug);
+
+  const visit = (stmt) => {
+    if (typeof stmt === "string") {
+      const tok = subTokens(stmt).trim();
+      if (tok.startsWith("item:category:")) cats.add(normalizeSlug(tok.slice("item:category:".length)));
+      else if (tok.startsWith("item:trait:")) traits.add(normalizeSlug(tok.slice("item:trait:".length)));
+    } else if (stmt && typeof stmt === "object") {
+      if (Array.isArray(stmt.and)) stmt.and.forEach(visit);
+      else if (Array.isArray(stmt.or)) stmt.or.forEach(visit);
+    }
+  };
+  for (const s of filterArr || []) visit(s);
+
+  let category = "";
+  if (cats.size === 1) category = Array.from(cats)[0];
+  else if (cats.has("general") && cats.has("skill") && cats.size === 2) category = "general";
+
+  return { category, traits: Array.from(traits).filter(Boolean) };
+}
+
+/**
  * Evaluates a PF2e `ChoiceSet` `choices.filter` predicate array against a lightweight feat index record.
  * Handles `item:category:*`, `item:trait:*`, `item:level:*`, `item:rarity:*`, `item:slug:*`,
- * `{actor|class.slug}` / `{actor|ancestry.slug}` substitution, `{ not }`, `{ or }`, `{ and }`,
- * and numeric comparisons (`lte`, `lt`, `gte`, `gt`, `eq` with `@actor.level` formulas like `floor(@actor.level/2)`).
+ * `{actor|class.slug}` (Primary + Dual Class) / `{actor|ancestry.slug}` / `{actor|heritage.slug}`,
+ * `{ not }`, `{ or }`, `{ and }`, `{ nor }`, `{ nand }`, and numeric comparisons (`lte`, `lt`, `gte`, `gt`, `eq`).
  */
 export function matchesChoiceSetFeatFilter(featRec, filterArr, { actor = null, slotLevel = 1 } = {}) {
   if (!featRec) return false;
   if (!Array.isArray(filterArr) || filterArr.length === 0) return true;
 
-  const actorClassSlug = actor?.class ? normalizeSlug(actor.class.slug || actor.class.system?.slug || actor.class.name) : "";
-  const actorAncSlug = actor?.ancestry ? normalizeSlug(actor.ancestry.slug || actor.ancestry.system?.slug || actor.ancestry.name) : "";
-  const actorHerSlug = actor?.heritage ? normalizeSlug(actor.heritage.slug || actor.heritage.system?.slug || actor.heritage.name) : "";
-  const featSlug = normalizeSlug(featRec.name);
+  const actorClassSlugs = [];
+  if (actor?.class) actorClassSlugs.push(getItemSlug(actor.class));
+  const dualInfo = actor ? getActorDualClassInfo(actor) : null;
+  if (dualInfo?.slug && !actorClassSlugs.includes(dualInfo.slug)) actorClassSlugs.push(dualInfo.slug);
 
-  const subActorTokens = (s) => String(s || "")
-    .replace(/\{actor\|class\.slug\}/gi, actorClassSlug)
+  const actorAncSlug = actor?.ancestry ? getItemSlug(actor.ancestry) : "";
+  const actorHerSlug = actor?.heritage ? getItemSlug(actor.heritage) : "";
+  const featSlug = featRec.slug || normalizeSlug(featRec.name);
+
+  const subActorTokens = (s, classSlug) => String(s || "")
+    .replace(/\{actor\|class\.slug\}/gi, classSlug)
     .replace(/\{actor\|ancestry\.slug\}/gi, actorAncSlug)
     .replace(/\{actor\|heritage\.slug\}/gi, actorHerSlug);
 
@@ -1527,31 +1825,40 @@ export function matchesChoiceSetFeatFilter(featRec, filterArr, { actor = null, s
     return evalPf2eNumericExpr(str, { actorLevel: slotLevel });
   };
 
+  const evalStringToken = (token) => {
+    if (!token) return null;
+    if (token.startsWith("item:category:")) {
+      return normalizeSlug(featRec.category) === normalizeSlug(token.slice("item:category:".length));
+    }
+    if (token.startsWith("item:trait:")) {
+      const want = normalizeSlug(token.slice("item:trait:".length));
+      if (!want) return null;
+      return Array.isArray(featRec.traits) && featRec.traits.includes(want);
+    }
+    if (token.startsWith("item:level:")) {
+      const wantLvl = evalPf2eNumericExpr(token.slice("item:level:".length), { actorLevel: slotLevel });
+      return wantLvl === null ? null : Number(featRec.level ?? 0) === wantLvl;
+    }
+    if (token.startsWith("item:rarity:")) {
+      return normalizeSlug(featRec.rarity || "common") === normalizeSlug(token.slice("item:rarity:".length));
+    }
+    if (token.startsWith("item:slug:")) {
+      return featSlug === normalizeSlug(token.slice("item:slug:".length));
+    }
+    return null;
+  };
+
   // Tri-state evaluator (`true | false | null` where `null` = unknown/actor-runtime predicate)
   // so `{ not: "<unknown>" }` stays `null` (pass) instead of negating to `false` and hiding valid feats!
   const evalStmt = (stmt) => {
     if (typeof stmt === "string") {
-      const token = subActorTokens(stmt).trim();
-      if (!token) return null;
-      if (token.startsWith("item:category:")) {
-        return normalizeSlug(featRec.category) === normalizeSlug(token.slice("item:category:".length));
+      if (/\{actor\|class\.slug\}/i.test(stmt) && actorClassSlugs.length > 1) {
+        const perClass = actorClassSlugs.map(cs => evalStringToken(subActorTokens(stmt, cs).trim()));
+        if (perClass.some(r => r === true)) return true;
+        if (perClass.some(r => r === null)) return null;
+        return false;
       }
-      if (token.startsWith("item:trait:")) {
-        const want = normalizeSlug(token.slice("item:trait:".length));
-        if (!want) return null;
-        return Array.isArray(featRec.traits) && featRec.traits.includes(want);
-      }
-      if (token.startsWith("item:level:")) {
-        const wantLvl = evalPf2eNumericExpr(token.slice("item:level:".length), { actorLevel: slotLevel });
-        return wantLvl === null ? null : Number(featRec.level ?? 0) === wantLvl;
-      }
-      if (token.startsWith("item:rarity:")) {
-        return normalizeSlug(featRec.rarity || "common") === normalizeSlug(token.slice("item:rarity:".length));
-      }
-      if (token.startsWith("item:slug:")) {
-        return featSlug === normalizeSlug(token.slice("item:slug:".length));
-      }
-      return null;
+      return evalStringToken(subActorTokens(stmt, actorClassSlugs[0] || "").trim());
     }
 
     if (!stmt || typeof stmt !== "object") return null;
@@ -1569,6 +1876,18 @@ export function matchesChoiceSetFeatFilter(featRec, filterArr, { actor = null, s
       const results = stmt.and.map(evalStmt);
       if (results.some(r => r === false)) return false;
       if (results.every(r => r === true)) return true;
+      return null;
+    }
+    if (Array.isArray(stmt.nor)) {
+      const results = stmt.nor.map(evalStmt);
+      if (results.some(r => r === true)) return false;
+      if (results.every(r => r === false)) return true;
+      return null;
+    }
+    if (Array.isArray(stmt.nand)) {
+      const results = stmt.nand.map(evalStmt);
+      if (results.some(r => r === false)) return true;
+      if (results.every(r => r === true)) return false;
       return null;
     }
 
@@ -1593,22 +1912,44 @@ export function matchesChoiceSetFeatFilter(featRec, filterArr, { actor = null, s
 function inferMaxLevelFromChoiceFilter(filterArr, slotLevel) {
   let maxLvl = slotLevel;
   if (!Array.isArray(filterArr)) return maxLvl;
-  const visit = (stmt) => {
+
+  const extractSingleUpperBound = (stmt) => {
     if (typeof stmt === "string" && stmt.startsWith("item:level:")) {
       const n = evalPf2eNumericExpr(stmt.slice("item:level:".length), { actorLevel: slotLevel });
-      if (n !== null && Number.isFinite(n)) maxLvl = Math.min(maxLvl, Math.floor(n));
-    } else if (stmt && typeof stmt === "object") {
+      return n !== null && Number.isFinite(n) ? Math.floor(n) : null;
+    }
+    if (stmt && typeof stmt === "object") {
       if (Array.isArray(stmt.lte) && stmt.lte[0] === "item:level") {
         const n = evalPf2eNumericExpr(stmt.lte[1], { actorLevel: slotLevel });
-        if (n !== null && Number.isFinite(n)) maxLvl = Math.min(maxLvl, Math.floor(n));
-      } else if (Array.isArray(stmt.lt) && stmt.lt[0] === "item:level") {
+        return n !== null && Number.isFinite(n) ? Math.floor(n) : null;
+      }
+      if (Array.isArray(stmt.lt) && stmt.lt[0] === "item:level") {
         const n = evalPf2eNumericExpr(stmt.lt[1], { actorLevel: slotLevel });
-        if (n !== null && Number.isFinite(n)) maxLvl = Math.min(maxLvl, Math.floor(n) - 1);
-      } else if (Array.isArray(stmt.eq) && stmt.eq[0] === "item:level") {
+        return n !== null && Number.isFinite(n) ? Math.floor(n) - 1 : null;
+      }
+      if (Array.isArray(stmt.eq) && stmt.eq[0] === "item:level") {
         const n = evalPf2eNumericExpr(stmt.eq[1], { actorLevel: slotLevel });
-        if (n !== null && Number.isFinite(n)) maxLvl = Math.min(maxLvl, Math.floor(n));
-      } else if (Array.isArray(stmt.and)) {
+        return n !== null && Number.isFinite(n) ? Math.floor(n) : null;
+      }
+    }
+    return null;
+  };
+
+  const visit = (stmt) => {
+    const direct = extractSingleUpperBound(stmt);
+    if (direct !== null) {
+      maxLvl = Math.min(maxLvl, direct);
+      return;
+    }
+    if (stmt && typeof stmt === "object") {
+      if (Array.isArray(stmt.and)) {
         for (const sub of stmt.and) visit(sub);
+      } else if (Array.isArray(stmt.or) && stmt.or.length > 0) {
+        // Handle `{ or: ["item:level:1", "item:level:2"] }` -> max level = 2
+        const branchBounds = stmt.or.map(extractSingleUpperBound);
+        if (branchBounds.every(b => b !== null)) {
+          maxLvl = Math.min(maxLvl, Math.max(...branchBounds));
+        }
       }
     }
   };
@@ -1695,7 +2036,7 @@ function collectInteractiveChoiceSetRules(rules, itemSlugOrName, evalLevel, save
  * whose description states "You gain one <class> feat... half your character level").
  * Zero hardcoded class lists — reads the target trait directly from the feat's live PF2e description.
  */
-function extractVirtualBonusFeatSpec(meta, slotLevel, savedMap) {
+function extractVirtualBonusFeatSpec(meta, slotLevel, savedMap, actorAncestryTraits = []) {
   const rawDesc = String(meta?.description || "");
   if (!rawDesc) return null;
 
@@ -1706,12 +2047,12 @@ function extractVirtualBonusFeatSpec(meta, slotLevel, savedMap) {
     /\byou\s+gain\s+(?:one|a|an)\s+([a-z][a-z\s-]{1,28}?)\s+feat\b[\s\S]{0,180}?\bhalf\s+your\s+(?:character\s+)?level\b/i
   );
   const basicLvlMatch = !halfLvlMatch && plain.match(
-    /\byou\s+gain\s+(?:one|a|an)\s+1st-\s*or\s*2nd-level\s+([a-z][a-z\s-]{1,28}?)\s+feat\b/i
+    /\byou\s+gain\s+(?:one|a|an)\s+(1st-\s*or\s*2nd-level|1st-level)\s+([a-z][a-z\s-]{1,28}?)\s+feat\b/i
   );
   const m = halfLvlMatch || basicLvlMatch;
   if (!m) return null;
 
-  const rawWords = String(m[1] || "")
+  const rawWords = String(halfLvlMatch ? m[1] : m[2] || "")
     .toLowerCase()
     .replace(/\b(?:common|uncommon|additional|extra|bonus|class)\b/g, " ")
     .replace(/\s+/g, " ")
@@ -1723,12 +2064,19 @@ function extractVirtualBonusFeatSpec(meta, slotLevel, savedMap) {
   const targetSlug = normalizeSlug(baseWord);
   if (!targetSlug || targetSlug === "archetype" || targetSlug === "dedication") return null;
 
-  const maxLevel = halfLvlMatch ? Math.max(1, Math.floor(slotLevel / 2)) : 2;
+  const maxLevel = halfLvlMatch
+    ? Math.max(1, Math.floor(slotLevel / 2))
+    : (/^1st-level$/i.test(String(m[1] || "")) ? 1 : 2);
   let filter = [];
   if (targetSlug === "general") {
     filter = [{ or: ["item:category:general", "item:category:skill"] }, { lte: ["item:level", maxLevel] }];
-  } else if (targetSlug === "skill" || targetSlug === "ancestry") {
-    filter = [`item:category:${targetSlug}`, { lte: ["item:level", maxLevel] }];
+  } else if (targetSlug === "skill") {
+    filter = ["item:category:skill", { lte: ["item:level", maxLevel] }];
+  } else if (targetSlug === "ancestry") {
+    filter = ["item:category:ancestry", { lte: ["item:level", maxLevel] }];
+    if (Array.isArray(actorAncestryTraits) && actorAncestryTraits.length > 0) {
+      filter.push({ or: actorAncestryTraits.map(t => `item:trait:${t}`) });
+    }
   } else {
     filter = ["item:category:class", `item:trait:${targetSlug}`, { lte: ["item:level", maxLevel] }];
     if (wantsImpulse) filter.push("item:trait:impulse");
@@ -1753,12 +2101,25 @@ function extractVirtualBonusFeatSpec(meta, slotLevel, savedMap) {
   };
 }
 
+function hasFeatFilterToken(filterArr) {
+  if (!Array.isArray(filterArr)) return false;
+  const visit = (s) => {
+    if (typeof s === "string") return s === "item:type:feat" || s.startsWith("item:category:");
+    if (s && typeof s === "object") {
+      if (Array.isArray(s.or)) return s.or.some(visit);
+      if (Array.isArray(s.and)) return s.and.some(visit);
+    }
+    return false;
+  };
+  return filterArr.some(visit);
+}
+
 /**
  * Inspects a planned feat's cached PF2e `ChoiceSet` rules (plus fallback for repeatable
  * half-level multiclass archetype feats lacking a native ChoiceSet) and returns lightweight
  * interactive sub-choice descriptors joined with any already-planned selection.
  */
-function extractFeatChoiceSpecs(meta, { slotLevel = 1, plannedChoices = null } = {}) {
+function extractFeatChoiceSpecs(meta, { slotLevel = 1, plannedChoices = null, actorAncestryTraits = [] } = {}) {
   if (!meta) return [];
   const rules = Array.isArray(meta.rules) ? meta.rules : [];
   const savedMap = plannedChoices && typeof plannedChoices === "object" ? plannedChoices : {};
@@ -1772,7 +2133,7 @@ function extractFeatChoiceSpecs(meta, { slotLevel = 1, plannedChoices = null } =
     // Type 1: Feat Compendium Query (Basic/Advanced Deduction, General Training, Natural Ambition, Multitalented, etc.)
     const isFeatQuery = typeof r.choices === "object" && !Array.isArray(r.choices) && (
       r.choices.itemType === "feat"
-      || (Array.isArray(r.choices.filter) && r.choices.filter.some(s => typeof s === "string" && (s === "item:type:feat" || s.startsWith("item:category:"))))
+      || hasFeatFilterToken(r.choices.filter)
     );
     if (isFeatQuery) {
       const combinedFilter = [
@@ -1794,6 +2155,43 @@ function extractFeatChoiceSpecs(meta, { slotLevel = 1, plannedChoices = null } =
         selection: buildFeatChoiceSelection(savedVal, saved)
       });
       continue;
+    }
+
+    // Type 1B: Ancestry query (e.g. Adopted Ancestry ChoiceSet with `itemType: "ancestry"`)
+    const isAncestryQuery = typeof r.choices === "object" && !Array.isArray(r.choices) && (
+      r.choices.itemType === "ancestry"
+      || (Array.isArray(r.choices.filter) && r.choices.filter.includes("item:type:ancestry"))
+    );
+    if (isAncestryQuery && CONFIG.PF2E?.ancestryTraits && typeof CONFIG.PF2E.ancestryTraits === "object") {
+      const options = Object.entries(CONFIG.PF2E.ancestryTraits)
+        .map(([k, v]) => ({
+          value: k,
+          label: localizeChoiceText(typeof v === "string" ? v : (v?.label || k), capitalize(k.replace(/-/g, " "))),
+          isUuid: false,
+          selected: k === savedVal
+        }))
+        .sort((a, b) => a.label.localeCompare(b.label));
+      if (options.length >= 2) {
+        const matchedOpt = options.find(o => o.value === savedVal);
+        specs.push({
+          kind: "select",
+          isFeatQuery: false,
+          isSelect: true,
+          flag,
+          ruleIndex: idx,
+          prompt: localizeChoiceText(r.prompt, "Choose Ancestry"),
+          configKey: "ancestryTraits",
+          options,
+          filled: Boolean(savedVal),
+          selection: savedVal ? {
+            value: savedVal,
+            uuid: null,
+            name: saved?.name || matchedOpt?.label || capitalize(savedVal),
+            isFeat: false
+          } : null
+        });
+        continue;
+      }
     }
 
     // Type 2: Explicit static choices array (e.g. Canny Acumen, Domain/Element/Fixed Feat lists)
@@ -1879,7 +2277,7 @@ function extractFeatChoiceSpecs(meta, { slotLevel = 1, plannedChoices = null } =
 
   // Fallback for PF2e multiclass feats lacking a ChoiceSet rule (e.g. "Advanced Deduction" / "Advanced Maneuver")
   if (!specs.some(s => s.isFeatQuery)) {
-    const bonusSpec = extractVirtualBonusFeatSpec(meta, slotLevel, savedMap);
+    const bonusSpec = extractVirtualBonusFeatSpec(meta, slotLevel, savedMap, actorAncestryTraits);
     if (bonusSpec) specs.push(bonusSpec);
   }
 
@@ -2312,7 +2710,11 @@ export function buildLevelRoadmap(actor, options = {}) {
     // Extract any interactive PF2e ChoiceSet sub-choices (e.g. Basic/Advanced Deduction, General Training, Natural Ambition, Skill Training)
     const cachedMeta = plannedFeat?.uuid ? _plannerItemMetaCache.get(plannedFeat.uuid) : null;
     const subChoices = cachedMeta
-      ? extractFeatChoiceSpecs(cachedMeta, { slotLevel, plannedChoices: plannedFeat.choices })
+      ? extractFeatChoiceSpecs(cachedMeta, {
+        slotLevel,
+        plannedChoices: plannedFeat.choices,
+        actorAncestryTraits: Array.from(dynamicAncestryTraits)
+      })
       : [];
 
     for (const sc of subChoices) {
@@ -2349,6 +2751,15 @@ export function buildLevelRoadmap(actor, options = {}) {
 
   // 6. Build all 20 Level Rows!
   const levels = [];
+  const dynamicAncestryTraits = new Set(actorAncestryTraits);
+  const addProjectedAncestryTrait = (raw) => {
+    const slug = normalizeSlug(raw);
+    if (!slug || GENERIC_NON_ANCESTRY_TRAITS.has(slug)) return;
+    dynamicAncestryTraits.add(slug);
+    for (const ex of ANCESTRY_HERITAGE_TRAIT_EXPANSIONS[slug] || []) {
+      dynamicAncestryTraits.add(ex);
+    }
+  };
   const liveAttrBoosts = actor.system?.build?.attributes?.boosts || {};
   const knownLanguageSlugs = new Set(
     (Array.isArray(actor.system?.details?.languages?.value) ? actor.system.details.languages.value : [])
@@ -2559,16 +2970,17 @@ export function buildLevelRoadmap(actor, options = {}) {
     }
 
     // C. Feat Slots at this level
-    // Snapshot dedications & projected prereq state already active (live on sheet + planned up through this level)
+    // Snapshot dedications, projected ancestry traits (incl. planned Adopted Ancestry) & prereq state up through this level
     const activeDedications = Array.from(knownDedicationsMap.values());
+    const activeAncestryTraits = Array.from(dynamicAncestryTraits);
     const levelPrereqState = snapshotPrereqState();
     const featSlots = [];
 
     if (ancestryLevels.includes(lvl)) {
-      featSlots.push(buildFeatSlot("ancestry", "Ancestry Feat", "ancestry", actorAncestryTraits, lvl, isFuture, lp, activeDedications, levelPrereqState));
+      featSlots.push(buildFeatSlot("ancestry", "Ancestry Feat", "ancestry", activeAncestryTraits, lvl, isFuture, lp, activeDedications, levelPrereqState));
     }
     if (ancestryParagonLevels.includes(lvl)) {
-      featSlots.push(buildFeatSlot("ancestryparagon", "Ancestry Paragon", "ancestry", actorAncestryTraits, lvl, isFuture, lp, activeDedications, levelPrereqState));
+      featSlots.push(buildFeatSlot("ancestryparagon", "Ancestry Paragon", "ancestry", activeAncestryTraits, lvl, isFuture, lp, activeDedications, levelPrereqState));
     }
     if (classFeatLevels.includes(lvl)) {
       featSlots.push(buildFeatSlot("class", `${primaryName} Feat`, "class", actorPrimaryClassTraits, lvl, isFuture, lp, activeDedications, levelPrereqState));
@@ -2587,7 +2999,7 @@ export function buildLevelRoadmap(actor, options = {}) {
       featSlots.push(buildFeatSlot("general", "General Feat", "general", [], lvl, isFuture, lp, activeDedications, levelPrereqState));
     }
 
-    // Record any newly planned Dedication feats, ChoiceSet sub-choices & rule proficiency upgrades for subsequent levels (lvl+1..20)
+    // Record any newly planned Dedication feats, Adopted Ancestry, ChoiceSet sub-choices & rule proficiency upgrades for subsequent levels (lvl+1..20)
     if (isFuture) {
       for (const s of featSlots) {
         if (!s.feat) continue;
@@ -2595,11 +3007,23 @@ export function buildLevelRoadmap(actor, options = {}) {
           const desc = makeDedicationDescriptor(s.feat.name);
           if (desc.nameLower) knownDedicationsMap.set(desc.nameLower, desc);
         }
+        const featSlugLower = normalizeSlug(s.feat.name);
+        const isAdoptedAncestryFeat = featSlugLower === "adopted-ancestry" || /^adopted-ancestry-/.test(featSlugLower);
 
         const selectionsMap = {};
         for (const sc of s.subChoices || []) {
           if (sc.filled && sc.selection?.value !== undefined) {
             selectionsMap[sc.flag] = sc.selection.value;
+            if (isAdoptedAncestryFeat) {
+              const rawChoice = unwrapStringValue(sc.selection.value);
+              if (isLikelyCompendiumOrItemUuid(rawChoice)) {
+                const ancMeta = _plannerItemMetaCache.get(rawChoice);
+                if (ancMeta?.slug || ancMeta?.name) addProjectedAncestryTrait(ancMeta.slug || ancMeta.name);
+                else if (sc.selection.name) addProjectedAncestryTrait(sc.selection.name);
+              } else if (rawChoice) {
+                addProjectedAncestryTrait(rawChoice);
+              }
+            }
             if (sc.selection.isFeat) {
               if (isDedicationFeat(sc.selection)) {
                 const subDesc = makeDedicationDescriptor(sc.selection.name);
@@ -2685,12 +3109,28 @@ export function buildLevelRoadmap(actor, options = {}) {
       };
     });
 
+    const hasPlannedElementalist = Array.from(knownDedicationsMap.keys()).some(k => k.includes("elementalist"));
     const milestones = rawMilestones.map(m => {
       // Adjust spontaneous repertoire picks when a bloodline Sorcerous Gift automatically fills 1 slot of a new rank
       const autoRepertoireSpells = autoGrantedSpells.filter(sp =>
         sp.targetSourceKey === m.entryKey && sp.countsTowardRepertoire && !sp.isCantrip && !sp.isFocus
       );
       let adjustedMilestone = m;
+      if (
+        hasPlannedElementalist
+        && !adjustedMilestone.isElementalist
+        && adjustedMilestone.sourceKind !== "archetype"
+        && ELEMENTALIST_ELIGIBLE_CLASSES.has(adjustedMilestone.classSlug)
+        && (!adjustedMilestone.tradition || adjustedMilestone.tradition === "arcane" || adjustedMilestone.tradition === "primal")
+      ) {
+        adjustedMilestone = {
+          ...adjustedMilestone,
+          isElementalist: true,
+          elementalistElements: [...ELEMENTAL_NAMES],
+          elementalistElementsCsv: ELEMENTAL_NAMES.join(","),
+          traditionLabel: `Elemental (${TRADITION_LABELS[adjustedMilestone.tradition] || "Any"})`
+        };
+      }
       if (m.learnMode === "by-rank" && autoRepertoireSpells.length > 0) {
         const adjReqByRank = { ...(m.requiredByRank || {}) };
         let autoFilledCount = 0;
@@ -2703,7 +3143,7 @@ export function buildLevelRoadmap(actor, options = {}) {
         }
         const adjReqTotal = Object.values(adjReqByRank).reduce((s, n) => s + Math.max(0, Number(n || 0)), 0);
         adjustedMilestone = {
-          ...m,
+          ...adjustedMilestone,
           requiredByRank: adjReqByRank,
           requiredTotal: adjReqTotal,
           autoFilledCount
@@ -2711,6 +3151,9 @@ export function buildLevelRoadmap(actor, options = {}) {
       }
 
       const matchedPlanned = plannedSpells.filter(sp => {
+        if (sp?.isFocus || String(sp?.entryKey || "").startsWith("focus:")) {
+          return Boolean(adjustedMilestone.entryKey && sp?.entryKey === adjustedMilestone.entryKey);
+        }
         if (sp?.entryKey && adjustedMilestone.entryKey) return sp.entryKey === adjustedMilestone.entryKey;
         if (rawMilestones.length === 1) return true;
         if (sp?.tradition && adjustedMilestone.tradition) return sp.tradition === adjustedMilestone.tradition;
@@ -2943,6 +3386,21 @@ function resetBrowserFilterObject(filter) {
       if (!ms || typeof ms !== "object") continue;
       ms.selected = [];
       if ("conjunction" in ms) ms.conjunction = "and";
+    }
+  }
+  if (filter.selects && typeof filter.selects === "object") {
+    for (const sel of Object.values(filter.selects)) {
+      if (sel && typeof sel === "object" && "selected" in sel) sel.selected = "";
+    }
+  }
+  if (filter.sliders && typeof filter.sliders === "object") {
+    for (const sl of Object.values(filter.sliders)) {
+      if (!sl?.values) continue;
+      if (typeof sl.values === "object" && !Array.isArray(sl.values)) {
+        if (sl.values.lowerLimit !== undefined) sl.values.min = sl.values.lowerLimit;
+        if (sl.values.upperLimit !== undefined) sl.values.max = sl.values.upperLimit;
+      }
+      sl.isExpanded = false;
     }
   }
 }
@@ -3184,11 +3642,12 @@ export async function openNativeBrowserForFeatSlot(slotSpec) {
     // 3. Trait multiselect
     const selectedTraits = applyBrowserTraitMultiselect(filter, slotSpec.traits, false);
 
+    const expectedCats = catBox ? [...catBox.selected] : [];
     await openBrowserTabWithFilter(browser, tab, "feat", filter, (liveFilter) => {
       const liveCat = findFeatCategoryCheckbox(liveFilter);
       const liveSelectedCats = Array.isArray(liveCat?.selected) ? liveCat.selected : [];
-      const catsOk = targetCats.length === 0
-        || (liveSelectedCats.length === targetCats.length && targetCats.every(c => liveSelectedCats.includes(c)));
+      const catsOk = liveSelectedCats.length === expectedCats.length
+        && expectedCats.every(c => liveSelectedCats.includes(c));
       const liveTraits = Array.isArray(liveFilter?.multiselects?.traits?.selected)
         ? liveFilter.multiselects.traits.selected.map(o => o?.value)
         : [];
@@ -3203,36 +3662,93 @@ export async function openNativeBrowserForFeatSlot(slotSpec) {
   }
 }
 
-export async function openNativeBrowserForSpells({ tradition = "", maxRank = 1, unlockedNewRank = 0 } = {}) {
+export async function openNativeBrowserForSpells({
+  tradition = "",
+  maxRank = 1,
+  unlockedNewRank = 0,
+  selectedRank = "",
+  elementalistElements = []
+} = {}) {
   try {
     const prepared = await prepareBrowserTabFilter("spell");
     if (!prepared) return;
     const { browser, tab, filter } = prepared;
 
-    // Tradition checkbox
+    const cleanElements = Array.isArray(elementalistElements) ? elementalistElements.filter(Boolean) : [];
+    const useElementalistTraits = cleanElements.length > 0 && selectedRank !== "focus";
+    let expectedTrad = "";
+    let selectedTraits = [];
+
+    // Tradition checkbox (for Elementalist, filter by elemental traits across traditions instead of single tradition!)
     const tradBox = filter?.checkboxes?.traditions;
-    if (tradBox?.options && tradition && tradBox.options[tradition]) {
+    if (useElementalistTraits) {
+      selectedTraits = applyBrowserTraitMultiselect(filter, cleanElements, true);
+    } else if (selectedRank !== "focus" && tradBox?.options && tradition && tradBox.options[tradition]) {
       tradBox.selected = [tradition];
       tradBox.options[tradition].selected = true;
       tradBox.isExpanded = true;
+      expectedTrad = tradition;
     }
 
-    // Rank checkbox (highlight newly unlocked rank if any, else up to maxRank)
+    // Category checkbox (focus / cantrip / spell when available)
+    const catBox = filter?.checkboxes?.category || filter?.checkboxes?.categories;
+    const expectedCats = [];
+    if (catBox?.options) {
+      if (selectedRank === "focus" && catBox.options.focus) {
+        catBox.options.focus.selected = true;
+        catBox.selected = ["focus"];
+        catBox.isExpanded = true;
+        expectedCats.push("focus");
+      } else if (selectedRank === "cantrip" && catBox.options.cantrip) {
+        catBox.options.cantrip.selected = true;
+        catBox.selected = ["cantrip"];
+        catBox.isExpanded = true;
+        expectedCats.push("cantrip");
+      }
+    }
+
+    // Rank checkbox (respect explicit Quick Picker selection, else highlight newly unlocked rank or all ranks <= maxRank)
     const rankBox = filter?.checkboxes?.ranks || filter?.checkboxes?.rank || filter?.checkboxes?.level;
-    const targetRank = unlockedNewRank > 0 ? unlockedNewRank : Math.max(1, maxRank);
-    const rankKey = String(targetRank);
-    if (rankBox?.options && rankBox.options[rankKey]) {
-      rankBox.options[rankKey].selected = true;
-      rankBox.selected = [rankKey];
-      rankBox.isExpanded = true;
+    const expectedRanks = [];
+    if (rankBox?.options && selectedRank !== "focus") {
+      if (selectedRank === "cantrip") {
+        if (rankBox.options["0"]) expectedRanks.push("0");
+      } else if (selectedRank === "upto") {
+        for (let r = 1; r <= Math.max(1, Math.min(10, Number(maxRank || 1))); r++) {
+          if (rankBox.options[String(r)]) expectedRanks.push(String(r));
+        }
+      } else if (selectedRank && /^\d+$/.test(String(selectedRank))) {
+        const rk = String(selectedRank);
+        if (rankBox.options[rk]) expectedRanks.push(rk);
+      } else {
+        const targetRank = unlockedNewRank > 0 ? unlockedNewRank : Math.max(1, maxRank);
+        const rk = String(targetRank);
+        if (rankBox.options[rk]) expectedRanks.push(rk);
+      }
+      if (expectedRanks.length > 0) {
+        rankBox.selected = [...expectedRanks];
+        for (const rk of expectedRanks) rankBox.options[rk].selected = true;
+        rankBox.isExpanded = true;
+      }
     }
 
     await openBrowserTabWithFilter(browser, tab, "spell", filter, (liveFilter) => {
       const liveTrad = liveFilter?.checkboxes?.traditions?.selected || [];
+      const liveCat = (liveFilter?.checkboxes?.category || liveFilter?.checkboxes?.categories)?.selected || [];
       const liveRank = (liveFilter?.checkboxes?.ranks || liveFilter?.checkboxes?.rank || liveFilter?.checkboxes?.level)?.selected || [];
-      const tradOk = !tradition || (liveTrad.length === 1 && liveTrad[0] === tradition);
-      const rankOk = !rankBox || (liveRank.length === 1 && String(liveRank[0]) === rankKey);
-      return tradOk && rankOk;
+      const liveTraits = Array.isArray(liveFilter?.multiselects?.traits?.selected)
+        ? liveFilter.multiselects.traits.selected.map(o => o?.value)
+        : [];
+      const tradOk = expectedTrad
+        ? (liveTrad.length === 1 && liveTrad[0] === expectedTrad)
+        : liveTrad.length === 0;
+      const catsOk = !catBox
+        || (liveCat.length === expectedCats.length && expectedCats.every(c => liveCat.includes(c)));
+      const rankOk = !rankBox
+        || (liveRank.length === expectedRanks.length && expectedRanks.every(rk => liveRank.map(String).includes(rk)));
+      const traitsOk = liveTraits.length === selectedTraits.length
+        && selectedTraits.every(o => liveTraits.includes(o.value));
+      return tradOk && catsOk && rankOk && traitsOk;
     });
   } catch (err) {
     console.warn("PF2e Awesome GM Utilities | Fallback opening Compendium Browser spell tab:", err);
@@ -3333,14 +3849,22 @@ async function loadWorldAndPackIndex({
 function buildFeatRecord(e, fallbackPackCollection = "") {
   const uuid = extractIndexUuid(e, fallbackPackCollection);
   if (!uuid || !e?.name) return null;
+  const rawMaxTakable = e?.maxTakable !== undefined
+    ? e.maxTakable
+    : (e?.system && "maxTakable" in e.system ? e.system.maxTakable : 1);
+  const maxTakable = (rawMaxTakable === null || rawMaxTakable === Infinity)
+    ? Infinity
+    : (Number.isFinite(Number(rawMaxTakable)) && Number(rawMaxTakable) > 0 ? Number(rawMaxTakable) : 1);
   return {
     uuid,
+    slug: normalizeSlug(e.slug || e.system?.slug || e.name),
     name: String(e.name),
     img: e.img || "systems/pf2e/icons/default-icons/feat.svg",
     level: extractIndexLevel(e, { fallback: 0 }),
     category: e.category || e.featType || e.system?.category || "",
     traits: extractAnyItemTraits(e),
     rarity: extractIndexRarity(e),
+    maxTakable,
     prerequisites: toStringArray(e.prerequisites ?? e.system?.prerequisites?.value ?? e.system?.prerequisites)
       .map(p => (typeof p === "string" ? p : (p?.value || "")))
       .filter(Boolean)
@@ -3401,7 +3925,11 @@ export async function getLightweightFeatIndex() {
 
   const featTab = game.pf2e?.compendiumBrowser?.tabs?.feat;
   const browserRecords = collectBrowserRecords(featTab?.indexData, buildFeatRecord);
-  if (browserRecords.some(r => r.traits.length > 0) && browserRecords.some(r => r.prerequisites.length > 0)) {
+  if (
+    browserRecords.some(r => r.traits.length > 0)
+    && browserRecords.some(r => r.prerequisites.length > 0)
+    && browserRecords.some(r => r.maxTakable > 1)
+  ) {
     _featIndexCache = browserRecords;
     return _featIndexCache;
   }
@@ -3418,7 +3946,7 @@ export async function getLightweightFeatIndex() {
       if (/effect|condition|action|spell|equipment|hazard|bestiary/i.test(col) || /\beffects?\b/i.test(title)) return false;
       return /feat/i.test(col) || /\bfeats?\b/i.test(title);
     },
-    indexFields: ["img", "system.level", "system.category", "system.traits", "system.prerequisites"],
+    indexFields: ["img", "system.slug", "system.level", "system.category", "system.traits", "system.prerequisites", "system.maxTakable"],
     entryFilter: e => e.type === "feat",
     buildRecord: buildFeatRecord,
     logLabel: "feat"
@@ -3433,16 +3961,22 @@ export async function getLightweightFeatIndex() {
       results,
       buildFeatRecord,
       (prev, rec) => {
+        const preserveMeta = () => {
+          if (prev.maxTakable > 1 && !(rec.maxTakable > 1)) rec.maxTakable = prev.maxTakable;
+          if (prev.slug && !rec.slug) rec.slug = prev.slug;
+        };
         if (prev.traits.length === 0 && rec.traits.length > 0) {
           if (rec.prerequisites.length === 0 && prev.prerequisites.length > 0) {
             rec.prerequisites = prev.prerequisites;
           }
+          preserveMeta();
           return true;
         }
         if (prev.prerequisites.length === 0 && rec.prerequisites.length > 0) {
           if (rec.traits.length === 0 && prev.traits.length > 0) {
             rec.traits = prev.traits;
           }
+          preserveMeta();
           return true;
         }
         return false;
@@ -3567,23 +4101,27 @@ export async function getLightweightSpellIndex() {
 }
 
 /**
- * Opens PF2e's built-in Compendium Browser Equipment tab pre-filtered to Alchemical items
- * up to `maxLevel` so Alchemists can browse and drag-and-drop formulas directly!
+ * Opens PF2e's built-in Compendium Browser Equipment tab up to `maxLevel`
+ * (pre-filtered to `alchemical` only when `alchemicalOnly` is true).
  */
-export async function openNativeBrowserForFormulas({ maxLevel = 1 } = {}) {
+export async function openNativeBrowserForFormulas({ maxLevel = 1, alchemicalOnly = true } = {}) {
   try {
     const prepared = await prepareBrowserTabFilter("equipment");
     if (!prepared) return;
     const { browser, tab, filter } = prepared;
 
     applyBrowserLevelSlider(filter, Math.max(0, Number(maxLevel || 20)), 0);
-    applyBrowserTraitMultiselect(filter, ["alchemical"], true);
+    if (alchemicalOnly) {
+      applyBrowserTraitMultiselect(filter, ["alchemical"], true);
+    }
 
     await openBrowserTabWithFilter(browser, tab, "equipment", filter, (liveFilter) => {
       const liveTraits = Array.isArray(liveFilter?.multiselects?.traits?.selected)
         ? liveFilter.multiselects.traits.selected.map(o => o?.value)
         : [];
-      return liveTraits.includes("alchemical");
+      return alchemicalOnly
+        ? (liveTraits.length === 1 && liveTraits[0] === "alchemical")
+        : liveTraits.length === 0;
     });
   } catch (err) {
     console.warn("PF2e Awesome GM Utilities | Fallback opening Compendium Browser equipment tab:", err);
@@ -4478,6 +5016,16 @@ export async function applyPlannedLevelChoices(actor, targetLevels, { updateActo
     const postReport = analyzeCharacter(actor);
     const addedSpells = [];
 
+    const isEligibleNormalEntry = (e) => {
+      const p = e.system?.prepared?.value;
+      if (p === "focus" || p === "ritual" || p === "items") return false;
+      const eName = String(e.name || "").toLowerCase();
+      if (eName.includes("font")) return false;
+      const matched = postReport?.spellcasting?.sources?.find(s => s.entryId === e.id);
+      if (matched?.isDivineFont) return false;
+      return true;
+    };
+
     for (const sp of allPlannedSpells) {
       if (!sp?.uuid && !sp?.itemData) continue;
       try {
@@ -4485,7 +5033,7 @@ export async function applyPlannedLevelChoices(actor, targetLevels, { updateActo
         if (!obj) continue;
 
         let targetEntryId = null;
-        const isFocusPlanned = String(sp.entryKey || "").startsWith("focus:");
+        const isFocusPlanned = Boolean(sp.isFocus) || String(sp.entryKey || "").startsWith("focus:");
         if (sp.entryKey) {
           const matchedSrc = postReport?.spellcasting?.sources?.find(s => s.key === sp.entryKey && s.entryId);
           if (matchedSrc) targetEntryId = matchedSrc.entryId;
@@ -4498,30 +5046,43 @@ export async function applyPlannedLevelChoices(actor, targetLevels, { updateActo
         } else {
           if (!targetEntryId && sp.tradition) {
             const byTrad = (actor.itemTypes?.spellcastingEntry || []).find(e =>
-              e.system?.tradition?.value === sp.tradition && e.system?.prepared?.value !== "focus"
+              e.system?.tradition?.value === sp.tradition && isEligibleNormalEntry(e)
             );
             if (byTrad) targetEntryId = byTrad.id;
           }
           if (!targetEntryId) {
-            const fallbackEntry = (actor.itemTypes?.spellcastingEntry || []).find(e => e.system?.prepared?.value !== "focus");
+            const fallbackEntry = (actor.itemTypes?.spellcastingEntry || []).find(isEligibleNormalEntry);
             if (fallbackEntry) targetEntryId = fallbackEntry.id;
           }
         }
         if (!targetEntryId) continue;
 
+        const targetEntryDoc = actor.items?.get(targetEntryId);
+        const targetPrepType = targetEntryDoc?.system?.prepared?.value || "";
+        const isFocusTarget = targetPrepType === "focus";
+        const isRankDistinctTarget = targetPrepType === "spontaneous" || targetPrepType === "innate";
+        const plannedEffectiveRank = sp.isCantrip
+          ? 0
+          : Math.max(1, Number(sp.rank || obj.system?.level?.value || 1));
+
         // Avoid duplicate spell in the same spellcasting entry
+        // (Spontaneous/Innate casters can legally learn heightened copies of the same spell at different ranks!)
         const spNameLower = String(obj.name || sp.name || "").toLowerCase();
-        const duplicate = (actor.itemTypes?.spell || []).some(existing =>
-          existing.system?.location?.value === targetEntryId
-          && (
-            (sp.uuid && (existing._stats?.compendiumSource || existing.flags?.core?.sourceId) === sp.uuid)
-            || String(existing.name || "").toLowerCase() === spNameLower
-          )
-        );
+        const duplicate = (actor.itemTypes?.spell || []).some(existing => {
+          if (existing.system?.location?.value !== targetEntryId) return false;
+          const sameSpell = (sp.uuid && (existing._stats?.compendiumSource || existing.flags?.core?.sourceId) === sp.uuid)
+            || String(existing.name || "").toLowerCase() === spNameLower;
+          if (!sameSpell) return false;
+          if (isRankDistinctTarget && !sp.isCantrip) {
+            const existingIsCantrip = Boolean(existing.isCantrip || existing.system?.traits?.value?.includes("cantrip"));
+            if (existingIsCantrip) return false;
+            const existingRank = Number(existing.system?.location?.heightenedLevel ?? existing.rank ?? existing.system?.level?.value ?? 1);
+            return existingRank === plannedEffectiveRank;
+          }
+          return true;
+        });
         if (duplicate) continue;
 
-        const targetEntryDoc = actor.items?.get(targetEntryId);
-        const isFocusTarget = targetEntryDoc?.system?.prepared?.value === "focus";
         obj.system = obj.system || {};
         obj.system.location = obj.system.location || {};
         obj.system.location.value = targetEntryId;
@@ -4673,14 +5234,27 @@ function estimateMaxSpellRankAtLevel(src, level, deletedFeatSlugs = new Set()) {
 
   if (src.sourceKind === "archetype") {
     const slugLower = String(src.classSlug || "").toLowerCase();
-    const deletedHas = (tier) => Array.from(deletedFeatSlugs).some(s =>
-      s.includes(tier) && s.includes("spellcasting") && (!slugLower || s.includes(slugLower))
-    );
-    const hasBasic = (src.hasBasic !== undefined ? Boolean(src.hasBasic) : true) && !deletedHas("basic");
-    const hasExpert = (src.hasExpert !== undefined ? Boolean(src.hasExpert) : true) && !deletedHas("expert");
-    const hasMaster = (src.hasMaster !== undefined ? Boolean(src.hasMaster) : true) && !deletedHas("master");
+    const tierSlugs = getArchetypeSpellcastingTierSlugs(slugLower);
+    const deletedHas = (tier, explicitList) => {
+      if (Array.isArray(explicitList) && explicitList.length > 0) {
+        return explicitList.some(s => deletedFeatSlugs.has(normalizeSlug(s)));
+      }
+      return Array.from(deletedFeatSlugs).some(s =>
+        s.includes(tier) && s.includes("spellcasting") && (!slugLower || s.includes(slugLower))
+      );
+    };
+    const hasDedication = (src.hasDedication !== undefined ? Boolean(src.hasDedication) : true)
+      && !deletedHas("dedication", tierSlugs?.dedicationSlugs);
+    const hasBasic = (src.hasBasic !== undefined ? Boolean(src.hasBasic) : true)
+      && !deletedHas("basic", tierSlugs?.basicSlugs);
+    const hasExpert = (src.hasExpert !== undefined ? Boolean(src.hasExpert) : true)
+      && !deletedHas("expert", tierSlugs?.expertSlugs);
+    const hasMaster = (src.hasMaster !== undefined ? Boolean(src.hasMaster) : true)
+      && !deletedHas("master", tierSlugs?.masterSlugs);
+    const hasBreadth = Boolean(src.hasBreadth)
+      && !deletedHas("breadth", tierSlugs?.breadthSlugs);
     return computeExpectedSlotsForSourceAtLevel(
-      { ...src, hasBasic, hasExpert, hasMaster },
+      { ...src, hasDedication, hasBasic, hasExpert, hasMaster, hasBreadth },
       level,
       { projectAllArchetypeTiers: false }
     ).maxRank;
@@ -4695,8 +5269,18 @@ function estimateMaxSpellRankAtLevel(src, level, deletedFeatSlugs = new Set()) {
 function inferSpellUnlockLevel(src, spellRank, minLevel, maxLevel) {
   let rawUnlock = spellRank * 2 - 1;
   if (src?.sourceKind === "archetype") {
-    const archMap = { 1: 4, 2: 6, 3: 8, 4: 12, 5: 14, 6: 16, 7: 18, 8: 20 };
-    rawUnlock = archMap[spellRank] || maxLevel;
+    const slugLower = String(src.classSlug || "").toLowerCase();
+    if (slugLower === "captivator" || src.slotMode === "captivator") {
+      // Updated Impossible Magic Captivator progression (Basic Lv 4, Expert Lv 10, Master Lv 16)
+      const capMap = { 1: 4, 2: 6, 3: 8, 4: 10, 5: 12, 6: 14, 7: 16, 8: 18, 9: 20 };
+      rawUnlock = capMap[spellRank] || maxLevel;
+    } else if (slugLower === "halcyon-speaker" || src.slotMode === "halcyon-speaker") {
+      const halcMap = { 1: 6, 2: 10, 3: 10, 4: 14, 5: 14, 6: 18, 7: 18 };
+      rawUnlock = halcMap[spellRank] || maxLevel;
+    } else {
+      const archMap = { 1: 4, 2: 6, 3: 8, 4: 12, 5: 14, 6: 16, 7: 18, 8: 20 };
+      rawUnlock = archMap[spellRank] || maxLevel;
+    }
   }
   return Math.max(minLevel, Math.min(maxLevel, rawUnlock));
 }
@@ -5041,6 +5625,47 @@ export async function inspectLevelRevert(actor, targetLevel) {
     }
   }
 
+  // Index auto-granted / choice-granted focus spells that were ONLY unlocked in reverted levels (> cleanTarget)
+  let preGrantedProg = collectActorGrantedSpellsProgression(actor, dualInfo);
+  if (preGrantedProg?.hasDeferredDomain) {
+    await warmDomainSpellCache();
+    preGrantedProg = collectActorGrantedSpellsProgression(actor, dualInfo);
+  }
+  const keptFocusUuids = new Set();
+  const keptFocusNames = new Set();
+  const revertedFocusGrants = [];
+  for (const gsp of preGrantedProg?.autoSpells || []) {
+    if (!gsp?.isFocus) continue;
+    if (Number(gsp.unlockLevel || 1) <= cleanTarget) {
+      if (gsp.uuid) keptFocusUuids.add(gsp.uuid.toLowerCase());
+      if (gsp.name) keptFocusNames.add(String(gsp.name).trim().toLowerCase());
+    } else if (Number(gsp.unlockLevel || 1) <= currentLevel) {
+      revertedFocusGrants.push({
+        uuid: gsp.uuid ? gsp.uuid.toLowerCase() : "",
+        name: String(gsp.name || "").trim().toLowerCase(),
+        unlockLevel: Number(gsp.unlockLevel),
+        targetSourceKey: gsp.targetSourceKey || ""
+      });
+    }
+  }
+  for (const grp of preGrantedProg?.choiceGroups || []) {
+    if (!grp?.isFocus) continue;
+    const uLvl = Number(grp.unlockLevel || 1);
+    for (const opt of grp.options || []) {
+      if (uLvl <= cleanTarget) {
+        if (opt.uuid) keptFocusUuids.add(opt.uuid.toLowerCase());
+        if (opt.name) keptFocusNames.add(String(opt.name).trim().toLowerCase());
+      } else if (uLvl <= currentLevel) {
+        revertedFocusGrants.push({
+          uuid: opt.uuid ? opt.uuid.toLowerCase() : "",
+          name: String(opt.name || "").trim().toLowerCase(),
+          unlockLevel: uLvl,
+          targetSourceKey: grp.targetSourceKey || ""
+        });
+      }
+    }
+  }
+
   const seenSpellIds = new Set();
   for (const spell of actor.itemTypes?.spell || []) {
     if (seenSpellIds.has(spell.id)) continue;
@@ -5053,23 +5678,28 @@ export async function inspectLevelRevert(actor, targetLevel) {
     const isCantrip = Boolean(spell.isCantrip || spell.system?.traits?.value?.includes("cantrip"));
     const isRitual = castingType === "ritual" || Boolean(spell.isRitual);
     const isFocus = castingType === "focus";
-    if (isRitual || isFocus) continue;
+    if (isRitual) continue;
 
     const src = sourceByEntryId.get(entryId) || null;
     const effectiveRank = isCantrip
       ? 0
       : Number(spell.system?.location?.heightenedLevel ?? spell.rank ?? spell.system?.level?.value ?? 1);
     const { uuid: sourceUuid, isCustomSnapshot } = resolveReusableSourceUuid(spell, "spell");
+    const spellUuidLower = sourceUuid ? sourceUuid.toLowerCase() : "";
     const spellNameLower = String(spell.name || "").trim().toLowerCase();
 
     let assignedLevel = null;
     let reason = null;
 
-    // Check 1: Explicitly tracked in existing Level Plan for a reverted level (matching rank & cantrip flag!)
+    // Check 1: Explicitly tracked in existing Level Plan for a reverted level (matching focus/cantrip/rank!)
     const trackedMatch = plannedSpellEntries.find(pe => {
       if (pe.matched) return false;
-      if (Boolean(pe.sp.isCantrip) !== isCantrip) return false;
-      if (!isCantrip && Number(pe.sp.rank) > 0 && Number(pe.sp.rank) !== effectiveRank) return false;
+      const peIsFocus = Boolean(pe.sp.isFocus) || String(pe.sp.entryKey || "").startsWith("focus:");
+      if (peIsFocus !== isFocus) return false;
+      if (!isFocus) {
+        if (Boolean(pe.sp.isCantrip) !== isCantrip) return false;
+        if (!isCantrip && Number(pe.sp.rank) > 0 && Number(pe.sp.rank) !== effectiveRank) return false;
+      }
       const pName = String(pe.sp.name || "").trim().toLowerCase();
       const uuidMatch = sourceUuid && pe.sp.uuid && pe.sp.uuid === sourceUuid;
       const nameMatch = pName && pName === spellNameLower;
@@ -5082,8 +5712,22 @@ export async function inspectLevelRevert(actor, targetLevel) {
       trackedMatch.matched = true;
       assignedLevel = trackedMatch.level;
       reason = "plan";
-    } else if (!isCantrip && src && !src.isDivineFont && castingType !== "innate") {
-      // Check 2: Over-rank spell exceeding maximum legal rank at targetLevel
+    } else if (isFocus) {
+      // Check 2a: Focus spell unlocked purely by a feat/feature from a reverted level (> cleanTarget)
+      const isAlsoKept = (spellUuidLower && keptFocusUuids.has(spellUuidLower))
+        || (spellNameLower && keptFocusNames.has(spellNameLower));
+      if (!isAlsoKept) {
+        const revGrant = revertedFocusGrants.find(g =>
+          ((spellUuidLower && g.uuid && g.uuid === spellUuidLower) || (spellNameLower && g.name && g.name === spellNameLower))
+          && (!g.targetSourceKey || !src?.key || g.targetSourceKey === src.key)
+        );
+        if (revGrant && levelMap.has(revGrant.unlockLevel)) {
+          assignedLevel = revGrant.unlockLevel;
+          reason = "feat-grant";
+        }
+      }
+    } else if (!isCantrip && src && !src.isDivineFont && (castingType !== "innate" || src.classSlug === "captivator")) {
+      // Check 2b: Over-rank spell exceeding maximum legal rank at targetLevel (including Captivator innate spells!)
       const maxAtTarget = estimateMaxSpellRankAtLevel(src, cleanTarget, deletedFeatSlugs);
       if (effectiveRank > maxAtTarget) {
         assignedLevel = inferSpellUnlockLevel(src, effectiveRank, cleanTarget + 1, currentLevel);
@@ -5099,7 +5743,8 @@ export async function inspectLevelRevert(actor, targetLevel) {
         img: spell.img || "systems/pf2e/icons/default-icons/spell.svg",
         rank: isCantrip ? 0 : effectiveRank,
         isCantrip,
-        rankLabel: isCantrip ? "Cantrip" : `Rank ${effectiveRank}`,
+        isFocus,
+        rankLabel: isFocus ? "Focus" : (isCantrip ? "Cantrip" : `Rank ${effectiveRank}`),
         tradition: entryDoc.system?.tradition?.value || src?.tradition || "",
         entryKey: src?.key || "",
         entryId,
@@ -5385,8 +6030,11 @@ export async function revertActorToLevel(actor, targetLevel, options = {}) {
 
       for (const sp of info.spells) {
         const exists = entry.spells.some(existing =>
-          (sp.sourceUuid && existing.uuid === sp.sourceUuid && Number(existing.rank) === Number(sp.rank))
-          || (String(existing.name || "").toLowerCase() === String(sp.name || "").toLowerCase() && Number(existing.rank) === Number(sp.rank))
+          Boolean(existing.isFocus) === Boolean(sp.isFocus)
+          && (
+            (sp.sourceUuid && existing.uuid === sp.sourceUuid && (sp.isFocus || Number(existing.rank) === Number(sp.rank)))
+            || (String(existing.name || "").toLowerCase() === String(sp.name || "").toLowerCase() && (sp.isFocus || Number(existing.rank) === Number(sp.rank)))
+          )
         );
         if (!exists) {
           const liveDoc = actor.items?.get(sp.itemId);
@@ -5397,6 +6045,7 @@ export async function revertActorToLevel(actor, targetLevel, options = {}) {
             img: sp.img,
             rank: sp.rank,
             isCantrip: sp.isCantrip,
+            isFocus: Boolean(sp.isFocus),
             tradition: sp.tradition,
             entryKey: sp.entryKey
           };
@@ -5667,8 +6316,11 @@ export async function revertActorToLevel(actor, targetLevel, options = {}) {
       for (const src of postReport?.spellcasting?.sources || []) {
         if (src.entryExists && src.entryId) {
           postMatchedEntryIds.add(src.entryId);
-          if (src.slotsOutdated) {
-            const ok = await syncSpellcastingEntrySlots(actor, src.entryId, src, { includeAutoSpells: false });
+          if (src.slotsOutdated || (src.isDivineFont && src.needsFontPrepare)) {
+            const ok = await syncSpellcastingEntrySlots(actor, src.entryId, src, {
+              includeAutoSpells: false,
+              syncDivineFont: true
+            });
             if (ok) syncedNames.push(src.matchedEntryName || src.title);
           }
         }
@@ -5681,7 +6333,8 @@ export async function revertActorToLevel(actor, targetLevel, options = {}) {
         const entryDoc = actor.items?.get(preSrc.entryId);
         if (!entryDoc || entryDoc.type !== "spellcastingEntry") continue;
         const zeroUpdates = {};
-        for (let r = 1; r <= 10; r++) {
+        const startRank = entryDoc.system?.prepared?.value === "prepared" ? 0 : 1;
+        for (let r = startRank; r <= 10; r++) {
           const curMax = Number(entryDoc.system?.slots?.[`slot${r}`]?.max ?? 0);
           if (curMax > 0) {
             zeroUpdates[`system.slots.slot${r}.max`] = 0;

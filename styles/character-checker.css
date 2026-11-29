@@ -936,6 +936,11 @@
   border-left-color: var(--pf2e-gm-cyan);
 }
 
+.pf2e-cc-sheet-banner.status-info {
+  border-color: rgba(var(--pf2e-gm-purple-rgb), 0.5);
+  border-left-color: var(--pf2e-gm-purple-soft);
+}
+
 .pf2e-cc-sheet-banner.status-warning {
   border-color: rgba(var(--pf2e-gm-yellow-rgb), 0.5);
   border-left-color: var(--pf2e-gm-yellow);

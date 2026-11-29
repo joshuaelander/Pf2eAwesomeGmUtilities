@@ -492,6 +492,7 @@
                         data-level="{{focusedLevel.level}}"
                         data-tradition="{{focusedLevel.defaultSpellTradition}}"
                         data-entry-key="{{focusedLevel.defaultSpellEntryKey}}"
+                        data-elements="{{focusedLevel.defaultSpellElementsCsv}}"
                         data-max-rank="{{focusedLevel.defaultSpellMaxRank}}"
                         data-unlock-rank="{{focusedLevel.defaultSpellUnlockRank}}"
                       >
@@ -502,6 +503,7 @@
                         class="pf2e-lp-btn pf2e-lp-btn-sm"
                         data-lp-action="browse-spells"
                         data-tradition="{{focusedLevel.defaultSpellTradition}}"
+                        data-elements="{{focusedLevel.defaultSpellElementsCsv}}"
                         data-max-rank="{{focusedLevel.defaultSpellMaxRank}}"
                         data-unlock-rank="{{focusedLevel.defaultSpellUnlockRank}}"
                         title="Open PF2e Compendium Browser filtered for this spell rank"
@@ -538,6 +540,7 @@
                               data-level="{{../focusedLevel.level}}"
                               data-tradition="{{this.tradition}}"
                               data-entry-key="{{this.entryKey}}"
+                              data-elements="{{this.elementalistElementsCsv}}"
                               data-max-rank="{{this.maxRank}}"
                               data-unlock-rank="{{this.unlockedNewRank}}"
                               title="Pick {{this.traditionLabel}} spells for {{this.title}}"
@@ -549,6 +552,7 @@
                               class="pf2e-lp-btn pf2e-lp-btn-sm"
                               data-lp-action="browse-spells"
                               data-tradition="{{this.tradition}}"
+                              data-elements="{{this.elementalistElementsCsv}}"
                               data-max-rank="{{this.maxRank}}"
                               data-unlock-rank="{{this.unlockedNewRank}}"
                             >
