@@ -372,9 +372,8 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
     `;
   } else if (slot.groupId === "class" || slot.groupId === "dualclass") {
     scopeOptionsHtml = `
-      <option value="class-only" selected>Class Feats${effectiveMaxLevel === 2 ? " &amp; Class Archetypes" : ""}${esc(traitSummary)}</option>
+      <option value="class-only" selected>Class Feats${esc(traitSummary)}</option>
       ${hasDedications ? `<option value="my-archetypes">${esc(myArchLabel)}</option>` : ""}
-      <option value="class-and-archetype">Class + Archetypes</option>
       <option value="archetype-dedications">Archetype Dedications</option>
       <option value="archetype">All Archetype Feats</option>
       <option value="all">All Feats (Unfiltered)</option>
@@ -438,9 +437,9 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
         <input type="checkbox" class="pf2e-lp-picker-prereqs" ${defaultPrereqsOnly ? "checked" : ""} />
         <span>Prereqs Met</span>
       </label>
-      <label class="pf2e-lp-picker-check" title="Hide non-repeatable feats already owned on sheet or planned at another level">
-        <input type="checkbox" class="pf2e-lp-picker-hide-owned" checked />
-        <span>Hide Owned</span>
+      <label class="pf2e-lp-picker-check" title="Hide non-repeatable feats already selected on your character sheet or planned at another level">
+        <input type="checkbox" class="pf2e-lp-picker-hide-selected" checked />
+        <span>Hide Previously Selected</span>
       </label>
       <label class="pf2e-lp-picker-check" title="Include feats higher than Level ${effectiveMaxLevel}">
         <input type="checkbox" class="pf2e-lp-picker-any-lvl" />
@@ -452,7 +451,7 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
       ".pf2e-lp-picker-scope",
       ".pf2e-lp-picker-rarity-filter",
       ".pf2e-lp-picker-prereqs",
-      ".pf2e-lp-picker-hide-owned",
+      ".pf2e-lp-picker-hide-selected",
       ".pf2e-lp-picker-any-lvl"
     ],
     onBrowse: isChoiceSetMode
@@ -503,7 +502,7 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
       const rarityFilter = root.querySelector(".pf2e-lp-picker-rarity-filter")?.value || "";
       const anyLvl = Boolean(root.querySelector(".pf2e-lp-picker-any-lvl")?.checked);
       const prereqsOnly = Boolean(root.querySelector(".pf2e-lp-picker-prereqs")?.checked);
-      const hideOwned = Boolean(root.querySelector(".pf2e-lp-picker-hide-owned")?.checked);
+      const hidePreviouslySelected = Boolean(root.querySelector(".pf2e-lp-picker-hide-selected")?.checked);
       const matched = [];
       let eligibleCount = 0;
       let unmetCount = 0;
@@ -515,10 +514,10 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
 
         const uuidLower = String(f.uuid || "").toLowerCase();
         const nameLower = String(f.name || "").trim().toLowerCase();
-        const isOwned = ownedUuids.has(uuidLower) || ownedNames.has(nameLower);
+        const isPreviouslySelected = ownedUuids.has(uuidLower) || ownedNames.has(nameLower);
         const plannedLvl = plannedLevelByUuid.get(uuidLower) ?? plannedLevelByName.get(nameLower) ?? null;
         const isRepeatable = Number(f.maxTakable ?? 1) > 1;
-        if (hideOwned && !isRepeatable && (isOwned || plannedLvl !== null)) continue;
+        if (hidePreviouslySelected && !isRepeatable && (isPreviouslySelected || plannedLvl !== null)) continue;
 
         if (scope === "choiceset" && isChoiceSetMode) {
           const filterToUse = anyLvl
@@ -527,15 +526,8 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
           if (!matchesChoiceSetFeatFilter(f, filterToUse, { actor, slotLevel: levelNum })) continue;
         } else if (scope === "class-only") {
           if (f.category !== "class") continue;
-          const isClassArchDedication = effectiveMaxLevel === 2
-            && f.traits.includes("archetype")
-            && f.traits.includes("dedication")
-            && f.traits.includes("class");
-          if (!isClassArchDedication && slotTraits.length > 0 && !slotTraits.some(t => f.traits.includes(t))) continue;
-        } else if (scope === "class-and-archetype") {
-          const isMyClass = f.category === "class" && (slotTraits.length === 0 || slotTraits.some(t => f.traits.includes(t)));
-          const isArchetype = f.traits.includes("archetype") || f.traits.includes("dedication");
-          if (!isMyClass && !isArchetype) continue;
+          if (f.traits.includes("dedication")) continue;
+          if (slotTraits.length > 0 && !slotTraits.some(t => f.traits.includes(t))) continue;
         } else if (scope === "my-archetypes") {
           if (!ctx.myArchetypeUuids.has(f.uuid)) continue;
         } else if (scope.startsWith("ded:")) {
@@ -586,7 +578,7 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
           ...f,
           _prereqMet: evalRes.met,
           _prereqUnmetReasons: evalRes.unmetReasons,
-          _isOwned: isOwned,
+          _isPreviouslySelected: isPreviouslySelected,
           _plannedLvl: plannedLvl
         });
       }
@@ -632,8 +624,8 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
               <a class="pf2e-lp-picker-inspect" data-idx="${idx}" title="Open full feat sheet">${esc(f.name)}</a>
               <span class="pf2e-lp-picker-lvl">Lv ${f.level}</span>
               ${f.rarity && f.rarity !== "common" ? `<span class="pf2e-lp-picker-rarity rarity-${esc(f.rarity)}">${esc(capitalize(f.rarity))}</span>` : ""}
-              ${f._isOwned ? `<span class="pf2e-lp-picker-known">Owned</span>` : ""}
-              ${!f._isOwned && f._plannedLvl !== null ? `<span class="pf2e-lp-picker-planned">Planned Lv ${f._plannedLvl}</span>` : ""}
+              ${f._isPreviouslySelected ? `<span class="pf2e-lp-picker-known">Selected</span>` : ""}
+              ${!f._isPreviouslySelected && f._plannedLvl !== null ? `<span class="pf2e-lp-picker-planned">Planned Lv ${f._plannedLvl}</span>` : ""}
               ${unmet ? `<span class="pf2e-lp-picker-unmet-badge" title="${esc(unmetReasonsStr ? `Missing: ${unmetReasonsStr}` : "Prerequisites not met")}">Prereq Not Met</span>` : ""}
             </div>
             ${unmetReasonsStr ? `<div class="pf2e-lp-picker-unmet-note">Missing: ${esc(unmetReasonsStr)}</div>` : ""}
@@ -2144,9 +2136,11 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._isApplyingLevelUp = true;
     this.render({ force: false });
 
+    let appliedOk = false;
     try {
       const res = await applyPlannedLevelUp(actor);
       if (res.ok) {
+        appliedOk = true;
         notifyAppliedLevelChoices(actor, res, {
           headline: `${actor.name} reached Level ${res.newLevel}!`,
           reminderPrefix: `Level ${res.newLevel}`
@@ -2155,7 +2149,16 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       }
     } finally {
       this._isApplyingLevelUp = false;
-      if (this.rendered) this.render({ force: false });
+      if (appliedOk) {
+        if (this.rendered) await this.close();
+        if (actor.sheet) {
+          await actor.sheet.render({ force: true });
+          actor.sheet.bringToFront?.();
+          actor.sheet.bringToTop?.();
+        }
+      } else if (this.rendered) {
+        this.render({ force: false });
+      }
     }
   }
 

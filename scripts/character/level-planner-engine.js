@@ -696,10 +696,11 @@ export function computeMatchingArchetypeFeatUuids(allFeats, dedications = []) {
 
 function extractActorClassTraits(actor, groupId, fallbackSlug) {
   const traits = new Set();
+  const nonClassSlotTraits = new Set(["dedication", "archetype", "multiclass", "class", "general", "skill", "ancestry"]);
   const grp = actor?.feats?.get?.(groupId);
   const addClassTrait = (raw) => {
     const slug = normalizeSlug(raw);
-    if (slug && !GENERIC_NON_ANCESTRY_TRAITS.has(slug)) traits.add(slug);
+    if (slug && !GENERIC_NON_ANCESTRY_TRAITS.has(slug) && !nonClassSlotTraits.has(slug)) traits.add(slug);
   };
   const ingestToken = (token) => {
     if (typeof token !== "string") return;
