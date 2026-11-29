@@ -159,10 +159,19 @@
   background: var(--pf2e-gm-bg-input) !important;
   border: 1px solid var(--pf2e-gm-border-input) !important;
   color: var(--pf2e-gm-text-primary) !important;
-  padding: 5px 8px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  line-height: 1.3 !important;
+  padding: 2px 8px !important;
   border-radius: 5px;
   font-size: 11px;
-  max-width: 145px;
+  max-width: 155px;
+  box-sizing: border-box !important;
+}
+
+.quick-preset-select option {
+  background-color: var(--pf2e-gm-bg-input) !important;
+  color: var(--pf2e-gm-text-white) !important;
 }
 
 .btn-add-preset {
@@ -1071,10 +1080,21 @@
   padding: 0 !important;
   flex: 1 1 auto !important;
   min-height: 0 !important;
-  max-height: calc(88vh - 90px) !important;
   overflow: hidden !important;
   display: flex !important;
   flex-direction: column !important;
+}
+
+.pf2e-resource-config-dialog .dialog-form,
+.pf2e-resource-config-dialog .dialog-content {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
 }
 
 .resource-config-form {
@@ -1083,8 +1103,11 @@
   flex: 1 1 auto !important;
   min-height: 0 !important;
   overflow-y: auto !important;
-  max-height: calc(88vh - 90px) !important;
-  padding: 14px 18px !important;
+  max-height: calc(88vh - 104px) !important;
+  padding: 12px 16px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
   box-sizing: border-box !important;
 }
 
@@ -1116,6 +1139,89 @@
   z-index: 10 !important;
 }
 
+.resource-config-form .config-section {
+  background: var(--pf2e-gm-bg-card) !important;
+  border: 1px solid var(--pf2e-gm-border-card) !important;
+  border-radius: 7px !important;
+  padding: 10px 12px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  box-sizing: border-box !important;
+}
+
+.resource-config-form .config-quickstart-section {
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.06) !important;
+  border-color: rgba(var(--pf2e-gm-cyan-rgb), 0.28) !important;
+  gap: 8px !important;
+}
+
+.resource-config-form .config-section-title {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.6px !important;
+  color: var(--pf2e-gm-yellow-bright) !important;
+  padding-bottom: 6px !important;
+  border-bottom: 1px solid var(--pf2e-gm-border-subtle) !important;
+}
+
+.resource-config-form .config-section-title i {
+  color: var(--pf2e-gm-cyan) !important;
+  font-size: 12px !important;
+}
+
+.resource-config-form .import-tools-details {
+  border-top: 1px solid var(--pf2e-gm-border-subtle) !important;
+  padding-top: 6px !important;
+}
+
+.resource-config-form .import-tools-summary {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  color: var(--pf2e-gm-text-secondary) !important;
+  cursor: pointer !important;
+  user-select: none !important;
+  list-style: none !important;
+}
+
+.resource-config-form .import-tools-summary::-webkit-details-marker {
+  display: none;
+}
+
+.resource-config-form .import-tools-summary::after {
+  content: "\25BE";
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--pf2e-gm-text-muted);
+  transition: transform 0.15s ease;
+}
+
+.resource-config-form .import-tools-details[open] .import-tools-summary::after {
+  transform: rotate(180deg);
+}
+
+.resource-config-form .import-tools-summary:hover {
+  color: var(--pf2e-gm-cyan-bright) !important;
+}
+
+.resource-config-form .import-tools-summary i {
+  color: var(--pf2e-gm-yellow) !important;
+}
+
+.resource-config-form .import-tools-body {
+  margin-top: 8px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+}
+
 .resource-config-form input[type="text"],
 .resource-config-form input[type="number"],
 .resource-config-form select,
@@ -1123,10 +1229,30 @@
   background: var(--pf2e-gm-bg-input) !important;
   color: var(--pf2e-gm-text-white) !important;
   border: 1px solid var(--pf2e-gm-border-input) !important;
-  border-radius: 4px;
-  padding: 6px 8px !important;
+  border-radius: 5px !important;
+  padding: 5px 9px !important;
   font-size: 12px !important;
-  box-sizing: border-box;
+  line-height: 1.35 !important;
+  box-sizing: border-box !important;
+}
+
+.resource-config-form input[type="text"],
+.resource-config-form input[type="number"],
+.resource-config-form select {
+  height: 32px !important;
+  min-height: 32px !important;
+}
+
+.resource-config-form select {
+  padding: 4px 26px 4px 9px !important;
+  cursor: pointer !important;
+  color-scheme: dark !important;
+}
+
+.resource-config-form select option,
+.resource-config-form select optgroup {
+  background-color: var(--pf2e-gm-bg-input) !important;
+  color: var(--pf2e-gm-text-white) !important;
 }
 
 .resource-config-form input:focus,
@@ -1141,8 +1267,9 @@
   display: flex !important;
   flex-direction: column !important;
   align-items: stretch !important;
-  margin-bottom: 12px !important;
+  margin-bottom: 0 !important;
   width: 100% !important;
+  min-width: 0 !important;
   box-sizing: border-box !important;
 }
 
@@ -1152,8 +1279,8 @@
   display: flex !important;
   align-items: center !important;
   gap: 6px !important;
-  margin-bottom: 5px !important;
-  font-size: 12px !important;
+  margin-bottom: 4px !important;
+  font-size: 11.5px !important;
   font-weight: 600 !important;
   color: var(--pf2e-gm-text-cream) !important;
   white-space: nowrap !important;
@@ -1162,6 +1289,7 @@
 .resource-config-form .form-group > .form-fields {
   flex: 1 1 auto !important;
   width: 100% !important;
+  min-width: 0 !important;
   display: flex !important;
 }
 
@@ -1169,13 +1297,18 @@
 .resource-config-form .form-group > .form-fields > select,
 .resource-config-form .form-group > .form-fields > textarea {
   width: 100% !important;
+  min-width: 0 !important;
   flex: 1 1 auto !important;
 }
 
 .resource-config-form .form-row.two-col {
   display: grid !important;
   grid-template-columns: 1fr 1fr !important;
-  gap: 12px !important;
+  gap: 10px !important;
+}
+
+.resource-config-form .form-row.two-col.name-cat-row {
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr) !important;
 }
 
 .resource-config-form .form-row.three-col {
@@ -1190,10 +1323,10 @@
   grid-template-columns: 1fr 1fr !important;
   gap: 12px !important;
   background: var(--pf2e-gm-bg-card) !important;
-  padding: 10px 14px !important;
-  border-radius: 6px !important;
+  padding: 10px 12px !important;
+  border-radius: 7px !important;
   border: 1px solid var(--pf2e-gm-border-card) !important;
-  margin-bottom: 14px !important;
+  margin-bottom: 0 !important;
 }
 
 .widget-visibility-row .form-group.checkbox-group {
@@ -1421,12 +1554,11 @@
   gap: 8px;
   background: rgba(var(--pf2e-gm-yellow-rgb), 0.1);
   border: 1px dashed rgba(var(--pf2e-gm-yellow-rgb), 0.55);
-  padding: 8px 10px;
+  padding: 7px 10px;
   border-radius: 6px;
   font-size: 11px;
   color: var(--pf2e-gm-yellow-bright);
-  margin-top: 6px;
-  margin-bottom: 8px;
+  margin: 0;
   line-height: 1.35;
 }
 
@@ -1441,8 +1573,7 @@
    ========================================================================== */
 
 .stage-options-group {
-  margin-top: 10px !important;
-  margin-bottom: 12px !important;
+  margin: 0 !important;
   background: var(--pf2e-gm-bg-inset) !important;
   border: 1px solid rgba(var(--pf2e-gm-pink-rgb), 0.35) !important;
   border-radius: 6px !important;
@@ -1577,8 +1708,7 @@
   border: 1px solid var(--pf2e-gm-border-card) !important;
   border-radius: 6px !important;
   padding: 8px 10px !important;
-  margin-top: 6px !important;
-  margin-bottom: 8px !important;
+  margin: 0 !important;
 }
 
 .quick-paste-header {
@@ -1674,12 +1804,15 @@
 
 .attitude-options-group .attitude-select {
   width: 100% !important;
+  height: 32px !important;
+  min-height: 32px !important;
   background: var(--pf2e-gm-bg-input) !important;
   border: 1px solid var(--pf2e-gm-border-input) !important;
   color: var(--pf2e-gm-text-white) !important;
-  border-radius: 4px !important;
-  padding: 6px 8px !important;
+  border-radius: 5px !important;
+  padding: 4px 26px 4px 9px !important;
   font-size: 12px !important;
+  line-height: 1.35 !important;
 }
 
 /* ==========================================================================

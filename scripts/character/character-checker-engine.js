@@ -403,18 +403,35 @@ function analyzeAttributeBoosts(actor, level, variants, dualInfo) {
     checkTier("class", "Class Key", classKeySelected, 1);
   }
 
-  // Level-based free boosts (supports both Standard [1,5,10,15,20] & Gradual Boosts!)
-  const levelTiers = variants.gradualBoostsEnabled
-    ? [1, 2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18, 19, 20]
-    : [1, 5, 10, 15, 20];
-
-  for (const tierLvl of levelTiers) {
-    if (level < tierLvl) continue;
-    let exp = Number(allowed[tierLvl] ?? 0);
-    if (!exp) {
-      exp = tierLvl === 1 ? 4 : (variants.gradualBoostsEnabled ? 1 : 4);
+  // Level-based free boosts (PF2e stores both Standard & Gradual Ability Boosts in buckets 1, 5, 10, 15, 20)
+  if (variants.gradualBoostsEnabled) {
+    const gradualBuckets = [
+      { bucket: 1, minLvl: 1, label: "Level 1", fallbackExp: () => 4 },
+      { bucket: 5, minLvl: 2, label: "Levels 2–5 (Gradual)", fallbackExp: (lvl) => Math.min(4, Math.max(0, lvl - 1)) },
+      { bucket: 10, minLvl: 7, label: "Levels 7–10 (Gradual)", fallbackExp: (lvl) => Math.min(4, Math.max(0, lvl - 6)) },
+      { bucket: 15, minLvl: 12, label: "Levels 12–15 (Gradual)", fallbackExp: (lvl) => Math.min(4, Math.max(0, lvl - 11)) },
+      { bucket: 20, minLvl: 17, label: "Levels 17–20 (Gradual)", fallbackExp: (lvl) => Math.min(4, Math.max(0, lvl - 16)) }
+    ];
+    for (const gb of gradualBuckets) {
+      if (level < gb.minLvl) continue;
+      const exp = Number(allowed[gb.bucket] ?? 0) || gb.fallbackExp(level);
+      let bucketBoosts = Array.isArray(boosts[gb.bucket]) ? boosts[gb.bucket].filter(Boolean) : [];
+      if (bucketBoosts.length === 0 && gb.bucket > 1) {
+        // Fallback if a legacy/custom sheet stored gradual picks under individual level keys
+        const legacy = [];
+        for (let l = gb.minLvl; l <= Math.min(level, gb.bucket - 1); l++) {
+          if (Array.isArray(boosts[l])) legacy.push(...boosts[l].filter(Boolean));
+        }
+        if (legacy.length > 0) bucketBoosts = legacy;
+      }
+      checkTier(`lvl-${gb.bucket}`, gb.label, bucketBoosts, exp);
     }
-    checkTier(`lvl-${tierLvl}`, `Level ${tierLvl}`, boosts[tierLvl], exp);
+  } else {
+    for (const tierLvl of [1, 5, 10, 15, 20]) {
+      if (level < tierLvl) continue;
+      const exp = Number(allowed[tierLvl] ?? 0) || 4;
+      checkTier(`lvl-${tierLvl}`, `Level ${tierLvl}`, boosts[tierLvl], exp);
+    }
   }
 
   // Dual Class Key Boost check (when enabled & set)
@@ -843,6 +860,20 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
 
       if (grantedRank < 1) continue;
 
+      const hasSkillPredicate = Array.isArray(rule.predicate)
+        && JSON.stringify(rule.predicate).toLowerCase().includes(`skill:${slug}:rank`);
+      const initialRankAtItemLevel = evaluateSkillRuleRankValue(rule.value, itemLevel, itemLevel);
+      const bracketStartsAtTrained = Boolean(
+        rule.value
+        && typeof rule.value === "object"
+        && Array.isArray(rule.value.brackets)
+        && rule.value.brackets.some(b => evaluateSkillRuleRankValue(b?.value, itemLevel, itemLevel) === 1)
+      );
+      const grantsTrainedAtBase = mode !== "add"
+        && !hasSkillPredicate
+        && !itemRequiresTrainedIn(slug)
+        && (grantedRank === 1 || initialRankAtItemLevel === 1 || bracketStartsAtTrained);
+
       itemPendingGrants.push({
         slug,
         grantedRank,
@@ -850,19 +881,34 @@ function collectItemSkillGrants(actor, level, baseClassBgSet, { deityGrantedSlug
         fromBoundedChoice: templateKeys.some(k => boundedChoiceFlags.has(k)),
         mode,
         srcRank,
-        hasSkillPredicate: Array.isArray(rule.predicate) && JSON.stringify(rule.predicate).toLowerCase().includes(`skill:${slug}:rank`)
+        hasSkillPredicate,
+        grantsTrainedAtBase
       });
     }
 
-    // Aggregate per-item skill grants so upgrade-only dedications (e.g. Medic, Acrobat, Dandy,
-    // Archaeologist, Bounty Hunter when already trained) never inflate expected trained skill counts!
+    // Aggregate per-item skill grants so upgrade-only dedications (e.g. Medic, Dandy, Bounty Hunter,
+    // or Acrobat/Archaeologist when already manually trained at Rank 1) never inflate expected trained
+    // skill counts, while items that unconditionally grant Trained and scale up (e.g. Skilled Heritage,
+    // class features, or Acrobat taken while untrained) retain Trained credit even when manually
+    // raised to Master/Legendary later!
     const upgradedOnThisItem = new Set(itemPendingGrants.filter(g => g.grantedRank >= 2).map(g => g.slug));
+    const predicatedUpgradeOnThisItem = new Set(
+      itemPendingGrants
+        .filter(g => g.grantedRank >= 2 && (g.hasSkillPredicate || itemRequiresTrainedIn(g.slug)))
+        .map(g => g.slug)
+    );
+    const unconditionalUpgradeOnThisItem = new Set(
+      itemPendingGrants
+        .filter(g => g.grantedRank >= 2 && !g.grantsTrainedAtBase)
+        .map(g => g.slug)
+    );
 
     for (const g of itemPendingGrants) {
-      const { slug, grantedRank, hadTemplate, fromBoundedChoice, mode, srcRank, hasSkillPredicate } = g;
+      const { slug, grantedRank, hadTemplate, fromBoundedChoice, mode, srcRank, hasSkillPredicate, grantsTrainedAtBase } = g;
       const isUpgradeOnly = (
-        (grantedRank >= 2 && (itemRequiresTrainedIn(slug) || hasSkillPredicate || srcRank >= 1))
-        || (upgradedOnThisItem.has(slug) && srcRank >= 1 && !baseClassBgSet.has(slug))
+        (grantedRank >= 2 && (itemRequiresTrainedIn(slug) || hasSkillPredicate || (!grantsTrainedAtBase && srcRank >= 1)))
+        || (predicatedUpgradeOnThisItem.has(slug) && srcRank === 1 && !baseClassBgSet.has(slug))
+        || (unconditionalUpgradeOnThisItem.has(slug) && !grantsTrainedAtBase && srcRank >= 1 && !baseClassBgSet.has(slug))
         || (mode === "add" && srcRank >= 1)
       );
 
@@ -1751,7 +1797,7 @@ function analyzeFeats(actor, level, dualInfo) {
       const hasIt = actor.items.some(i => {
         const dcFlags = i.flags?.[VARIANT_RULES_MODULE_ID];
         if (dcFlags?.grantedByDualClass && dcFlags.dualClassFeatureKey === key) return true;
-        const src = i._stats?.compendiumSource ?? i.flags?.core?.sourceId ?? i.sourceId;
+        const src = getItemSourceUuid(i);
         if (src && src === entry.uuid) return true;
         if (targetSlug && i.type === "feat" && getItemSlug(i) === targetSlug) return true;
         return false;

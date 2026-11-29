@@ -184,6 +184,7 @@ export class ResourceConfigDialog {
       color: "fire",
       icon: "fa-solid fa-biohazard",
       notes: notesParts.join(" | "),
+      visibleToPlayers: false,
       stages: stages
     };
   }
@@ -283,6 +284,7 @@ export class ResourceConfigDialog {
         color: "fire",
         icon: item.img || "fa-solid fa-biohazard",
         notes: notesParts.join(" | "),
+        visibleToPlayers: false,
         stages: stages
       };
     }
@@ -298,7 +300,8 @@ export class ResourceConfigDialog {
       max: Math.max(20, qty * 2),
       color: "nature",
       icon: item.img || "fa-solid fa-box",
-      notes: ResourceConfigDialog.cleanPf2eText(system.description?.value).slice(0, 140) || ""
+      notes: ResourceConfigDialog.cleanPf2eText(system.description?.value).slice(0, 140) || "",
+      visibleToPlayers: false
     };
   }
 
@@ -325,7 +328,7 @@ export class ResourceConfigDialog {
       icon: "fa-solid fa-box",
       notes: "",
       isPinned: false,
-      visibleToPlayers: true,
+      visibleToPlayers: false,
       stages: [
         { stage: 1, name: "Stage 1", effect: "" },
         { stage: 2, name: "Stage 2", effect: "" },
@@ -458,7 +461,7 @@ export class ResourceConfigDialog {
         icon: "fa-solid fa-sliders"
       },
       classes: ["pf2e-gm-utility", "pf2e-gm-utility-dialog", "pf2e-resource-config-dialog"],
-      position: { width: 560 },
+      position: { width: 580 },
       content,
       buttons: [
         {

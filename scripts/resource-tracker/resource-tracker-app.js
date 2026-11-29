@@ -495,6 +495,7 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
       }
 
       trackerData.id = `tracker-${foundry.utils.randomID(8)}`;
+      trackerData.visibleToPlayers = false;
       const trackers = game.settings.get(MODULE_ID, "resourceTrackers") || [];
       trackers.push(trackerData);
       await this.saveTrackers(trackers);
@@ -748,6 +749,8 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
       if (preset) {
         initialData = foundry.utils.deepClone(preset);
         initialData.id = `tracker-${foundry.utils.randomID(8)}`;
+        initialData.isPinned = false;
+        initialData.visibleToPlayers = false;
       }
     }
 

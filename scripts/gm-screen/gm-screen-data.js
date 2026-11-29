@@ -153,6 +153,13 @@ export const FLAT_CHECK_QUICK_RULES = [
   { dc: "DC 15", when: "End Persistent Damage at end of turn (drops to DC 10 with Assisted Recovery)." }
 ];
 
+export const COUNTERACT_RULES = [
+  { label: "Target DC", text: "Against a Spell, use the caster's Spell DC. Against an Affliction (poison/disease/curse), use the affliction's DC. Against an Item, Hazard, or unclear source, use the Level-Based DC for its level." },
+  { label: "Check Modifier", text: "For spells, roll d20 + Spellcasting Attribute Mod + Spellcasting Proficiency (same as Spell Attack). For items, feats, or abilities, use the listed Counteract Modifier (or specified skill/class modifier)." },
+  { label: "Counteract Rank", text: "Spells use their Spell Rank (1–10). Non-spell effects (afflictions, items, hazards, creature abilities) use ⌈Level / 2⌉ (half level rounded up, min 0)." },
+  { label: "Resolving", text: "Roll your Counteract Check against the Target DC, then compare your Degree of Success and Counteract Rank to the table above (a Failure still counteracts targets strictly lower than your rank)." }
+];
+
 export const QUICK_CHECK_SKILLS = [
   { slug: "perception", label: "Perception" },
   { slug: "acrobatics", label: "Acrobatics" },

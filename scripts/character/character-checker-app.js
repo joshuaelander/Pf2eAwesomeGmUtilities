@@ -61,12 +61,29 @@ function isSheetGuidesEnabled() {
   }
 }
 
-function countUnackedActionableSpells(sources, isAck) {
+/** Counts spellcasting sources that have unacknowledged issues fixable via Sync All Spells. */
+function countPendingSpellcastingFixes(sources, isAck) {
   return (sources || []).filter(s =>
     (!s.entryExists && !isAck(`spells:missing-entry:${s.key}`))
     || (s.entryExists && s.slotsOutdated && !isAck(`spells:slots-outdated:${s.key}`))
     || (s.entryExists && (s.hasMissingAutoSpells || s.needsFontPrepare) && !isAck((s.isFocus || s.castingType === "focus") ? `spells:focus-missing:${s.key}` : `spells:incomplete:${s.key}`))
   ).length;
+}
+
+/** Tracks actors with an in-flight spellcasting/dual-class mutation to prevent double-click races. */
+const _activeActorMutations = new Set();
+
+async function runLockedActorAction(actor, btn, fn) {
+  if (!actor?.id || _activeActorMutations.has(actor.id)) return undefined;
+  if (btn?.disabled) return undefined;
+  _activeActorMutations.add(actor.id);
+  if (btn) btn.disabled = true;
+  try {
+    return await fn();
+  } finally {
+    _activeActorMutations.delete(actor.id);
+    if (btn?.isConnected) btn.disabled = false;
+  }
 }
 
 async function executeCreateSpellEntry(actor, spec, traditionVal = "", { verb = "Created", prep = "on" } = {}) {
@@ -395,7 +412,7 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
       );
       selectedReport.canModifySpells = canModifySpells;
       selectedReport.hasActionableSpells = Boolean(
-        canModifySpells && countUnackedActionableSpells(selectedReport.spellcasting.sources, isAck) > 0
+        canModifySpells && countPendingSpellcastingFixes(selectedReport.spellcasting.sources, isAck) > 0
       );
     }
 
@@ -685,10 +702,12 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
       }
 
       case "sync-dual-class": {
-        if (!actor || typeof game.pf2eAwesomeVariantRules?.syncSecondaryClassFeatures !== "function") return;
-        await game.pf2eAwesomeVariantRules.syncSecondaryClassFeatures(actor, { refreshSource: true, notify: true });
-        actor.reset();
-        this.render({ force: false });
+        if (!actor || !canEdit || typeof game.pf2eAwesomeVariantRules?.syncSecondaryClassFeatures !== "function") return;
+        await runLockedActorAction(actor, btn, async () => {
+          await game.pf2eAwesomeVariantRules.syncSecondaryClassFeatures(actor, { refreshSource: true, notify: true });
+          actor.reset();
+          this.render({ force: false });
+        });
         break;
       }
 
@@ -697,27 +716,32 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
           ui.notifications?.warn("You do not have permission to auto-create spellcasting entries on this character.");
           return;
         }
-        const report = analyzeCharacter(actor);
-        const spec = report?.spellcasting?.sources?.find(s => s.key === btn.dataset.sourceKey);
-        if (!spec) return;
+        await runLockedActorAction(actor, btn, async () => {
+          const report = analyzeCharacter(actor);
+          const spec = report?.spellcasting?.sources?.find(s => s.key === btn.dataset.sourceKey);
+          if (!spec || spec.entryExists) return;
 
-        const tradVal = btn.closest(".pf2e-cc-spell-card")?.querySelector(".pf2e-cc-trad-select")?.value || "";
-        if (await executeCreateSpellEntry(actor, spec, tradVal)) {
-          this.render({ force: false });
-        }
+          const tradVal = btn.closest(".pf2e-cc-spell-card")?.querySelector(".pf2e-cc-trad-select")?.value || "";
+          if (await executeCreateSpellEntry(actor, spec, tradVal)) {
+            this.render({ force: false });
+          }
+        });
         break;
       }
 
       case "sync-spell-entry": {
         if (!actor || !canAutoModifySpellcasting(actor)) return;
         const entryId = btn.dataset.entryId;
-        const report = analyzeCharacter(actor);
-        const spec = report?.spellcasting?.sources?.find(s => s.key === btn.dataset.sourceKey);
-        if (!spec || !entryId) return;
+        if (!entryId) return;
+        await runLockedActorAction(actor, btn, async () => {
+          const report = analyzeCharacter(actor);
+          const spec = report?.spellcasting?.sources?.find(s => s.key === btn.dataset.sourceKey);
+          if (!spec) return;
 
-        if (await executeSyncSpellEntry(actor, entryId, spec, report.level, { notifyIfUnchanged: true })) {
-          this.render({ force: false });
-        }
+          if (await executeSyncSpellEntry(actor, entryId, spec, report.level, { notifyIfUnchanged: true })) {
+            this.render({ force: false });
+          }
+        });
         break;
       }
 
@@ -728,16 +752,20 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
         const rank = btn.dataset.rank ? Number(btn.dataset.rank) : null;
         if (!entryId || !uuid) return;
 
-        if (await executeAddChoiceSpell(actor, entryId, uuid, rank, { notifyIfDuplicate: true })) {
-          this.render({ force: false });
-        }
+        await runLockedActorAction(actor, btn, async () => {
+          if (await executeAddChoiceSpell(actor, entryId, uuid, rank, { notifyIfDuplicate: true })) {
+            this.render({ force: false });
+          }
+        });
         break;
       }
 
       case "sync-all-spells": {
         if (!actor || !canAutoModifySpellcasting(actor)) return;
-        await executeSyncAllSpells(actor, { includeActorName: true });
-        this.render({ force: false });
+        await runLockedActorAction(actor, btn, async () => {
+          await executeSyncAllSpells(actor, { includeActorName: true });
+          this.render({ force: false });
+        });
         break;
       }
     }
@@ -1177,7 +1205,7 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
       const statusCls = hasCritical
         ? "critical"
         : (unackedOutdatedSources.length > 0 ? "warning" : (incompleteSources.length > 0 ? "info" : "complete"));
-      const unackedActionableSpells = countUnackedActionableSpells(sp.sources, isAck);
+      const pendingSpellFixes = countPendingSpellcastingFixes(sp.sources, isAck);
 
       const panel = document.createElement("div");
       panel.className = `pf2e-cc-sheet-banner pf2e-cc-sheet-collapsible pf2e-cc-sheet-spells-bar status-${statusCls} ${isExpanded ? "" : "is-collapsed"}`;
@@ -1320,7 +1348,7 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
             <strong>Spellcasting (Lv ${report.level}):</strong> ${headerSegments.join(' <span class="pf2e-cc-sheet-sep">·</span> ')}
           </div>
           <div class="pf2e-cc-sheet-header-btns">
-            ${isEditable && unackedActionableSpells > 0 ? `
+            ${isEditable && pendingSpellFixes > 0 ? `
               <button type="button" class="pf2e-cc-sheet-btn is-primary" data-cc-sync-all="1" title="Create missing entries, sync outdated slots, and auto-add focus / subclass / deity spells">
                 Auto-Add / Sync
               </button>
@@ -1340,20 +1368,28 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
       bindCollapsibleStrip(panel, expandedSpellGuideActors);
       bindCommonStripButtons(panel);
 
-      panel.querySelector('[data-cc-sync-all="1"]')?.addEventListener("click", async (ev) => {
+      const syncAllBtn = panel.querySelector('[data-cc-sync-all="1"]');
+      syncAllBtn?.addEventListener("click", async (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
-        await executeSyncAllSpells(actor, { includeActorName: false });
+        if (!canAutoModifySpellcasting(actor)) return;
+        await runLockedActorAction(actor, syncAllBtn, async () => {
+          await executeSyncAllSpells(actor, { includeActorName: false });
+        });
       });
 
       panel.querySelectorAll("[data-cc-create]").forEach(btn => {
         btn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
-          const spec = report.spellcasting.sources.find(s => s.key === btn.dataset.ccCreate);
-          if (!spec) return;
-          const tradVal = btn.closest(".pf2e-cc-sheet-spell-row")?.querySelector(".pf2e-cc-sheet-trad")?.value || "";
-          await executeCreateSpellEntry(actor, spec, tradVal, { verb: "Added", prep: "to" });
+          if (!canAutoModifySpellcasting(actor)) return;
+          await runLockedActorAction(actor, btn, async () => {
+            const liveReport = analyzeCharacter(actor);
+            const spec = liveReport?.spellcasting?.sources?.find(s => s.key === btn.dataset.ccCreate);
+            if (!spec || spec.entryExists) return;
+            const tradVal = btn.closest(".pf2e-cc-sheet-spell-row")?.querySelector(".pf2e-cc-sheet-trad")?.value || "";
+            await executeCreateSpellEntry(actor, spec, tradVal, { verb: "Added", prep: "to" });
+          });
         });
       });
 
@@ -1361,10 +1397,15 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
         btn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
+          if (!canAutoModifySpellcasting(actor)) return;
           const entryId = btn.dataset.entryId;
-          const spec = report.spellcasting.sources.find(s => s.key === btn.dataset.ccSync);
-          if (!spec || !entryId) return;
-          await executeSyncSpellEntry(actor, entryId, spec, report.level);
+          if (!entryId) return;
+          await runLockedActorAction(actor, btn, async () => {
+            const liveReport = analyzeCharacter(actor);
+            const spec = liveReport?.spellcasting?.sources?.find(s => s.key === btn.dataset.ccSync);
+            if (!spec) return;
+            await executeSyncSpellEntry(actor, entryId, spec, liveReport.level);
+          });
         });
       });
 
@@ -1372,11 +1413,14 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
         btn.addEventListener("click", async (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
+          if (!canAutoModifySpellcasting(actor)) return;
           const entryId = btn.dataset.entryId;
           const uuid = btn.dataset.uuid;
           const rank = btn.dataset.rank ? Number(btn.dataset.rank) : null;
           if (!entryId || !uuid) return;
-          await executeAddChoiceSpell(actor, entryId, uuid, rank);
+          await runLockedActorAction(actor, btn, async () => {
+            await executeAddChoiceSpell(actor, entryId, uuid, rank);
+          });
         });
       });
 
@@ -1439,12 +1483,16 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
 
       bindCommonStripButtons(bar);
 
-      bar.querySelector('[data-cc-sync-dual="1"]')?.addEventListener("click", async (ev) => {
+      const syncDualBtn = bar.querySelector('[data-cc-sync-dual="1"]');
+      syncDualBtn?.addEventListener("click", async (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
-        await game.pf2eAwesomeVariantRules.syncSecondaryClassFeatures(actor, { refreshSource: true, notify: true });
-        actor.reset();
-        sheet.render({ force: false });
+        if (!canSyncDual) return;
+        await runLockedActorAction(actor, syncDualBtn, async () => {
+          await game.pf2eAwesomeVariantRules.syncSecondaryClassFeatures(actor, { refreshSource: true, notify: true });
+          actor.reset();
+          sheet.render({ force: false });
+        });
       });
 
       featsTab.prepend(bar);

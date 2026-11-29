@@ -71,6 +71,20 @@ const GRADUAL_BOOST_SETS = [
   [17, 18, 19, 20]
 ];
 
+/**
+ * Maps a character level to its native PF2e `system.build.attributes.boosts` bucket key (1, 5, 10, 15, or 20).
+ */
+function getBoostBucketForLevel(level, gradualEnabled = false) {
+  if (level <= 1) return 1;
+  if (!gradualEnabled) {
+    return (level === 5 || level === 10 || level === 15 || level === 20) ? level : null;
+  }
+  for (const setLvls of GRADUAL_BOOST_SETS) {
+    if (setLvls.includes(level)) return setLvls[setLvls.length - 1];
+  }
+  return null;
+}
+
 /** Lazy in-memory compendium index cache (populated ONLY on first Quick Pick click) */
 let _featIndexCache = null;
 let _spellIndexCache = null;
@@ -501,7 +515,7 @@ export function extractActorAncestryTraits(actor) {
     addTrait(t, { strictKnown: true });
   }
 
-  const addMaybeUuidTrait = (rawVal, opts = {}) => {
+  const resolveAndAddAncestryTrait = (rawVal, opts = {}) => {
     const str = unwrapStringValue(rawVal);
     if (!str) return;
     if (isLikelyCompendiumOrItemUuid(str)) {
@@ -526,7 +540,7 @@ export function extractActorAncestryTraits(actor) {
     if (!item) return;
     const selections = getItemRuleSelectionsMap(item);
     for (const val of Object.values(selections)) {
-      addMaybeUuidTrait(val, { strictKnown: true, requireRegistry: true });
+      resolveAndAddAncestryTrait(val, { strictKnown: true, requireRegistry: true });
     }
 
     const rules = Array.isArray(item.system?.rules) ? item.system.rules : [];
@@ -537,13 +551,13 @@ export function extractActorAncestryTraits(actor) {
           if (typeof rawAdd !== "string") continue;
           const tplMatch = rawAdd.match(/\{item\|flags\.(?:pf2e|system)\.rulesSelections\.([^}]+)\}/i);
           if (tplMatch) {
-            addMaybeUuidTrait(selections[tplMatch[1].trim()], { strictKnown: true, requireRegistry: true });
+            resolveAndAddAncestryTrait(selections[tplMatch[1].trim()], { strictKnown: true, requireRegistry: true });
           } else if (!rawAdd.includes("{")) {
             addTrait(rawAdd, { strictKnown: true });
           }
         }
       } else if (rule.key === "ChoiceSet" && rule.selection !== undefined && rule.selection !== null && rule.selection !== "") {
-        addMaybeUuidTrait(rule.selection, { strictKnown: true, requireRegistry: true });
+        resolveAndAddAncestryTrait(rule.selection, { strictKnown: true, requireRegistry: true });
       }
     }
   };
@@ -731,7 +745,7 @@ function computeModFromBoostCount(totalBoosts) {
  * Reconstructs current raw boost count per attribute up to `actor.level` so future
  * planned boosts project exact PF2e partial-boost modifiers accurately.
  */
-function getBaseBoostCounts(actor, currentLevel, dualInfo) {
+function getBaseBoostCounts(actor, currentLevel, dualInfo, { gradualBoostsEnabled = false } = {}) {
   const buildAttrs = actor.system?.build?.attributes;
   const counts = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
 
@@ -769,8 +783,32 @@ function getBaseBoostCounts(actor, currentLevel, dualInfo) {
     counts[dualBoostAttr] += 1;
   }
 
-  for (let lvl = 1; lvl <= currentLevel; lvl++) {
-    addList(boosts[lvl], 1);
+  if (currentLevel >= 1) {
+    addList(boosts[1], 1);
+  }
+
+  if (gradualBoostsEnabled) {
+    // PF2e stores Gradual Ability Boosts inside bucket keys 5, 10, 15, and 20
+    for (const setLvls of GRADUAL_BOOST_SETS) {
+      const setStart = setLvls[0];
+      if (currentLevel < setStart) continue;
+      const bucketKey = setLvls[setLvls.length - 1];
+      const maxForLevel = Math.min(4, currentLevel - setStart + 1);
+      const bucketArr = Array.isArray(boosts[bucketKey])
+        ? boosts[bucketKey].filter(a => ABILITY_KEYS.includes(a))
+        : [];
+      if (bucketArr.length > 0) {
+        addList(bucketArr.slice(0, maxForLevel), 1);
+      } else {
+        for (const l of setLvls) {
+          if (l <= currentLevel) addList(boosts[l], 1);
+        }
+      }
+    }
+  } else {
+    for (const bucketKey of [5, 10, 15, 20]) {
+      if (currentLevel >= bucketKey) addList(boosts[bucketKey], 1);
+    }
   }
 
   return counts;
@@ -778,12 +816,13 @@ function getBaseBoostCounts(actor, currentLevel, dualInfo) {
 
 /**
  * Returns the maximum PF2e skill rank legally allowed via Skill Increases at `level`.
- * (Lv 1-2: Trained=1, Lv 3-6: Expert=2, Lv 7-14: Master=3, Lv 15-20: Legendary=4)
+ * Standard classes unlock Expert at Lv 3; fast-progression classes (Rogue, Investigator) unlock Expert at Lv 2.
+ * (Lv 1: Trained=1, Lv 2/3-6: Expert=2, Lv 7-14: Master=3, Lv 15-20: Legendary=4)
  */
-function maxSkillRankForLevel(level) {
+function maxSkillRankForLevel(level, { allowLv2Expert = false } = {}) {
   if (level >= 15) return 4;
   if (level >= 7) return 3;
-  if (level >= 3) return 2;
+  if (level >= (allowLv2Expert ? 2 : 3)) return 2;
   return 1;
 }
 
@@ -1017,8 +1056,25 @@ function evaluateSinglePrereqAtom(rawAtom, prereqState, allFeatNamesLower = null
 
   if (lower.includes("dedication")) {
     if (hasKnownFeat(lower)) return { status: "met" };
-    const foundPartial = knownFeats && Array.from(knownFeats).some(n => n.length >= 6 && (n.includes(lower) || lower.includes(n)));
-    return foundPartial ? { status: "met" } : { status: "unmet", reason: text };
+    const normDed = (s) => String(s || "")
+      .replace(/\s*\([^)]*\)\s*/g, " ")
+      .replace(/^(?:you\s+(?:have|possess)\s+)?(?:the\s+)?/i, "")
+      .replace(/\bfeats?\b/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    const targetNorm = normDed(lower);
+    const isGenericDedicationReq = targetNorm === "dedication"
+      || /^(?:any|a|one|at\s+least\s+one)\s+dedication$/.test(targetNorm);
+    const foundDedication = Boolean(
+      knownFeats
+      && Array.from(knownFeats).some(n => {
+        if (!n.includes("dedication")) return false;
+        if (isGenericDedicationReq) return true;
+        const nNorm = normDed(n);
+        return Boolean(nNorm && nNorm === targetNorm);
+      })
+    );
+    return foundDedication ? { status: "met" } : { status: "unmet", reason: text };
   }
 
   if (allFeatNamesLower && allFeatNamesLower.size > 0) {
@@ -1300,12 +1356,12 @@ function formatSpellPickPrompt(milestone, plannedForSource = [], claimedCurricul
     };
   }
 
-  // Optional (Full-list prepared casters like Cleric, Druid, Animist, Necromancer)
+  // Full-list prepared casters (Cleric, Druid, Animist, Necromancer) already have full tradition access
   const picked = nonCantrips.length;
   const maxR = milestone.unlockedNewRank || milestone.maxRank || 1;
   const promptText = milestone.unlockedNewRank > 0
-    ? `Full ${milestone.traditionLabel} list — bookmark optional Rank ${maxR} spells`
-    : `Full ${milestone.traditionLabel} list — bookmark favorite spells (optional)`;
+    ? `Unlocks Rank ${maxR} ${milestone.traditionLabel} spells (full list)`
+    : `Prepares from full ${milestone.traditionLabel} list`;
 
   return {
     pickedCount: picked,
@@ -2424,6 +2480,7 @@ export function buildLevelRoadmap(actor, options = {}) {
     extractLevelArray(pSys.skillIncreaseLevels, [3, 5, 7, 9, 11, 13, 15, 17, 19]),
     dSys ? extractLevelArray(dSys.skillIncreaseLevels, []) : []
   );
+  const allowLv2Expert = skillIncreaseLevels.includes(2);
 
   const boostLevels = variants.gradualBoostsEnabled
     ? [2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18, 19, 20]
@@ -2536,6 +2593,23 @@ export function buildLevelRoadmap(actor, options = {}) {
     }
   }
 
+  // Elementalist is a Class Archetype (active from Level 1 even when Elementalist Dedication is planned at Level 2)
+  const hasPlannedElementalistAnywhere = Array.from(plannedFeatLevelsBySlug.keys()).some(slug =>
+    slug === "elementalist"
+    || slug === "elementalist-dedication"
+    || slug === "elemental-magic"
+    || slug === "elemental-philosophy"
+    || slug === "inner-sea-elementalism"
+    || slug === "elemental-cycle"
+    || slug.includes("elementalist")
+  );
+  const eligibleElementalistSources = (checkerReport?.spellcasting?.sources || []).filter(s =>
+    !s.isFocus && !s.isDivineFont && s.sourceKind !== "archetype" && ELEMENTALIST_ELIGIBLE_CLASSES.has(s.classSlug)
+  );
+  const hasArcaneOrPrimalEligibleClass = eligibleElementalistSources.some(s =>
+    !s.tradition || s.tradition === "arcane" || s.tradition === "primal"
+  );
+
   const grantedProgression = collectActorGrantedSpellsProgression(actor, dualInfo, {
     plannedFeatLevelsBySlug,
     plannedFeatDocs
@@ -2569,7 +2643,9 @@ export function buildLevelRoadmap(actor, options = {}) {
   const { uuids: liveSpellUuids, names: liveSpellNames } = indexSpellUuidsAndNames(actor.itemTypes?.spell);
 
   // 5. Running Projections for Attributes, Skills, Proficiencies & Spellcasting across Levels 1-20
-  const projectedBoostCounts = getBaseBoostCounts(actor, currentLevel, dualInfo);
+  const projectedBoostCounts = getBaseBoostCounts(actor, currentLevel, dualInfo, {
+    gradualBoostsEnabled: variants.gradualBoostsEnabled
+  });
   const projectedSkillRanks = {};
   for (const slug of CORE_SKILL_SLUGS) {
     projectedSkillRanks[slug] = Number(actor.system?.skills?.[slug]?.rank ?? 0);
@@ -2658,17 +2734,42 @@ export function buildLevelRoadmap(actor, options = {}) {
     };
   };
 
-  const boostSetUsed = new Map(); // setIdx -> Set of attributes used in that gradual set (levels 2-5, 7-10, 12-15, 17-20)
+  const boostSetLiveUsed = new Map(); // setIdx -> Set of attributes used by LIVE boosts in that gradual set
+  const boostSetPlannedByLvl = new Map(); // setIdx -> Map<lvl, string[]> of ALL planned future boosts in that set
   if (variants.gradualBoostsEnabled) {
     const liveBoosts = actor.system?.build?.attributes?.boosts || {};
     GRADUAL_BOOST_SETS.forEach((setLvls, idx) => {
-      const used = new Set();
-      for (const l of setLvls) {
-        if (l <= currentLevel && Array.isArray(liveBoosts[l])) {
-          for (const a of liveBoosts[l]) if (ABILITY_KEYS.includes(a)) used.add(a);
+      const liveUsed = new Set();
+      const setStart = setLvls[0];
+      const bucketKey = setLvls[setLvls.length - 1];
+      if (currentLevel >= setStart) {
+        const rawBucket = Array.isArray(liveBoosts[bucketKey])
+          ? liveBoosts[bucketKey].filter(a => ABILITY_KEYS.includes(a))
+          : [];
+        const activeBucket = currentLevel < liveLevel
+          ? rawBucket.slice(0, Math.min(4, currentLevel - setStart + 1))
+          : rawBucket;
+        for (const a of activeBucket) liveUsed.add(a);
+        if (rawBucket.length === 0) {
+          for (const l of setLvls) {
+            if (l <= currentLevel && Array.isArray(liveBoosts[l])) {
+              for (const a of liveBoosts[l]) if (ABILITY_KEYS.includes(a)) liveUsed.add(a);
+            }
+          }
         }
       }
-      boostSetUsed.set(idx, used);
+      boostSetLiveUsed.set(idx, liveUsed);
+
+      const plannedByLvl = new Map();
+      for (const l of setLvls) {
+        if (l > currentLevel) {
+          const pList = Array.isArray(plan.levels[String(l)]?.boosts)
+            ? plan.levels[String(l)].boosts.filter(a => ABILITY_KEYS.includes(a))
+            : [];
+          if (pList.length > 0) plannedByLvl.set(l, pList);
+        }
+      }
+      boostSetPlannedByLvl.set(idx, plannedByLvl);
     });
   }
 
@@ -2800,18 +2901,42 @@ export function buildLevelRoadmap(actor, options = {}) {
     const hasBoosts = boostLevels.includes(lvl);
     let boostInfo = null;
     if (hasBoosts) {
-      const selectedBoosts = isFuture
-        ? (Array.isArray(lp.boosts) ? lp.boosts.filter(a => ABILITY_KEYS.includes(a)) : [])
-        : (Array.isArray(liveAttrBoosts[lvl]) ? liveAttrBoosts[lvl].filter(a => ABILITY_KEYS.includes(a)) : []);
-
-      // Determine gradual set blocked attributes (from OTHER levels in the same 4-level set)
-      let blockedInSet = new Set();
       let gradualSetIdx = -1;
       if (variants.gradualBoostsEnabled) {
         gradualSetIdx = GRADUAL_BOOST_SETS.findIndex(s => s.includes(lvl));
-        if (gradualSetIdx >= 0) {
-          blockedInSet = new Set(boostSetUsed.get(gradualSetIdx) || []);
-          for (const a of selectedBoosts) blockedInSet.delete(a);
+      }
+
+      let selectedBoosts = [];
+      if (isFuture) {
+        selectedBoosts = Array.isArray(lp.boosts) ? lp.boosts.filter(a => ABILITY_KEYS.includes(a)) : [];
+      } else if (variants.gradualBoostsEnabled && gradualSetIdx >= 0) {
+        const setLvls = GRADUAL_BOOST_SETS[gradualSetIdx];
+        const bucketKey = setLvls[setLvls.length - 1];
+        const idxInBucket = lvl - setLvls[0];
+        const bucketArr = Array.isArray(liveAttrBoosts[bucketKey])
+          ? liveAttrBoosts[bucketKey].filter(a => ABILITY_KEYS.includes(a))
+          : [];
+        if (bucketArr.length > 0) {
+          if (idxInBucket >= 0 && idxInBucket < bucketArr.length) {
+            selectedBoosts = [bucketArr[idxInBucket]];
+          }
+        } else if (Array.isArray(liveAttrBoosts[lvl])) {
+          selectedBoosts = liveAttrBoosts[lvl].filter(a => ABILITY_KEYS.includes(a));
+        }
+      } else {
+        selectedBoosts = Array.isArray(liveAttrBoosts[lvl]) ? liveAttrBoosts[lvl].filter(a => ABILITY_KEYS.includes(a)) : [];
+      }
+
+      // Determine gradual set blocked attributes from LIVE boosts + ALL OTHER planned levels in the same 4-level set
+      // (blocks out-of-order duplicates, e.g. planning STR at Lv 5 and then trying to pick STR at Lv 2!)
+      const blockedInSet = new Set();
+      if (variants.gradualBoostsEnabled && gradualSetIdx >= 0) {
+        for (const a of boostSetLiveUsed.get(gradualSetIdx) || []) {
+          blockedInSet.add(a);
+        }
+        for (const [otherLvl, otherAttrs] of boostSetPlannedByLvl.get(gradualSetIdx) || []) {
+          if (otherLvl === lvl) continue;
+          for (const a of otherAttrs) blockedInSet.add(a);
         }
       }
 
@@ -2819,9 +2944,6 @@ export function buildLevelRoadmap(actor, options = {}) {
       if (isFuture) {
         for (const a of selectedBoosts) {
           projectedBoostCounts[a] = (projectedBoostCounts[a] || 0) + 1;
-          if (gradualSetIdx >= 0) {
-            boostSetUsed.get(gradualSetIdx)?.add(a);
-          }
         }
       }
 
@@ -2923,7 +3045,7 @@ export function buildLevelRoadmap(actor, options = {}) {
     const hasSkillIncrease = skillIncreaseLevels.includes(lvl);
     let skillIncreaseInfo = null;
     if (hasSkillIncrease) {
-      const maxLegal = maxSkillRankForLevel(lvl);
+      const maxLegal = maxSkillRankForLevel(lvl, { allowLv2Expert });
       const chosenSlug = isFuture && typeof lp.skillIncrease === "string" && CORE_SKILL_SLUGS.includes(lp.skillIncrease)
         ? lp.skillIncrease
         : "";
@@ -3109,7 +3231,8 @@ export function buildLevelRoadmap(actor, options = {}) {
       };
     });
 
-    const hasPlannedElementalist = Array.from(knownDedicationsMap.keys()).some(k => k.includes("elementalist"));
+    const hasPlannedElementalist = hasPlannedElementalistAnywhere
+      || Array.from(knownDedicationsMap.keys()).some(k => k.includes("elementalist"));
     const milestones = rawMilestones.map(m => {
       // Adjust spontaneous repertoire picks when a bloodline Sorcerous Gift automatically fills 1 slot of a new rank
       const autoRepertoireSpells = autoGrantedSpells.filter(sp =>
@@ -3121,7 +3244,12 @@ export function buildLevelRoadmap(actor, options = {}) {
         && !adjustedMilestone.isElementalist
         && adjustedMilestone.sourceKind !== "archetype"
         && ELEMENTALIST_ELIGIBLE_CLASSES.has(adjustedMilestone.classSlug)
-        && (!adjustedMilestone.tradition || adjustedMilestone.tradition === "arcane" || adjustedMilestone.tradition === "primal")
+        && (
+          !adjustedMilestone.tradition
+          || adjustedMilestone.tradition === "arcane"
+          || adjustedMilestone.tradition === "primal"
+          || (!hasArcaneOrPrimalEligibleClass && adjustedMilestone.sourceKind !== "dual")
+        )
       ) {
         adjustedMilestone = {
           ...adjustedMilestone,
@@ -3345,10 +3473,12 @@ export function buildLevelRoadmap(actor, options = {}) {
     dualName,
     isDualClass: Boolean(dualInfo),
     isAlchemist,
+    allowLv2Expert,
     variants,
     activeVariantBadges: checkerReport?.activeVariantBadges || [],
     hasVariantBadges: (checkerReport?.activeVariantBadges?.length || 0) > 0,
     checkerReport,
+    plannedElementalistElements: (hasPlannedElementalistAnywhere && eligibleElementalistSources.length > 0) ? [...ELEMENTAL_NAMES] : [],
     levels,
     finalProjectedAttrs,
     finalProjectedSkills
@@ -4788,9 +4918,11 @@ export async function applyPlannedLevelChoices(actor, targetLevels, { updateActo
     workingSkillRanks[slug] = Number(actor.system?.skills?.[slug]?.rank ?? 0);
   }
 
-  const liveLangValues = Array.isArray(actor.system?.details?.languages?.value)
-    ? [...actor.system.details.languages.value]
-    : [];
+  const sourceLangValues = getStoredSourceLanguages(actor);
+  const knownLiveLangsLower = new Set([
+    ...sourceLangValues,
+    ...(Array.isArray(actor.system?.details?.languages?.value) ? actor.system.details.languages.value : [])
+  ].map(s => String(s || "").toLowerCase()).filter(Boolean));
   let langValuesDirty = false;
   let customLangText = String(actor.system?.details?.languages?.details || "").trim();
   let customLangDirty = false;
@@ -4807,19 +4939,48 @@ export async function applyPlannedLevelChoices(actor, targetLevels, { updateActo
     actorUpdates["system.details.level.value"] = maxTargetLevel;
   }
 
+  const allowLv2Expert = Boolean(roadmap?.allowLv2Expert);
+  const gradualBoostsEnabled = Boolean(roadmap?.variants?.gradualBoostsEnabled);
   const liveBoostsAll = actor.system?.build?.attributes?.boosts || {};
+  const workingBoostBuckets = {};
+  if (gradualBoostsEnabled) {
+    for (const bKey of [1, 5, 10, 15, 20]) {
+      workingBoostBuckets[bKey] = Array.isArray(liveBoostsAll[bKey])
+        ? liveBoostsAll[bKey].filter(a => ABILITY_KEYS.includes(a))
+        : [];
+    }
+  }
 
   for (const targetLevel of cleanLevels) {
     const lvlData = roadmap?.levels?.find(l => l.level === targetLevel);
     const lp = plan.levels[String(targetLevel)] || createEmptyLevelPlanEntry();
 
-    // 1a. Attribute Boosts (skip if live sheet already has boosts selected for this tier)
+    // 1a. Attribute Boosts (respects native PF2e Gradual Boost buckets 5/10/15/20; skips already-filled slots)
     if (lvlData?.hasBoosts && !actor.system?.build?.attributes?.manual) {
-      const liveTier = Array.isArray(liveBoostsAll[targetLevel]) ? liveBoostsAll[targetLevel].filter(Boolean) : [];
       const validBoosts = (Array.isArray(lp.boosts) ? lp.boosts : []).filter(a => ABILITY_KEYS.includes(a));
-      if (liveTier.length === 0 && validBoosts.length > 0) {
-        actorUpdates[`system.build.attributes.boosts.${targetLevel}`] = validBoosts;
-        summary.push(`Boosts (Lv ${targetLevel}): ${validBoosts.map(a => ABILITY_LABELS[a]).join(", ")}`);
+      if (gradualBoostsEnabled) {
+        const bucketKey = getBoostBucketForLevel(targetLevel, true);
+        if (bucketKey && bucketKey > 1 && validBoosts.length > 0) {
+          const setStart = bucketKey - 3;
+          const maxAllowedAtTarget = Math.min(4, targetLevel - setStart + 1);
+          const curBucket = workingBoostBuckets[bucketKey] || [];
+          const remainingSlots = Math.max(0, maxAllowedAtTarget - curBucket.length);
+          if (remainingSlots > 0) {
+            const toAdd = validBoosts.filter(a => !curBucket.includes(a)).slice(0, remainingSlots);
+            if (toAdd.length > 0) {
+              curBucket.push(...toAdd);
+              workingBoostBuckets[bucketKey] = curBucket;
+              actorUpdates[`system.build.attributes.boosts.${bucketKey}`] = [...curBucket];
+              summary.push(`Boosts (Lv ${targetLevel}): ${toAdd.map(a => ABILITY_LABELS[a]).join(", ")}`);
+            }
+          }
+        }
+      } else {
+        const liveTier = Array.isArray(liveBoostsAll[targetLevel]) ? liveBoostsAll[targetLevel].filter(Boolean) : [];
+        if (liveTier.length === 0 && validBoosts.length > 0) {
+          actorUpdates[`system.build.attributes.boosts.${targetLevel}`] = validBoosts;
+          summary.push(`Boosts (Lv ${targetLevel}): ${validBoosts.map(a => ABILITY_LABELS[a]).join(", ")}`);
+        }
       }
     }
 
@@ -4842,8 +5003,9 @@ export async function applyPlannedLevelChoices(actor, targetLevels, { updateActo
       if (plannedLang) {
         const matchedSlug = resolveLanguageSlug(plannedLang);
         if (matchedSlug) {
-          if (!liveLangValues.includes(matchedSlug)) {
-            liveLangValues.push(matchedSlug);
+          if (!knownLiveLangsLower.has(matchedSlug)) {
+            knownLiveLangsLower.add(matchedSlug);
+            sourceLangValues.push(matchedSlug);
             langValuesDirty = true;
             summary.push(`Language: ${capitalize(matchedSlug)}`);
           }
@@ -4865,7 +5027,7 @@ export async function applyPlannedLevelChoices(actor, targetLevels, { updateActo
     if (lvlData?.hasSkillIncrease && typeof lp.skillIncrease === "string" && CORE_SKILL_SLUGS.includes(lp.skillIncrease)) {
       const slug = lp.skillIncrease;
       const curRank = Number(workingSkillRanks[slug] ?? 0);
-      const maxLegal = maxSkillRankForLevel(targetLevel);
+      const maxLegal = maxSkillRankForLevel(targetLevel, { allowLv2Expert });
       const nextRank = Math.min(maxLegal, curRank + 1);
       if (nextRank > curRank) {
         workingSkillRanks[slug] = nextRank;
@@ -4890,7 +5052,7 @@ export async function applyPlannedLevelChoices(actor, targetLevels, { updateActo
   }
 
   if (langValuesDirty) {
-    actorUpdates["system.details.languages.value"] = liveLangValues;
+    actorUpdates["system.details.languages.value"] = sourceLangValues;
   }
   if (customLangDirty) {
     actorUpdates["system.details.languages.details"] = customLangText;
@@ -5070,7 +5232,7 @@ export async function applyPlannedLevelChoices(actor, targetLevels, { updateActo
         const spNameLower = String(obj.name || sp.name || "").toLowerCase();
         const duplicate = (actor.itemTypes?.spell || []).some(existing => {
           if (existing.system?.location?.value !== targetEntryId) return false;
-          const sameSpell = (sp.uuid && (existing._stats?.compendiumSource || existing.flags?.core?.sourceId) === sp.uuid)
+          const sameSpell = (sp.uuid && getItemSourceUuid(existing) === sp.uuid)
             || String(existing.name || "").toLowerCase() === spNameLower;
           if (!sameSpell) return false;
           if (isRankDistinctTarget && !sp.isCantrip) {
@@ -5152,15 +5314,9 @@ const SKIP_REVERT_FEAT_GROUPS = new Set([
 function resolveReusableSourceUuid(doc, itemType = "feat") {
   if (!doc) return { uuid: null, isCustomSnapshot: true };
 
-  const candidates = [
-    doc._stats?.compendiumSource,
-    doc.flags?.core?.sourceId,
-    doc.sourceId
-  ];
-  for (const raw of candidates) {
-    if (typeof raw === "string" && raw.trim() && !raw.startsWith("Actor.")) {
-      return { uuid: raw.trim(), isCustomSnapshot: false };
-    }
+  const directSource = getItemSourceUuid(doc);
+  if (directSource && !directSource.startsWith("Actor.")) {
+    return { uuid: directSource, isCustomSnapshot: false };
   }
 
   // Fallback 1: Match in world Items directory by slug or name
@@ -5205,6 +5361,9 @@ function sanitizeEmbeddedItemSnapshot(doc) {
   if (obj.flags?.pf2e && "grantedBy" in obj.flags.pf2e) {
     delete obj.flags.pf2e.grantedBy;
   }
+  if (obj.flags?.system && "grantedBy" in obj.flags.system) {
+    delete obj.flags.system.grantedBy;
+  }
   return obj;
 }
 
@@ -5218,6 +5377,17 @@ function getStoredSourceSkillRank(actor, slug) {
     return Math.max(0, Math.min(4, Number(srcSkills[slug]?.rank ?? 0)));
   }
   return Math.max(0, Math.min(4, Number(actor?.system?.skills?.[slug]?.rank ?? 0)));
+}
+
+/**
+ * Reads persisted (non-Rule-Element) manual languages stored on the actor document.
+ * Prevents baking Rule-Element-derived languages into `_source.system.details.languages.value`.
+ */
+function getStoredSourceLanguages(actor) {
+  const srcLangs = actor?._source?.system?.details?.languages?.value;
+  if (Array.isArray(srcLangs)) return [...srcLangs];
+  const liveLangs = actor?.system?.details?.languages?.value;
+  return Array.isArray(liveLangs) ? [...liveLangs] : [];
 }
 
 /**
@@ -5335,6 +5505,8 @@ export async function inspectLevelRevert(actor, targetLevel) {
   const existingPlan = getActorLevelPlan(actor);
   const dualInfo = getActorDualClassInfo(actor, roadmap?.variants);
   const checkerReport = roadmap?.checkerReport || analyzeCharacter(actor);
+  const allowLv2Expert = Boolean(roadmap?.allowLv2Expert);
+  const gradualBoostsEnabled = Boolean(roadmap?.variants?.gradualBoostsEnabled);
   const manualAttributes = Boolean(actor.system?.build?.attributes?.manual);
   const liveAttrBoosts = actor.system?.build?.attributes?.boosts || {};
 
@@ -5355,7 +5527,7 @@ export async function inspectLevelRevert(actor, targetLevel) {
       trackedIntBonusLanguageWillRemove: false,
       feats: [],
       hasSkillIncreaseSlot: Boolean(lvlData?.hasSkillIncrease),
-      skillIncreaseMaxLegal: maxSkillRankForLevel(lvl),
+      skillIncreaseMaxLegal: maxSkillRankForLevel(lvl, { allowLv2Expert }),
       trackedSkillIncrease: null,
       overCapExtraAdjustments: [],
       untrackedSkillIncrease: false,
@@ -5367,14 +5539,33 @@ export async function inspectLevelRevert(actor, targetLevel) {
   }
 
   // 1. Attribute Boosts & INT Modifier Drop Detection (ascending from targetLevel+1..currentLevel)
-  const runningBoosts = getBaseBoostCounts(actor, cleanTarget, dualInfo);
+  const runningBoosts = getBaseBoostCounts(actor, cleanTarget, dualInfo, { gradualBoostsEnabled });
   if (!manualAttributes) {
     for (const lvl of revertedLevels) {
       const info = levelMap.get(lvl);
       const prevIntMod = computeModFromBoostCount(runningBoosts.int || 0).mod;
-      const tierRaw = Array.isArray(liveAttrBoosts[lvl])
-        ? liveAttrBoosts[lvl].filter(a => ABILITY_KEYS.includes(a))
-        : [];
+      let tierRaw = [];
+      if (gradualBoostsEnabled) {
+        if (info.hasBoostsTier) {
+          const bucketKey = getBoostBucketForLevel(lvl, true);
+          const setStart = bucketKey ? bucketKey - 3 : lvl;
+          const idxInBucket = lvl - setStart;
+          const bucketArr = bucketKey && Array.isArray(liveAttrBoosts[bucketKey])
+            ? liveAttrBoosts[bucketKey].filter(a => ABILITY_KEYS.includes(a))
+            : [];
+          if (bucketArr.length > 0) {
+            if (idxInBucket >= 0 && idxInBucket < bucketArr.length) {
+              tierRaw = [bucketArr[idxInBucket]];
+            }
+          } else if (Array.isArray(liveAttrBoosts[lvl])) {
+            tierRaw = liveAttrBoosts[lvl].filter(a => ABILITY_KEYS.includes(a));
+          }
+        }
+      } else {
+        tierRaw = Array.isArray(liveAttrBoosts[lvl])
+          ? liveAttrBoosts[lvl].filter(a => ABILITY_KEYS.includes(a))
+          : [];
+      }
       if (tierRaw.length > 0) {
         info.boosts = [...tierRaw];
         info.boostLabels = tierRaw.map(a => ABILITY_LABELS[a]).join(", ");
@@ -5489,7 +5680,7 @@ export async function inspectLevelRevert(actor, targetLevel) {
 
   const baseAncestryLangs = getBaseAncestryLanguageSet(actor);
   const liveLangSet = new Set(
-    (Array.isArray(actor.system?.details?.languages?.value) ? actor.system.details.languages.value : [])
+    getStoredSourceLanguages(actor)
       .map(s => String(s || "").toLowerCase())
       .filter(Boolean)
   );
@@ -5545,7 +5736,7 @@ export async function inspectLevelRevert(actor, targetLevel) {
   }
 
   // Over-Cap Legal Rank Enforcement (catches Master/Legendary/Expert increases even without prior Level Plan!)
-  const capAtTarget = maxSkillRankForLevel(cleanTarget);
+  const capAtTarget = maxSkillRankForLevel(cleanTarget, { allowLv2Expert });
   for (const slug of CORE_SKILL_SLUGS) {
     while ((workingSourceRanks[slug] || 0) > capAtTarget) {
       const curRank = workingSourceRanks[slug];
@@ -5889,6 +6080,8 @@ export async function inspectLevelRevert(actor, targetLevel) {
     targetLevel: cleanTarget,
     revertedLevels,
     manualAttributes,
+    allowLv2Expert,
+    gradualBoostsEnabled,
     levels: levelsArr,
     untrackedSkillCandidates,
     totals: {
@@ -6138,13 +6331,35 @@ export async function revertActorToLevel(actor, targetLevel, options = {}) {
     "system.details.level.value": cleanTarget
   };
 
-  // 3a. Clear reverted Attribute Boost tiers
+  // 3a. Clear reverted Attribute Boost tiers (respects native PF2e Gradual Boost buckets 5/10/15/20)
   if (revertBoosts && !preview.manualAttributes) {
     const clearedBoostLvls = [];
-    for (const info of preview.levels) {
-      if (info.boosts.length > 0) {
-        actorUpdates[`system.build.attributes.boosts.${info.level}`] = [];
-        clearedBoostLvls.push(info.level);
+    if (preview.gradualBoostsEnabled) {
+      const liveBoostsAll = actor.system?.build?.attributes?.boosts || {};
+      for (const setLvls of GRADUAL_BOOST_SETS) {
+        const revertedInSet = preview.levels.filter(info => info.boosts.length > 0 && setLvls.includes(info.level));
+        if (revertedInSet.length === 0) continue;
+        const bucketKey = setLvls[setLvls.length - 1];
+        const keptCount = Math.max(0, Math.min(4, cleanTarget - setLvls[0] + 1));
+        const liveBucket = Array.isArray(liveBoostsAll[bucketKey])
+          ? liveBoostsAll[bucketKey].filter(a => ABILITY_KEYS.includes(a))
+          : [];
+        if (liveBucket.length > keptCount) {
+          actorUpdates[`system.build.attributes.boosts.${bucketKey}`] = liveBucket.slice(0, keptCount);
+        }
+        for (const info of revertedInSet) {
+          if (info.level !== bucketKey && Array.isArray(liveBoostsAll[info.level]) && liveBoostsAll[info.level].length > 0) {
+            actorUpdates[`system.build.attributes.boosts.${info.level}`] = [];
+          }
+          clearedBoostLvls.push(info.level);
+        }
+      }
+    } else {
+      for (const info of preview.levels) {
+        if (info.boosts.length > 0) {
+          actorUpdates[`system.build.attributes.boosts.${info.level}`] = [];
+          clearedBoostLvls.push(info.level);
+        }
       }
     }
     if (clearedBoostLvls.length > 0) {
@@ -6165,9 +6380,7 @@ export async function revertActorToLevel(actor, targetLevel, options = {}) {
     }
 
     const baseAncestryLangs = getBaseAncestryLanguageSet(actor);
-    const liveLangValues = Array.isArray(actor.system?.details?.languages?.value)
-      ? [...actor.system.details.languages.value]
-      : [];
+    const liveLangValues = getStoredSourceLanguages(actor);
     let langValuesDirty = false;
     let customLangText = String(actor.system?.details?.languages?.details || "").trim();
     let customLangDirty = false;
@@ -6217,7 +6430,7 @@ export async function revertActorToLevel(actor, targetLevel, options = {}) {
     }
 
     // Final safety clamp to targetLevel's legal skill rank cap
-    const capAtTarget = maxSkillRankForLevel(cleanTarget);
+    const capAtTarget = maxSkillRankForLevel(cleanTarget, { allowLv2Expert: Boolean(preview.allowLv2Expert) });
     for (const slug of CORE_SKILL_SLUGS) {
       if ((workingRanks[slug] || 0) > capAtTarget) {
         workingRanks[slug] = capAtTarget;

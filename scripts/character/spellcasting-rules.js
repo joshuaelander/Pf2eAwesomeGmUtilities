@@ -186,7 +186,8 @@ function extractSingleElementSlug(raw) {
 
 /**
  * Matches Elementalist class-archetype features & dedication feats, including parenthetical
- * or suffixed variants such as "Elemental Philosophy (Fire)" or "Elemental Magic (Metal)".
+ * or suffixed variants such as "Elemental Philosophy (Fire)", "Elemental Magic (Metal)",
+ * "Inner Sea Elementalism", or "Elemental Cycle".
  */
 function isElementalistClassFeature(feat) {
   if (!feat) return false;
@@ -198,13 +199,17 @@ function isElementalistClassFeature(feat) {
     || slug === "elemental-philosophy"
     || slug === "elemental-school"
     || slug === "school-of-the-elements"
-    || /^elemental-(?:magic|philosophy|school|spellcasting)-/.test(slug)
-    || /^elementalist-(?:dedication|class-archetype|witch|wizard|sorcerer|magus|summoner|druid|arcane|primal)\b/.test(slug)
+    || slug === "inner-sea-elementalism"
+    || slug === "elemental-cycle"
+    || slug === "elemental-spell-list"
+    || /^elemental-(?:magic|philosophy|school|spellcasting|spell-list|cycle|witch)(?:-|$)/.test(slug)
+    || /^elementalist(?:-|$)/.test(slug)
+    || /-elementalist$/.test(slug)
   ) {
     return true;
   }
   const name = String(feat.name || "");
-  return /^elemental\s+(?:magic|philosophy|school|spellcasting)\b|^elementalist(?:\s+(?:dedication|class\s+archetype)|\s*\(|$)/i.test(name);
+  return /^elemental\s+(?:magic|philosophy|school|spellcasting|spell\s*list|cycle)\b|^inner\s+sea\s+elementalism\b|\belementalist\b/i.test(name);
 }
 
 /**
@@ -216,14 +221,43 @@ function hasElementalistArchetype(feats, featSlugs, actor = null) {
     || featSlugs.has("elementalist-dedication")
     || featSlugs.has("elemental-magic")
     || featSlugs.has("elemental-philosophy")
+    || featSlugs.has("inner-sea-elementalism")
+    || featSlugs.has("elemental-cycle")
   ) {
     return true;
   }
   if (feats.some(isElementalistClassFeature)) return true;
+
+  // Inspect embedded ChoiceSet / rulesSelections (e.g. Class Archetype or Patron selection storing Elementalist)
+  const elemSelectionRe = /(?:^|[:_\-\s/])(elementalist|elemental-magic|elemental-philosophy|inner-sea-elementalism|elemental-cycle)(?:$|[:_\-\s/])/i;
+  for (const feat of feats) {
+    for (const val of Object.values(getItemRuleSelectionsMap(feat))) {
+      const str = unwrapStringValue(val).trim();
+      if (!str) continue;
+      if (elemSelectionRe.test(str)) return true;
+      if (str.startsWith("Compendium.") || str.startsWith("Item.")) {
+        const idxHit = lookupCompendiumIndexEntrySync(str);
+        const resolved = String(idxHit?.entry?.name || (typeof fromUuidSync === "function" ? fromUuidSync(str)?.name : "") || "");
+        if (resolved && elemSelectionRe.test(normalizeSlug(resolved))) return true;
+      }
+    }
+  }
+
+  // Inspect live PF2e actor rollOptions (in Foundry PF2e, class features are `feat:*` items as well as `feature:*` / `class-archetype:*`)
   const rollAll = actor?.rollOptions?.all || {};
   for (const [k, v] of Object.entries(rollAll)) {
     if (!v) continue;
-    if (/^(?:class-archetype:elementalist|feat:elementalist-dedication|feature:elemental-magic|feature:elemental-philosophy)(?:$|:)/i.test(k)) {
+    if (/^(?:(?:self:)?class-archetype:elementalist|(?:feat|feature):(?:elementalist|elementalist-dedication|elemental-magic|elemental-philosophy|inner-sea-elementalism|elemental-cycle)|elementalist)(?:$|:)/i.test(k)) {
+      return true;
+    }
+  }
+
+  // Fallback: explicit "Elemental" / "Elementalist" non-focus spellcasting entry on sheet
+  const entries = actor?.itemTypes?.spellcastingEntry || [];
+  for (const entry of entries) {
+    const prep = entry?.system?.prepared?.value;
+    if (prep === "focus" || prep === "ritual") continue;
+    if (/\belementalist\b|^elemental\s+(?:prepared|spontaneous|flexible|spell)/i.test(String(entry?.name || ""))) {
       return true;
     }
   }
@@ -1276,7 +1310,39 @@ export function computeExpectedSlotsForSourceAtLevel(src, level, { projectAllArc
 function detectDynamicTradition(actor, hintKeywords = []) {
   const feats = actor.itemTypes?.feat || [];
   const hintsLower = hintKeywords.map(k => String(k || "").toLowerCase()).filter(Boolean);
-  const extractTradFromToken = (raw) => {
+
+  // Known PF2e bloodline / patron / eidolon keyword maps (Remaster Draconic & Dragon Eidolon intentionally omitted — they allow any tradition!)
+  const traditionKeywords = {
+    arcane: ["imperial", "inscribed-one", "rune", "construct-eidolon", "runelord", "arcane"],
+    divine: [
+      "angelic", "demonic", "diabolic", "undead", "wyrmblessed", "faiths-flamekeeper",
+      "paradox-of-opposites", "choir-politic", "fervor", "angel-eidolon", "demon-eidolon",
+      "psychopomp-eidolon", "undead-eidolon", "divine"
+    ],
+    occult: [
+      "aberrant", "hag", "harrow", "shadow", "resentment", "starless-shadow", "spinner-of-threads",
+      "unseen-broker", "cobyslosh", "baba-yaga", "curse", "fate", "night", "pacts",
+      "anger-phantom", "devotion-phantom", "occult"
+    ],
+    primal: [
+      "elemental", "elements", "fey", "phoenix", "wilding-steward", "ripple-in-the-deep", "silence-in-snow",
+      "devourer-of-decay", "whisper-of-wings", "mosquito-witch", "wild", "winter",
+      "beast-eidolon", "fey-eidolon", "plant-eidolon", "primal"
+    ]
+  };
+
+  const matchTraditionKeyword = (slugOrText) => {
+    const norm = normalizeSlug(slugOrText);
+    if (!norm) return null;
+    for (const [trad, keys] of Object.entries(traditionKeywords)) {
+      if (keys.some(k => k !== trad && (norm === k || norm.includes(k)))) {
+        return trad;
+      }
+    }
+    return null;
+  };
+
+  const extractTradFromToken = (raw, { allowKeywordMatch = false } = {}) => {
     const str = unwrapStringValue(raw).trim();
     if (!str) return null;
     const lower = str.toLowerCase();
@@ -1284,25 +1350,35 @@ function detectDynamicTradition(actor, hintKeywords = []) {
     const directWord = lower.match(/(?:^|[:_\-\s/(])(arcane|divine|occult|primal)(?:$|[:_\-\s/)])/);
     if (directWord) return directWord[1];
     if (str.startsWith("Compendium.") || str.startsWith("Item.")) {
+      const idxHit = lookupCompendiumIndexEntrySync(str);
       const doc = typeof fromUuidSync === "function" ? fromUuidSync(str) : null;
-      const metaName = String(doc?.name || doc?.slug || "").toLowerCase();
+      const metaName = String(doc?.name || idxHit?.entry?.name || doc?.slug || "").toLowerCase();
       const nm = metaName.match(/\b(arcane|divine|occult|primal)\b/);
       if (nm) return nm[1];
+      const kwHit = matchTraditionKeyword(doc?.slug || doc?.name || idxHit?.entry?.name || "");
+      if (kwHit) return kwHit;
+    }
+    if (allowKeywordMatch) {
+      return matchTraditionKeyword(str);
     }
     return null;
   };
 
-  // 1. Check authoritative live PF2e actor rollOptions FIRST (respects Remaster Draconic Sorcerer & Dragon Eidolon choices!)
+  // 1. Check authoritative live PF2e actor rollOptions FIRST (respects Remaster Draconic Sorcerer, Dragon Eidolon & Patron choices!)
   const rollAll = actor.rollOptions?.all || {};
   const rollPrefixes = [];
+  const rollSlugPrefixes = [];
   if (hintsLower.length === 0 || hintsLower.some(h => h === "bloodline" || h === "sorcerer")) {
     rollPrefixes.push("bloodline:tradition:", "sorcerer:tradition:", "bloodline:draconic:", "feature:draconic:");
+    rollSlugPrefixes.push("bloodline:", "feature:bloodline:");
   }
   if (hintsLower.length === 0 || hintsLower.some(h => h === "patron" || h === "witch")) {
     rollPrefixes.push("patron:tradition:", "witch:tradition:");
+    rollSlugPrefixes.push("patron:", "feature:patron:");
   }
   if (hintsLower.length === 0 || hintsLower.some(h => h === "eidolon" || h === "summoner")) {
     rollPrefixes.push("eidolon:tradition:", "summoner:tradition:", "dragon-eidolon:");
+    rollSlugPrefixes.push("eidolon:", "feature:eidolon:");
   }
   if (hintsLower.some(h => h === "qi" || h === "ki" || h === "monk")) {
     rollPrefixes.push("qi-spells:", "ki-spells:");
@@ -1317,8 +1393,19 @@ function detectDynamicTradition(actor, hintKeywords = []) {
       if (t) return t;
     }
   }
+  for (const [k, v] of Object.entries(rollAll)) {
+    if (!v) continue;
+    const kl = k.toLowerCase();
+    for (const pref of rollSlugPrefixes) {
+      if (!kl.startsWith(pref)) continue;
+      const tail = kl.slice(pref.length);
+      const t = extractTradFromToken(tail, { allowKeywordMatch: true });
+      if (t) return t;
+    }
+  }
 
-  const candidates = [];
+  const directCandidates = [];
+  const containerIds = new Set();
   for (const feat of feats) {
     const slug = getItemSlug(feat);
     const name = String(feat.name || "").toLowerCase();
@@ -1327,46 +1414,47 @@ function detectDynamicTradition(actor, hintKeywords = []) {
       slug.includes(k) || name.includes(k) || traits.includes(k)
     );
     if (!matchesHint) continue;
-    candidates.push(feat);
+    directCandidates.push(feat);
+    if (["patron", "bloodline", "eidolon"].includes(slug) && feat.id) {
+      containerIds.add(feat.id);
+    }
   }
+
+  // Also include any embedded subclass feature granted by Patron / Bloodline / Eidolon even if it lacks class traits
+  const directIdSet = new Set(directCandidates.map(f => f.id).filter(Boolean));
+  const grantedSubclassFeats = containerIds.size > 0
+    ? feats.filter(f => !directIdSet.has(f.id) && containerIds.has(getItemGrantedById(f)))
+    : [];
+  const isDedicatedSubclassFeat = (f) => {
+    if (containerIds.has(getItemGrantedById(f))) return true;
+    const s = getItemSlug(f);
+    if (["patron", "bloodline", "eidolon"].includes(s)) return true;
+    const d = String(f.system?.description?.value || "");
+    return /<(?:strong|b|h[1-6])[^>]*>\s*(?:Hex\s+Cantrip|Bloodline\s+Spells?|Spell\s+List|Tradition)\s*[:<]/i.test(d);
+  };
+  const candidates = [...grantedSubclassFeats, ...directCandidates].sort((a, b) =>
+    (isDedicatedSubclassFeat(b) ? 1 : 0) - (isDedicatedSubclassFeat(a) ? 1 : 0)
+  );
 
   // 2. Inspect ChoiceSet / rulesSelections and parenthetical titles on candidate feats BEFORE text/keyword heuristics
   for (const feat of candidates) {
+    const isSubclassContainer = isDedicatedSubclassFeat(feat);
     for (const val of Object.values(getItemRuleSelectionsMap(feat))) {
-      const t = extractTradFromToken(val);
+      const t = extractTradFromToken(val, { allowKeywordMatch: isSubclassContainer });
       if (t) return t;
     }
     const rules = Array.isArray(feat.system?.rules) ? feat.system.rules : [];
     for (const r of rules) {
       if (r?.key === "ChoiceSet" && r.selection != null) {
-        const t = extractTradFromToken(r.selection);
+        const t = extractTradFromToken(r.selection, { allowKeywordMatch: isSubclassContainer });
         if (t) return t;
       }
     }
     for (const pm of String(feat.name || "").matchAll(/\(([^)]+)\)/g)) {
-      const t = extractTradFromToken(pm[1]);
+      const t = extractTradFromToken(pm[1], { allowKeywordMatch: isSubclassContainer });
       if (t) return t;
     }
   }
-
-  // Known PF2e bloodline / patron / eidolon keyword maps (Remaster Draconic & Dragon Eidolon intentionally omitted — they allow any tradition!)
-  const traditionKeywords = {
-    arcane: ["imperial", "inscribed-one", "spinner-of-threads", "rune", "construct-eidolon", "runelord", "arcane"],
-    divine: [
-      "angelic", "demonic", "diabolic", "undead", "wyrmblessed", "faiths-flamekeeper",
-      "paradox-of-opposites", "choir-politic", "fervor", "angel-eidolon", "demon-eidolon",
-      "psychopomp-eidolon", "undead-eidolon", "divine"
-    ],
-    occult: [
-      "aberrant", "hag", "harrow", "shadow", "resentment", "starless-shadow",
-      "baba-yaga", "curse", "fate", "night", "pacts", "anger-phantom", "devotion-phantom", "occult"
-    ],
-    primal: [
-      "elemental", "fey", "phoenix", "wilding-steward", "ripple-in-the-deep", "silence-in-snow",
-      "devourer-of-decay", "whisper-of-wings", "mosquito-witch", "wild", "winter",
-      "beast-eidolon", "fey-eidolon", "plant-eidolon", "primal"
-    ]
-  };
 
   for (const feat of candidates) {
     const slug = getItemSlug(feat);
@@ -1390,11 +1478,8 @@ function detectDynamicTradition(actor, hintKeywords = []) {
       }
     }
 
-    for (const [trad, keys] of Object.entries(traditionKeywords)) {
-      if (keys.some(k => k !== trad && slug.includes(k))) {
-        return trad;
-      }
-    }
+    const kwTrad = matchTraditionKeyword(slug);
+    if (kwTrad) return kwTrad;
   }
 
   return null;
@@ -1537,6 +1622,13 @@ export function detectExpectedSpellcastingSources(actor, level, dualInfo) {
       if (classSlug === "sorcerer") tradition = detectDynamicTradition(actor, ["bloodline", "sorcerer"]);
       else if (classSlug === "witch") tradition = detectDynamicTradition(actor, ["patron", "witch"]);
       else if (classSlug === "summoner") tradition = detectDynamicTradition(actor, ["eidolon", "summoner"]);
+      if (!tradition && !isDual) {
+        const liveEntryTrad = (actor.itemTypes?.spellcastingEntry || [])
+          .filter(e => e.system?.prepared?.value !== "focus" && e.system?.prepared?.value !== "ritual")
+          .map(e => String(e.system?.tradition?.value || "").toLowerCase())
+          .find(t => ["arcane", "divine", "occult", "primal"].includes(t));
+        if (liveEntryTrad) tradition = liveEntryTrad;
+      }
     }
 
     let ability = def.ability;
@@ -1619,11 +1711,28 @@ export function detectExpectedSpellcastingSources(actor, level, dualInfo) {
     }
 
     // Standard Full Caster (plus Battle Harbinger Cleric bounded casting & Elementalist Arcane/Primal casters)
-    // Eligible Elementalist classes: Wizard, Sorcerer, Witch, Magus, Summoner, and Druid (when Arcane, Primal, or unset)
+    // Eligible Elementalist classes: Wizard, Sorcerer, Witch, Magus, Summoner, and Druid (when Arcane, Primal, unset, or sole eligible class)
     const isBattleHarbingerCleric = classSlug === "cleric" && hasBattleHarbinger;
+    const otherDualSlug = !isDual ? String(dualInfo?.slug || "").toLowerCase() : "";
+    const hasArcanePrimalDualClass = Boolean(
+      otherDualSlug
+      && otherDualSlug !== classSlug
+      && ELEMENTALIST_ELIGIBLE_CLASSES.has(otherDualSlug)
+      && ["arcane", "primal"].includes(
+        CLASS_SPELLCASTING_DEFS[otherDualSlug]?.tradition
+        || (otherDualSlug === "sorcerer" ? detectDynamicTradition(actor, ["bloodline", "sorcerer"]) : "")
+        || (otherDualSlug === "witch" ? detectDynamicTradition(actor, ["patron", "witch"]) : "")
+        || (otherDualSlug === "summoner" ? detectDynamicTradition(actor, ["eidolon", "summoner"]) : "")
+      )
+    );
     const isElementalistCaster = hasElementalist
       && ELEMENTALIST_ELIGIBLE_CLASSES.has(classSlug)
-      && (tradition === "arcane" || tradition === "primal" || !tradition);
+      && (
+        tradition === "arcane"
+        || tradition === "primal"
+        || !tradition
+        || (!isDual && !hasArcanePrimalDualClass)
+      );
     if (isElementalistCaster && !tradition) {
       const entryTrad = (actor.itemTypes?.spellcastingEntry || [])
         .filter(e => e.system?.prepared?.value !== "focus" && e.system?.prepared?.value !== "ritual")

@@ -203,6 +203,7 @@ function openQuickPickerDialog({
     const ctx = (await onReady?.(root, dialog)) || {};
     const allItems = await loadItems(root, ctx);
 
+    let selectInFlight = false;
     const renderList = () => {
       const query = (searchInput?.value || "").trim().toLowerCase();
       const matched = filterItems(allItems, { root, query, ctx });
@@ -228,9 +229,17 @@ function openQuickPickerDialog({
       listEl.querySelectorAll(".pf2e-lp-picker-select").forEach(btn => {
         btn.addEventListener("click", async (ev) => {
           ev.preventDefault();
+          if (selectInFlight || btn.disabled) return;
           const chosen = capped[Number(btn.dataset.idx)];
           if (!chosen) return;
-          await onSelect(chosen, { btn, root, dialog, ctx });
+          selectInFlight = true;
+          btn.disabled = true;
+          try {
+            await onSelect(chosen, { btn, root, dialog, ctx });
+          } finally {
+            selectInFlight = false;
+            if (btn.isConnected) btn.disabled = false;
+          }
         });
       });
     };
@@ -772,6 +781,8 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._refreshTimer = null;
     this._onKeyDownBound = null;
     this._isApplyingLevelUp = false;
+    this._isLevelDialogOpen = false;
+    this._isPlanMutationBusy = false;
   }
 
   static DEFAULT_OPTIONS = {
@@ -894,9 +905,16 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if (nonFocusSources.length > 0) {
         primarySpellTradition = nonFocusSources[0].tradition || "";
         primarySpellEntryKey = nonFocusSources[0].key || "";
-        primarySpellElementsCsv = nonFocusSources[0].isElementalist && Array.isArray(nonFocusSources[0].allowedElements)
-          ? nonFocusSources[0].allowedElements.filter(Boolean).join(",")
-          : "";
+        const liveElements = nonFocusSources[0].isElementalist && Array.isArray(nonFocusSources[0].allowedElements)
+          ? nonFocusSources[0].allowedElements.filter(Boolean)
+          : [];
+        const fallbackPlannedElements = liveElements.length === 0
+          && nonFocusSources[0].sourceKind !== "archetype"
+          && ["wizard", "sorcerer", "witch", "magus", "summoner", "druid"].includes(nonFocusSources[0].classSlug)
+          && Array.isArray(roadmap.plannedElementalistElements)
+          ? roadmap.plannedElementalistElements.filter(Boolean)
+          : [];
+        primarySpellElementsCsv = (liveElements.length > 0 ? liveElements : fallbackPlannedElements).join(",");
       }
 
       navLevels = roadmap.levels
@@ -1152,12 +1170,34 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       window.addEventListener("keydown", this._onKeyDownBound);
     }
 
-    // 1. Click Actions
+    // 1. Click Actions (serialize plan/actor mutations to prevent double-click races)
+    const MUTATING_ACTIONS = new Set([
+      "toggle-boost",
+      "clear-feat",
+      "clear-feat-choice",
+      "remove-spell",
+      "plan-choice-spell",
+      "remove-formula",
+      "clear-plan"
+    ]);
     container.querySelectorAll("[data-lp-action]").forEach(el => {
       el.addEventListener("click", async (e) => {
         e.preventDefault();
         e.stopPropagation();
-        await this._handleAction(el.dataset.lpAction, el);
+        const act = el.dataset.lpAction;
+        if (MUTATING_ACTIONS.has(act)) {
+          if (this._isPlanMutationBusy || el.disabled) return;
+          this._isPlanMutationBusy = true;
+          el.disabled = true;
+          try {
+            await this._handleAction(act, el);
+          } finally {
+            this._isPlanMutationBusy = false;
+            if (el.isConnected) el.disabled = false;
+          }
+          return;
+        }
+        await this._handleAction(act, el);
       });
     });
 
@@ -1563,13 +1603,13 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       }
 
       case "apply-level-up": {
-        if (!actor || this._isApplyingLevelUp) return;
+        if (!actor || this._isApplyingLevelUp || this._isLevelDialogOpen) return;
         await this._confirmAndApplyLevelUp(actor);
         break;
       }
 
       case "revert-to-level": {
-        if (!actor || this._isApplyingLevelUp) return;
+        if (!actor || this._isApplyingLevelUp || this._isLevelDialogOpen) return;
         const curLvl = Math.max(1, Number(actor.level ?? actor.system?.details?.level?.value ?? 1));
         const requestedTarget = Number(el.dataset.level || Math.max(1, curLvl - 1));
         await this._openRevertLevelDialog(actor, requestedTarget);
@@ -1819,7 +1859,10 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
             // Keep class-exclusive Focus Spells out of normal leveled spell & cantrip lists
             if (sp.isFocus) continue;
             if (trad === "elemental") {
-              if (!cleanElements.some(el => sp.traits.includes(el))) continue;
+              // Official PF2e Elemental Spell List: spells matching allowed elemental traits plus universal spells on all 4 traditions
+              const matchesElement = sp.traits.includes("elemental") || cleanElements.some(el => sp.traits.includes(el));
+              const isUniversalSpell = sp.traditions.length >= 4;
+              if (!matchesElement && !isUniversalSpell) continue;
             } else if (trad && !sp.traditions.includes(trad)) {
               continue;
             }
@@ -1844,7 +1887,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       },
       formatStatus: (total) => total > 120
         ? `Showing top 120 of ${total} matching spells — type to narrow search`
-        : `${total} matching spell(s) — click Add to bookmark multiple`,
+        : `${total} matching spell(s) — click Add to plan multiple`,
       emptyText: "No spells match the current filter. Try switching Tradition, Rank, or Rarity filter above.",
       renderRow: (sp, idx, ctx) => {
         const isAdded = ctx.addedUuids.has(sp.uuid);
@@ -1991,7 +2034,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       },
       formatStatus: (total) => total > 120
         ? `Showing top 120 of ${total} matching formulas — type to narrow search`
-        : `${total} matching formula(s) — click Add to bookmark for Level ${levelNum}`,
+        : `${total} matching formula(s) — click Add to plan for Level ${levelNum}`,
       emptyText: "No matching items found. Try clearing search or changing filter scope.",
       renderRow: (item, idx, ctx) => {
         const isAdded = ctx.plannedOnThisLevel.has(item.uuid);
@@ -2084,12 +2127,19 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       </div>
     `;
 
-    const confirmed = await this._confirmDialog({
-      title: `Apply Level Up — ${actor.name} (Lv ${roadmap.currentLevel} → ${targetLevel})`,
-      content,
-      yesLabel: `Level Up to Lv ${targetLevel}`
-    });
-    if (!confirmed) return;
+    if (this._isApplyingLevelUp || this._isLevelDialogOpen) return;
+    let confirmed = false;
+    this._isLevelDialogOpen = true;
+    try {
+      confirmed = await this._confirmDialog({
+        title: `Apply Level Up — ${actor.name} (Lv ${roadmap.currentLevel} → ${targetLevel})`,
+        content,
+        yesLabel: `Level Up to Lv ${targetLevel}`
+      });
+    } finally {
+      this._isLevelDialogOpen = false;
+    }
+    if (!confirmed || this._isApplyingLevelUp) return;
 
     this._isApplyingLevelUp = true;
     this.render({ force: false });
@@ -2196,7 +2246,10 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       ]
     });
 
+    if (this._isApplyingLevelUp || this._isLevelDialogOpen) return;
+    this._isLevelDialogOpen = true;
     dialog.addEventListener("close", async () => {
+      this._isLevelDialogOpen = false;
       if (confirmedPayload) {
         const payload = confirmedPayload;
         confirmedPayload = null;
@@ -2450,7 +2503,12 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       await refreshPreview();
     }, { once: true });
 
-    dialog.render({ force: true });
+    try {
+      await dialog.render({ force: true });
+    } catch (err) {
+      this._isLevelDialogOpen = false;
+      throw err;
+    }
   }
 
   async _executeRevertLevel(actor, payload) {

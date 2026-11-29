@@ -221,7 +221,7 @@ export const DEFAULT_RESOURCE_TRACKERS = [
     icon: "fa-solid fa-trophy",
     notes: "Accumulate 20 Victory Points to breach the inner sanctum.",
     isPinned: true,
-    visibleToPlayers: true
+    visibleToPlayers: false
   },
   {
     id: "tracker-alert",
@@ -236,7 +236,7 @@ export const DEFAULT_RESOURCE_TRACKERS = [
     icon: "fa-solid fa-bell",
     notes: "Fills when guards notice suspicious noise or missing patrols.",
     isPinned: true,
-    visibleToPlayers: true
+    visibleToPlayers: false
   }
 ];
 

@@ -252,7 +252,7 @@
 
         <!-- Counteract Calculator & Rules -->
         <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'counteract')}}is-user-hidden{{/if}}"
-          data-gs-card="counteract" data-gs-keywords="counteract dispel magic cleanse affliction rank check">
+          data-gs-card="counteract" data-gs-keywords="counteract dispel magic cleanse affliction rank check dc spell dc modifier item hazard level">
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-wand-sparkles"></i> Counteract Calculator &amp; Rules</h4>
             <div class="pf2e-gs-card-head-right">
@@ -308,6 +308,12 @@
                 {{/each}}
               </tbody>
             </table>
+
+            <ul class="pf2e-gs-bullets">
+              {{#each counteractRules}}
+              <li data-gs-row="1"><strong>{{this.label}}:</strong> {{this.text}}</li>
+              {{/each}}
+            </ul>
           </div>
         </div>
 
@@ -1417,9 +1423,6 @@
                 </tbody>
               </table>
               <div class="pf2e-gs-enc-guide">
-                <div data-gs-row="1"><strong>Complex Hazard:</strong> Same XP as a Creature of its level.</div>
-                <div data-gs-row="1"><strong>Simple Hazard:</strong> ⅕ Creature XP (click Simple Haz. column to add).
-                </div>
                 <div data-gs-row="1"><strong>XP Awarded:</strong> Always award the <em>4-PC Base</em> threat XP to each
                   PC (e.g. Moderate = 80 XP each), regardless of party size.</div>
               </div>
@@ -1431,7 +1434,7 @@
                   <th>Relative Lv</th>
                   <th class="is-num">Lv</th>
                   <th class="is-num">Creature</th>
-                  <th class="is-num">Simple Haz.</th>
+                  <th class="is-num" title="Simple Hazard = ⅕ Creature XP (click a cell to add); Complex Hazard = same XP as a Creature of its level">Simple Haz.</th>
                 </tr>
               </thead>
               <tbody>

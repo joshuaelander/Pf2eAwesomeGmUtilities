@@ -37,8 +37,8 @@
       </div>
 
       <div class="tracker-quick-presets">
-        <select class="quick-preset-select">
-          <option value="" disabled selected>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.SelectPresetPlaceholder"}}</option>
+        <select class="quick-preset-select" title="Choose a preset template">
+          <option value="" selected>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.SelectPresetPlaceholder"}}</option>
           {{#each presets}}
             <option value="{{id}}">{{name}}</option>
           {{/each}}
