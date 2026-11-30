@@ -1458,6 +1458,64 @@
         </div>
       </div>
 
+      <!-- Creature Scaling & Weak/Elite Adjustments (Full-Width) -->
+      <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'creature-scaling')}}is-user-hidden{{/if}}"
+        data-gs-card="creature-scaling"
+        data-gs-keywords="creature scaling building monster adjust weak elite hp ac saves perception strike attack damage spell dc level">
+        <div class="pf2e-gs-card-head">
+          <h4><i class="fa-solid fa-sliders"></i> Creature Scaling &amp; Weak / Elite Adjustments</h4>
+          <div class="pf2e-gs-card-head-right">
+            <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+            <span class="pf2e-gs-subhint">Highlighting Lv {{focusLevel}} · Spell Atk = Spell DC − 8</span>
+          </div>
+        </div>
+        <div class="pf2e-gs-card-body">
+          <div class="pf2e-gs-grid-2">
+            <div class="pf2e-gs-enc-guide">
+              <div data-gs-row="1"><strong>Elite Adjustment (+1 Level)</strong></div>
+              {{#each creatureAdjustmentRules.elite}}
+              <div data-gs-row="1"><strong>{{this.label}}:</strong> {{this.text}}</div>
+              {{/each}}
+            </div>
+            <div class="pf2e-gs-enc-guide">
+              <div data-gs-row="1"><strong>Weak Adjustment (−1 Level)</strong></div>
+              {{#each creatureAdjustmentRules.weak}}
+              <div data-gs-row="1"><strong>{{this.label}}:</strong> {{this.text}}</div>
+              {{/each}}
+            </div>
+          </div>
+
+          <table class="pf2e-gs-table">
+            <thead>
+              <tr>
+                <th class="is-num">Lv</th>
+                <th title="Armor Class: Extreme / High / Moderate / Low">AC (E/H/M/L)</th>
+                <th title="Saving Throws &amp; Perception: Extreme / High / Moderate / Low">Saves &amp; Perc. (E/H/M/L)</th>
+                <th title="Hit Points: High / Moderate / Low ranges">HP (H / M / L)</th>
+                <th title="Strike Attack Bonus: Extreme / High / Moderate / Low">Strike Atk (E/H/M/L)</th>
+                <th title="Strike Damage: High / Moderate / Low (hover any row for Extreme)">Strike Dmg (H / M / L)</th>
+                <th title="Spell DC: Extreme / High / Moderate (Spell Attack = DC − 8)">Spell DC (E/H/M)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{#each creatureScalingRows}}
+              <tr data-gs-row="1"
+                class="{{#if this.isActive}}is-active-level{{else}}{{#if this.isNearby}}is-nearby-level{{/if}}{{/if}}">
+                <td class="is-num is-clickable-lvl" data-gs-action="set-level" data-level="{{this.clickLevel}}">
+                  {{this.levelLabel}}</td>
+                <td class="is-dc">{{this.ac}}</td>
+                <td>{{this.saves}}</td>
+                <td>{{this.hp}}</td>
+                <td>{{this.strikeAtk}}</td>
+                <td title="Extreme Strike Damage: {{this.strikeDmgExtreme}}">{{this.strikeDmg}}</td>
+                <td>{{this.spellDc}}</td>
+              </tr>
+              {{/each}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- Party Treasure by Level (Full-Width) -->
       <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'treasure-by-level')}}is-user-hidden{{/if}}"
         data-gs-card="treasure-by-level"
@@ -1496,6 +1554,92 @@
               {{/each}}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- Treasure by Encounter (Full-Width) -->
+      <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'treasure-by-encounter')}}is-user-hidden{{/if}}"
+        data-gs-card="treasure-by-encounter"
+        data-gs-keywords="treasure by encounter loot gold gp low moderate severe extreme extra sandbox">
+        <div class="pf2e-gs-card-head">
+          <h4><i class="fa-solid fa-sack-dollar"></i> Treasure by Encounter (4 PCs, GM Core)</h4>
+          <div class="pf2e-gs-card-head-right">
+            <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+            <span class="pf2e-gs-subhint">Highlighting Lv {{focusLevel}}</span>
+          </div>
+        </div>
+        <div class="pf2e-gs-card-body">
+          <table class="pf2e-gs-table">
+            <thead>
+              <tr>
+                <th class="is-num">Lv</th>
+                <th class="is-num">Total / Lv</th>
+                <th class="is-num">Low</th>
+                <th class="is-num">Moderate</th>
+                <th class="is-num">Severe</th>
+                <th class="is-num">Extreme</th>
+                <th class="is-num" title="Bonus treasure to place across the level (hidden caches / quest rewards) when budgeting encounter-by-encounter">Extra Treasure</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{#each treasureByEncounterRows}}
+              <tr data-gs-row="1"
+                class="{{#if this.isActive}}is-active-level{{else}}{{#if this.isNearby}}is-nearby-level{{/if}}{{/if}}">
+                <td class="is-num is-clickable-lvl" data-gs-action="set-level" data-level="{{this.level}}">
+                  {{this.level}}</td>
+                <td class="is-num">{{this.total}}</td>
+                <td class="is-num">{{this.low}}</td>
+                <td class="is-num is-dc">{{this.moderate}}</td>
+                <td class="is-num">{{this.severe}}</td>
+                <td class="is-num">{{this.extreme}}</td>
+                <td class="is-num">{{this.extra}}</td>
+              </tr>
+              {{/each}}
+            </tbody>
+          </table>
+          <div class="pf2e-gs-enc-guide">
+            <div data-gs-row="1"><strong>Sandbox / Per-Encounter Loot:</strong> Still include level-appropriate permanent items by borrowing from other encounters' gold, and award <em>Extra Treasure</em> across the level (hidden caches or quest rewards) to hit <em>Total / Lv</em>.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Treasure for New Characters (Full-Width) -->
+      <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'treasure-new-characters')}}is-user-hidden{{/if}}"
+        data-gs-card="treasure-new-characters"
+        data-gs-keywords="treasure new character starting wealth gold gp lump sum permanent items currency pc join higher level">
+        <div class="pf2e-gs-card-head">
+          <h4><i class="fa-solid fa-user-plus"></i> Treasure for New Characters (GM Core)</h4>
+          <div class="pf2e-gs-card-head-right">
+            <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+            <span class="pf2e-gs-subhint">Highlighting Lv {{focusLevel}}</span>
+          </div>
+        </div>
+        <div class="pf2e-gs-card-body">
+          <table class="pf2e-gs-table">
+            <thead>
+              <tr>
+                <th class="is-num">Lv</th>
+                <th>Permanent Items</th>
+                <th class="is-num">Currency</th>
+                <th class="is-num">Lump Sum (Alternative)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{#each treasureNewCharRows}}
+              <tr data-gs-row="1"
+                class="{{#if this.isActive}}is-active-level{{else}}{{#if this.isNearby}}is-nearby-level{{/if}}{{/if}}">
+                <td class="is-num is-clickable-lvl" data-gs-action="set-level" data-level="{{this.level}}">
+                  {{this.level}}</td>
+                <td>{{this.permanent}}</td>
+                <td class="is-num">{{this.currency}}</td>
+                <td class="is-num is-dc">{{this.lumpSum}}</td>
+              </tr>
+              {{/each}}
+            </tbody>
+          </table>
+          <div class="pf2e-gs-enc-guide">
+            <div data-gs-row="1"><strong>Starting Above Level 1:</strong> Each new PC takes either the listed <em>Permanent Items + Currency</em> (items may be lower level) or the <em>Lump Sum</em> (spend on any items up to PC Level − 1; no single item &gt; half the Lump Sum).</div>
+          </div>
         </div>
       </div>
 

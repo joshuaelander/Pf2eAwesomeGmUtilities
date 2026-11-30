@@ -19,6 +19,8 @@ import {
   COMBAT_ACTIONS,
   COUNTERACT_RULES,
   COVER_RULES,
+  CREATURE_ADJUSTMENT_RULES,
+  CREATURE_SCALING_TABLE,
   CREATURE_XP_TABLE,
   CURSE_RULES,
   DC_ADJUSTMENTS,
@@ -66,7 +68,9 @@ import {
   SWIMMING_UNDERWATER_RULES,
   TACTICAL_MISC_RULES,
   TRAVEL_SPEED_TABLE,
+  TREASURE_BY_ENCOUNTER,
   TREASURE_BY_LEVEL,
+  TREASURE_FOR_NEW_CHARACTERS,
   TREAT_WOUNDS_TABLE,
   VICTORY_POINT_OUTCOMES,
   VICTORY_POINT_TIPS,
@@ -259,10 +263,30 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
       isNearby: r.level <= 20 && Math.abs(r.level - Math.min(20, lvl)) === 1
     }));
 
+    const clampedTreasureLvl = Math.max(1, Math.min(20, lvl));
     const treasureRows = TREASURE_BY_LEVEL.map(r => ({
       ...r,
-      isActive: r.level === Math.max(1, Math.min(20, lvl)),
-      isNearby: Math.abs(r.level - Math.max(1, Math.min(20, lvl))) === 1
+      isActive: r.level === clampedTreasureLvl,
+      isNearby: Math.abs(r.level - clampedTreasureLvl) === 1
+    }));
+
+    const treasureByEncounterRows = TREASURE_BY_ENCOUNTER.map(r => ({
+      ...r,
+      isActive: r.level === clampedTreasureLvl,
+      isNearby: Math.abs(r.level - clampedTreasureLvl) === 1
+    }));
+
+    const treasureNewCharRows = TREASURE_FOR_NEW_CHARACTERS.map(r => ({
+      ...r,
+      isActive: r.level === clampedTreasureLvl,
+      isNearby: Math.abs(r.level - clampedTreasureLvl) === 1
+    }));
+
+    const creatureScalingRows = CREATURE_SCALING_TABLE.map(r => ({
+      ...r,
+      clickLevel: Math.max(0, Math.min(25, r.level)),
+      isActive: r.level === lvl,
+      isNearby: Math.abs(r.level - lvl) === 1
     }));
 
     const counteract = evaluateCounteract(this._counteractYourRank, this._counteractTargetRank);
@@ -398,7 +422,11 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
       encounterEntries: this._encounterEntries,
       hasEncounterEntries: this._encounterEntries.length > 0,
       creatureXpRows,
+      creatureAdjustmentRules: CREATURE_ADJUSTMENT_RULES,
+      creatureScalingRows,
       treasureRows,
+      treasureByEncounterRows,
+      treasureNewCharRows,
       travelSpeedRows: TRAVEL_SPEED_TABLE,
       accomplishmentXp: ACCOMPLISHMENT_XP,
       lightVisionRules: LIGHT_VISION_RULES,

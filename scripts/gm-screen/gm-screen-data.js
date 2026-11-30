@@ -77,7 +77,10 @@ export const GM_SCREEN_CARDS = [
 
   // Tab 7: Encounters & Loot
   { id: "encounter-builder", tab: "encounters", label: "Quick Encounter XP Calculator" },
+  { id: "creature-scaling", tab: "encounters", label: "Creature Scaling & Weak/Elite Adjustments" },
   { id: "treasure-by-level", tab: "encounters", label: "Party Treasure by Level" },
+  { id: "treasure-by-encounter", tab: "encounters", label: "Treasure by Encounter (4 PCs)" },
+  { id: "treasure-new-characters", tab: "encounters", label: "Treasure for New Characters" },
   { id: "travel-speed", tab: "encounters", label: "Overland Travel Speed" },
   { id: "accomplishment-xp", tab: "encounters", label: "Accomplishment XP Awards" },
   { id: "light-vision", tab: "encounters", label: "Light, Vision & Senses" },
@@ -683,6 +686,104 @@ export const TREASURE_BY_LEVEL = [
   { level: 18, total: "208,000 gp", permanent: "2×19th, 2×18th", consumables: "2×19th, 2×18th, 2×17th", currency: "48,000 gp", perExtraPc: "+12,000 gp, 1×19th perm, 1×18th cons" },
   { level: 19, total: "355,000 gp", permanent: "2×20th, 2×19th", consumables: "2×20th, 2×19th, 2×18th", currency: "80,000 gp", perExtraPc: "+20,000 gp, 1×20th perm, 1×19th cons" },
   { level: 20, total: "490,000 gp", permanent: "4×20th", consumables: "4×20th, 2×19th", currency: "140,000 gp", perExtraPc: "+35,000 gp, 1×20th perm, 1×20th cons" }
+];
+
+/** GM Core: Treasure by Encounter (4 PCs, sandbox / per-encounter budgeting) */
+export const TREASURE_BY_ENCOUNTER = [
+  { level: 1, total: "175 gp", low: "13 gp", moderate: "18 gp", severe: "26 gp", extreme: "35 gp", extra: "35 gp" },
+  { level: 2, total: "300 gp", low: "23 gp", moderate: "30 gp", severe: "45 gp", extreme: "60 gp", extra: "60 gp" },
+  { level: 3, total: "500 gp", low: "38 gp", moderate: "50 gp", severe: "75 gp", extreme: "100 gp", extra: "100 gp" },
+  { level: 4, total: "850 gp", low: "65 gp", moderate: "85 gp", severe: "130 gp", extreme: "170 gp", extra: "170 gp" },
+  { level: 5, total: "1,350 gp", low: "100 gp", moderate: "135 gp", severe: "200 gp", extreme: "270 gp", extra: "270 gp" },
+  { level: 6, total: "2,000 gp", low: "150 gp", moderate: "200 gp", severe: "300 gp", extreme: "400 gp", extra: "400 gp" },
+  { level: 7, total: "2,900 gp", low: "220 gp", moderate: "290 gp", severe: "440 gp", extreme: "580 gp", extra: "580 gp" },
+  { level: 8, total: "4,000 gp", low: "300 gp", moderate: "400 gp", severe: "600 gp", extreme: "800 gp", extra: "800 gp" },
+  { level: 9, total: "5,700 gp", low: "430 gp", moderate: "570 gp", severe: "860 gp", extreme: "1,140 gp", extra: "1,140 gp" },
+  { level: 10, total: "8,000 gp", low: "600 gp", moderate: "800 gp", severe: "1,200 gp", extreme: "1,600 gp", extra: "1,600 gp" },
+  { level: 11, total: "11,500 gp", low: "865 gp", moderate: "1,150 gp", severe: "1,725 gp", extreme: "2,300 gp", extra: "2,300 gp" },
+  { level: 12, total: "16,500 gp", low: "1,250 gp", moderate: "1,650 gp", severe: "2,475 gp", extreme: "3,300 gp", extra: "3,300 gp" },
+  { level: 13, total: "25,000 gp", low: "1,875 gp", moderate: "2,500 gp", severe: "3,750 gp", extreme: "5,000 gp", extra: "5,000 gp" },
+  { level: 14, total: "36,500 gp", low: "2,750 gp", moderate: "3,650 gp", severe: "5,500 gp", extreme: "7,300 gp", extra: "7,300 gp" },
+  { level: 15, total: "54,500 gp", low: "4,100 gp", moderate: "5,450 gp", severe: "8,200 gp", extreme: "10,900 gp", extra: "10,900 gp" },
+  { level: 16, total: "82,500 gp", low: "6,200 gp", moderate: "8,250 gp", severe: "12,400 gp", extreme: "16,500 gp", extra: "16,500 gp" },
+  { level: 17, total: "128,000 gp", low: "9,600 gp", moderate: "12,800 gp", severe: "19,200 gp", extreme: "25,600 gp", extra: "25,600 gp" },
+  { level: 18, total: "208,000 gp", low: "15,600 gp", moderate: "20,800 gp", severe: "31,200 gp", extreme: "41,600 gp", extra: "41,600 gp" },
+  { level: 19, total: "355,000 gp", low: "26,600 gp", moderate: "35,500 gp", severe: "53,250 gp", extreme: "71,000 gp", extra: "71,000 gp" },
+  { level: 20, total: "490,000 gp", low: "36,800 gp", moderate: "49,000 gp", severe: "73,500 gp", extreme: "98,000 gp", extra: "98,000 gp" }
+];
+
+/** GM Core Table 2-10: Treasure for New Characters (Starting Wealth per PC) */
+export const TREASURE_FOR_NEW_CHARACTERS = [
+  { level: 1, permanent: "—", currency: "15 gp", lumpSum: "15 gp" },
+  { level: 2, permanent: "1×1st", currency: "20 gp", lumpSum: "30 gp" },
+  { level: 3, permanent: "1×2nd, 2×1st", currency: "25 gp", lumpSum: "75 gp" },
+  { level: 4, permanent: "1×3rd, 2×2nd, 1×1st", currency: "30 gp", lumpSum: "140 gp" },
+  { level: 5, permanent: "1×4th, 2×3rd, 1×2nd, 2×1st", currency: "50 gp", lumpSum: "270 gp" },
+  { level: 6, permanent: "1×5th, 2×4th, 1×3rd, 2×2nd", currency: "80 gp", lumpSum: "450 gp" },
+  { level: 7, permanent: "1×6th, 2×5th, 1×4th, 2×3rd", currency: "125 gp", lumpSum: "720 gp" },
+  { level: 8, permanent: "1×7th, 2×6th, 1×5th, 2×4th", currency: "180 gp", lumpSum: "1,100 gp" },
+  { level: 9, permanent: "1×8th, 2×7th, 1×6th, 2×5th", currency: "250 gp", lumpSum: "1,600 gp" },
+  { level: 10, permanent: "1×9th, 2×8th, 1×7th, 2×6th", currency: "350 gp", lumpSum: "2,300 gp" },
+  { level: 11, permanent: "1×10th, 2×9th, 1×8th, 2×7th", currency: "500 gp", lumpSum: "3,200 gp" },
+  { level: 12, permanent: "1×11th, 2×10th, 1×9th, 2×8th", currency: "700 gp", lumpSum: "4,500 gp" },
+  { level: 13, permanent: "1×12th, 2×11th, 1×10th, 2×9th", currency: "1,000 gp", lumpSum: "6,400 gp" },
+  { level: 14, permanent: "1×13th, 2×12th, 1×11th, 2×10th", currency: "1,500 gp", lumpSum: "9,300 gp" },
+  { level: 15, permanent: "1×14th, 2×13th, 1×12th, 2×11th", currency: "2,250 gp", lumpSum: "13,500 gp" },
+  { level: 16, permanent: "1×15th, 2×14th, 1×13th, 2×12th", currency: "3,250 gp", lumpSum: "20,000 gp" },
+  { level: 17, permanent: "1×16th, 2×15th, 1×14th, 2×13th", currency: "5,000 gp", lumpSum: "30,000 gp" },
+  { level: 18, permanent: "1×17th, 2×16th, 1×15th, 2×14th", currency: "7,500 gp", lumpSum: "45,000 gp" },
+  { level: 19, permanent: "1×18th, 2×17th, 1×16th, 2×15th", currency: "12,000 gp", lumpSum: "69,000 gp" },
+  { level: 20, permanent: "1×19th, 2×18th, 1×17th, 2×16th", currency: "20,000 gp", lumpSum: "112,000 gp" }
+];
+
+/** Monster Core / GM Core: Weak & Elite Creature Adjustment Templates */
+export const CREATURE_ADJUSTMENT_RULES = {
+  elite: [
+    { label: "Level", text: "+1 level (+2 if starting at Level −1 or 0)." },
+    { label: "Checks & DCs", text: "+2 to AC, Attack modifiers, DCs, Saving Throws, Perception, and Skill modifiers." },
+    { label: "Damage", text: "+2 to Strike damage (+4 to limited-use abilities such as spells or breath weapons)." },
+    { label: "Hit Points", text: "Starting Lv ≤ 1: +10 · Lv 2–4: +15 · Lv 5–19: +20 · Lv 20+: +30." }
+  ],
+  weak: [
+    { label: "Level", text: "−1 level (−2 if starting at Level 1)." },
+    { label: "Checks & DCs", text: "−2 to AC, Attack modifiers, DCs, Saving Throws, Perception, and Skill modifiers." },
+    { label: "Damage", text: "−2 to Strike damage (−4 to limited-use abilities such as spells or breath weapons)." },
+    { label: "Hit Points", text: "Starting Lv 1–2: −10 · Lv 3–5: −15 · Lv 6–20: −20 · Lv 21+: −30." }
+  ]
+};
+
+/**
+ * GM Core Building Creatures Benchmark Table (Levels −1 to 24):
+ * Consolidates Tables 2-5 (AC), 2-6 (Saves & Perception), 2-7 (HP),
+ * 2-9 (Strike Attack), 2-10 (Strike Damage), and 2-11 (Spell DC; Spell Atk = DC − 8).
+ */
+export const CREATURE_SCALING_TABLE = [
+  { level: -1, levelLabel: "−1", ac: "18 / 15 / 14 / 12", saves: "+9 / +8 / +5 / +2", hp: "9 / 7–8 / 5–6", strikeAtk: "+10 / +8 / +6 / +4", strikeDmg: "1d4+1 / 1d4 / 1d4", strikeDmgExtreme: "1d6+1 (4)", spellDc: "19 / 16 / 13" },
+  { level: 0, levelLabel: "0", ac: "19 / 16 / 15 / 13", saves: "+10 / +9 / +6 / +3", hp: "17–20 / 14–16 / 11–13", strikeAtk: "+10 / +8 / +6 / +4", strikeDmg: "1d6+2 / 1d4+2 / 1d4+1", strikeDmgExtreme: "1d6+3 (6)", spellDc: "19 / 16 / 13" },
+  { level: 1, levelLabel: "1", ac: "19 / 16 / 15 / 13", saves: "+11 / +10 / +7 / +4", hp: "24–26 / 19–21 / 14–16", strikeAtk: "+11 / +9 / +7 / +5", strikeDmg: "1d6+3 / 1d6+2 / 1d4+2", strikeDmgExtreme: "1d8+4 (8)", spellDc: "20 / 17 / 14" },
+  { level: 2, levelLabel: "2", ac: "21 / 18 / 17 / 15", saves: "+12 / +11 / +8 / +5", hp: "36–40 / 28–32 / 21–25", strikeAtk: "+13 / +11 / +9 / +7", strikeDmg: "1d10+4 / 1d8+4 / 1d6+3", strikeDmgExtreme: "1d12+4 (11)", spellDc: "22 / 18 / 15" },
+  { level: 3, levelLabel: "3", ac: "22 / 19 / 18 / 16", saves: "+14 / +12 / +9 / +6", hp: "53–59 / 42–48 / 31–37", strikeAtk: "+14 / +12 / +10 / +8", strikeDmg: "1d10+6 / 1d8+6 / 1d6+5", strikeDmgExtreme: "1d12+8 (15)", spellDc: "23 / 20 / 17" },
+  { level: 4, levelLabel: "4", ac: "24 / 21 / 20 / 18", saves: "+15 / +14 / +11 / +8", hp: "72–78 / 57–63 / 42–48", strikeAtk: "+16 / +14 / +12 / +9", strikeDmg: "2d8+5 / 2d6+5 / 2d4+4", strikeDmgExtreme: "2d10+7 (18)", spellDc: "25 / 21 / 18" },
+  { level: 5, levelLabel: "5", ac: "25 / 22 / 21 / 19", saves: "+17 / +15 / +12 / +9", hp: "91–97 / 72–78 / 53–59", strikeAtk: "+17 / +15 / +13 / +11", strikeDmg: "2d8+7 / 2d6+6 / 2d4+6", strikeDmgExtreme: "2d12+7 (20)", spellDc: "26 / 22 / 19" },
+  { level: 6, levelLabel: "6", ac: "27 / 24 / 23 / 21", saves: "+18 / +17 / +14 / +11", hp: "115–123 / 91–99 / 67–75", strikeAtk: "+19 / +17 / +15 / +12", strikeDmg: "2d8+9 / 2d6+8 / 2d4+7", strikeDmgExtreme: "2d12+10 (23)", spellDc: "27 / 24 / 21" },
+  { level: 7, levelLabel: "7", ac: "28 / 25 / 24 / 22", saves: "+20 / +18 / +15 / +12", hp: "140–148 / 111–119 / 82–90", strikeAtk: "+20 / +18 / +16 / +13", strikeDmg: "2d10+9 / 2d8+8 / 2d6+6", strikeDmgExtreme: "2d12+12 (25)", spellDc: "29 / 25 / 22" },
+  { level: 8, levelLabel: "8", ac: "30 / 27 / 26 / 24", saves: "+21 / +19 / +16 / +13", hp: "165–173 / 131–139 / 97–105", strikeAtk: "+22 / +20 / +18 / +15", strikeDmg: "2d10+11 / 2d8+9 / 2d6+8", strikeDmgExtreme: "2d12+15 (28)", spellDc: "30 / 26 / 23" },
+  { level: 9, levelLabel: "9", ac: "31 / 28 / 27 / 25", saves: "+23 / +21 / +18 / +15", hp: "190–198 / 151–159 / 112–120", strikeAtk: "+23 / +21 / +19 / +16", strikeDmg: "2d10+13 / 2d8+11 / 2d6+9", strikeDmgExtreme: "2d12+17 (30)", spellDc: "32 / 28 / 25" },
+  { level: 10, levelLabel: "10", ac: "33 / 30 / 29 / 27", saves: "+24 / +22 / +19 / +16", hp: "215–223 / 171–179 / 127–135", strikeAtk: "+25 / +23 / +21 / +17", strikeDmg: "2d12+13 / 2d10+11 / 2d6+10", strikeDmgExtreme: "2d12+20 (33)", spellDc: "33 / 29 / 26" },
+  { level: 11, levelLabel: "11", ac: "34 / 31 / 30 / 28", saves: "+26 / +24 / +21 / +18", hp: "240–248 / 191–199 / 142–150", strikeAtk: "+27 / +24 / +22 / +19", strikeDmg: "2d12+15 / 2d10+12 / 2d8+10", strikeDmgExtreme: "2d12+22 (35)", spellDc: "34 / 30 / 27" },
+  { level: 12, levelLabel: "12", ac: "36 / 33 / 32 / 30", saves: "+27 / +25 / +22 / +19", hp: "265–273 / 211–219 / 157–165", strikeAtk: "+28 / +26 / +24 / +20", strikeDmg: "3d10+14 / 3d8+12 / 3d6+10", strikeDmgExtreme: "3d12+19 (38)", spellDc: "36 / 32 / 29" },
+  { level: 13, levelLabel: "13", ac: "37 / 34 / 33 / 31", saves: "+29 / +26 / +23 / +20", hp: "290–298 / 231–239 / 172–180", strikeAtk: "+29 / +27 / +25 / +21", strikeDmg: "3d10+16 / 3d8+14 / 3d6+11", strikeDmgExtreme: "3d12+21 (40)", spellDc: "37 / 33 / 30" },
+  { level: 14, levelLabel: "14", ac: "39 / 36 / 35 / 33", saves: "+30 / +28 / +25 / +22", hp: "315–323 / 251–259 / 187–195", strikeAtk: "+31 / +29 / +27 / +23", strikeDmg: "3d10+18 / 3d8+15 / 3d6+13", strikeDmgExtreme: "3d12+24 (43)", spellDc: "39 / 34 / 31" },
+  { level: 15, levelLabel: "15", ac: "40 / 37 / 36 / 34", saves: "+32 / +29 / +26 / +23", hp: "340–348 / 271–279 / 202–210", strikeAtk: "+32 / +30 / +28 / +24", strikeDmg: "3d12+17 / 3d10+14 / 3d6+14", strikeDmgExtreme: "3d12+26 (45)", spellDc: "40 / 36 / 33" },
+  { level: 16, levelLabel: "16", ac: "42 / 39 / 38 / 36", saves: "+33 / +30 / +28 / +25", hp: "365–373 / 291–299 / 217–225", strikeAtk: "+34 / +32 / +30 / +25", strikeDmg: "3d12+18 / 3d10+15 / 3d6+15", strikeDmgExtreme: "3d12+29 (48)", spellDc: "41 / 37 / 34" },
+  { level: 17, levelLabel: "17", ac: "43 / 40 / 39 / 37", saves: "+35 / +32 / +29 / +26", hp: "390–398 / 311–319 / 232–240", strikeAtk: "+35 / +33 / +31 / +27", strikeDmg: "3d12+19 / 3d10+16 / 3d6+16", strikeDmgExtreme: "3d12+31 (50)", spellDc: "43 / 38 / 35" },
+  { level: 18, levelLabel: "18", ac: "45 / 42 / 41 / 39", saves: "+36 / +33 / +30 / +27", hp: "415–423 / 331–339 / 247–255", strikeAtk: "+37 / +35 / +33 / +28", strikeDmg: "3d12+20 / 3d10+17 / 3d6+17", strikeDmgExtreme: "3d12+34 (53)", spellDc: "44 / 40 / 37" },
+  { level: 19, levelLabel: "19", ac: "46 / 43 / 42 / 40", saves: "+38 / +35 / +32 / +29", hp: "440–448 / 351–359 / 262–270", strikeAtk: "+38 / +36 / +34 / +29", strikeDmg: "4d10+20 / 4d8+17 / 4d6+14", strikeDmgExtreme: "4d12+29 (55)", spellDc: "46 / 41 / 38" },
+  { level: 20, levelLabel: "20", ac: "48 / 45 / 44 / 42", saves: "+39 / +36 / +33 / +30", hp: "465–473 / 371–379 / 277–285", strikeAtk: "+40 / +38 / +36 / +31", strikeDmg: "4d10+22 / 4d8+19 / 4d6+15", strikeDmgExtreme: "4d12+32 (58)", spellDc: "47 / 42 / 39" },
+  { level: 21, levelLabel: "21", ac: "49 / 46 / 45 / 43", saves: "+41 / +38 / +35 / +32", hp: "495–505 / 395–405 / 295–305", strikeAtk: "+41 / +39 / +37 / +32", strikeDmg: "4d10+24 / 4d8+20 / 4d6+17", strikeDmgExtreme: "4d12+34 (60)", spellDc: "48 / 44 / 41" },
+  { level: 22, levelLabel: "22", ac: "51 / 48 / 47 / 45", saves: "+43 / +39 / +36 / +33", hp: "532–544 / 424–436 / 317–329", strikeAtk: "+43 / +41 / +39 / +33", strikeDmg: "4d10+26 / 4d8+22 / 4d6+18", strikeDmgExtreme: "4d12+37 (63)", spellDc: "50 / 45 / 42" },
+  { level: 23, levelLabel: "23", ac: "52 / 49 / 48 / 46", saves: "+44 / +40 / +37 / +34", hp: "569–581 / 454–466 / 339–351", strikeAtk: "+44 / +42 / +40 / +35", strikeDmg: "4d12+24 / 4d10+20 / 4d6+19", strikeDmgExtreme: "4d12+39 (65)", spellDc: "51 / 46 / 43" },
+  { level: 24, levelLabel: "24", ac: "54 / 51 / 50 / 48", saves: "+46 / +42 / +38 / +36", hp: "617–633 / 492–508 / 367–383", strikeAtk: "+46 / +44 / +42 / +36", strikeDmg: "4d12+26 / 4d10+22 / 4d6+21", strikeDmgExtreme: "4d12+42 (68)", spellDc: "52 / 48 / 45" }
 ];
 
 export const TRAVEL_SPEED_TABLE = [
