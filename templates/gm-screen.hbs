@@ -366,9 +366,9 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- TAB 2: COMBAT, STEALTH, INVISIBILITY, MOUNTED, FLYING & SWIMMING    -->
+    <!-- TAB 2: ENCOUNTERS (COMBAT, TACTICS, STEALTH, MOVEMENT & HAZARDS)    -->
     <!-- =================================================================== -->
-    <section class="pf2e-gs-stack" data-gs-panel="combat" style="display:none;">
+    <section class="pf2e-gs-stack" data-gs-panel="encounters" style="display:none;">
 
       <!-- Common Combat Actions (Full-Width Table) -->
       <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'combat-actions')}}is-user-hidden{{/if}}"
@@ -623,11 +623,30 @@
           </div>
         </div>
 
+        <!-- Hazards & Haunts -->
+        <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'hazards-haunts')}}is-user-hidden{{/if}}"
+          data-gs-card="hazards-haunts"
+          data-gs-keywords="hazard hazards haunt haunts trap traps simple complex disable thievery religion stealth initiative routine hardness">
+          <div class="pf2e-gs-card-head">
+            <h4><i class="fa-solid fa-skull-crossbones"></i> Hazards &amp; Haunts (Simple &amp; Complex)</h4>
+            <div class="pf2e-gs-card-head-right">
+              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+            </div>
+          </div>
+          <div class="pf2e-gs-card-body">
+            <ul class="pf2e-gs-bullets">
+              {{#each hazardsHauntsRules}}
+              <li data-gs-row="1"><strong>{{this.label}}:</strong> {{this.text}}</li>
+              {{/each}}
+            </ul>
+          </div>
+        </div>
+
       </div>
     </section>
 
     <!-- =================================================================== -->
-    <!-- TAB 3: AFFLICTIONS, POISONS, DISEASES, CURSES, DRUGS & HAZARDS      -->
+    <!-- TAB 3: AFFLICTIONS (POISONS, DISEASES, CURSES & DRUGS / ALCOHOL)    -->
     <!-- =================================================================== -->
     <section class="pf2e-gs-stack" data-gs-panel="afflictions" style="display:none;">
 
@@ -745,25 +764,6 @@
                 {{/each}}
               </tbody>
             </table>
-          </div>
-        </div>
-
-        <!-- Hazards & Haunts -->
-        <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'hazards-haunts')}}is-user-hidden{{/if}}"
-          data-gs-card="hazards-haunts"
-          data-gs-keywords="hazard hazards haunt haunts trap traps simple complex disable thievery religion stealth initiative routine hardness">
-          <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-skull-crossbones"></i> Hazards &amp; Haunts (Simple &amp; Complex)</h4>
-            <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
-            </div>
-          </div>
-          <div class="pf2e-gs-card-body">
-            <ul class="pf2e-gs-bullets">
-              {{#each hazardsHauntsRules}}
-              <li data-gs-row="1"><strong>{{this.label}}:</strong> {{this.text}}</li>
-              {{/each}}
-            </ul>
           </div>
         </div>
 
@@ -1039,90 +1039,114 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- TAB 5: SKILLS, TREAT WOUNDS, EARN INCOME, RECALL KNOWLEDGE, SOCIAL  -->
+    <!-- TAB 5: EXPLORATION & DOWNTIME (LIGHT, OBJECTS, TRAVEL, SKILLS...)   -->
     <!-- =================================================================== -->
-    <section class="pf2e-gs-stack" data-gs-panel="skills" style="display:none;">
+    <section class="pf2e-gs-stack" data-gs-panel="exploration" style="display:none;">
 
-      <!-- Balanced 2-Column Masonry (Eliminates Previous Void Under Earn Income!) -->
+      <!-- Exploration Activities (Full-Width Table) -->
+      <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'exploration-activities')}}is-user-hidden{{/if}}"
+        data-gs-card="exploration-activities"
+        data-gs-keywords="exploration activities avoid notice defend detect magic follow the expert hustle investigate repeat a spell scout search">
+        <div class="pf2e-gs-card-head">
+          <h4><i class="fa-solid fa-compass"></i> Exploration Activities</h4>
+          <div class="pf2e-gs-card-head-right">
+            <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+          </div>
+        </div>
+        <div class="pf2e-gs-card-body">
+          <table class="pf2e-gs-table">
+            <thead>
+              <tr>
+                <th>Activity</th>
+                <th class="is-num">Speed</th>
+                <th>Effect</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{#each explorationActivities}}
+              <tr data-gs-row="1">
+                <td><strong>{{this.name}}</strong></td>
+                <td class="is-num">{{this.speed}}</td>
+                <td>{{this.summary}}</td>
+              </tr>
+              {{/each}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Balanced 2-Column Masonry for Exploration, Environment, Skills & Downtime -->
       <div class="pf2e-gs-masonry">
 
-        <!-- Earn Income (Full 0–20 + Crit Table) -->
-        <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'earn-income')}}is-user-hidden{{/if}}"
-          data-gs-card="earn-income" data-gs-keywords="earn income downtime money gp sp cp gold per day table">
+        <!-- Light, Vision & Senses -->
+        <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'light-vision')}}is-user-hidden{{/if}}"
+          data-gs-card="light-vision"
+          data-gs-keywords="light dim darkness vision darkvision low-light torch lantern senses precise imprecise vague tremorsense">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-coins"></i> Earn Income (Per Day)</h4>
+            <h4><i class="fa-solid fa-lightbulb"></i> Light, Vision &amp; Senses</h4>
             <div class="pf2e-gs-card-head-right">
               <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
-              <span class="pf2e-gs-subhint">Lv {{focusLevel}} · Crit = Task Lv +1</span>
+            </div>
+          </div>
+          <div class="pf2e-gs-card-body">
+            <ul class="pf2e-gs-bullets">
+              {{#each lightVisionRules}}
+              <li data-gs-row="1"><strong>{{this.label}}:</strong> {{this.text}}</li>
+              {{/each}}
+            </ul>
+          </div>
+        </div>
+
+        <!-- Object Hardness, Doors & Environment -->
+        <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'objects-environment')}}is-user-hidden{{/if}}"
+          data-gs-card="objects-environment"
+          data-gs-keywords="hardness hp broken threshold door force open wood stone iron temperature cold heat bulk encumbrance">
+          <div class="pf2e-gs-card-head">
+            <h4><i class="fa-solid fa-door-closed"></i> Object Hardness, Doors &amp; Environment</h4>
+            <div class="pf2e-gs-card-head-right">
+              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+            </div>
+          </div>
+          <div class="pf2e-gs-card-body">
+            <ul class="pf2e-gs-bullets">
+              {{#each objectsEnvironmentRules}}
+              <li data-gs-row="1"><strong>{{this.label}}:</strong> {{this.text}}</li>
+              {{/each}}
+            </ul>
+          </div>
+        </div>
+
+        <!-- Overland Travel Speed -->
+        <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'travel-speed')}}is-user-hidden{{/if}}"
+          data-gs-card="travel-speed" data-gs-keywords="travel speed miles per hour day overland movement">
+          <div class="pf2e-gs-card-head">
+            <h4><i class="fa-solid fa-route"></i> Overland Travel Speed</h4>
+            <div class="pf2e-gs-card-head-right">
+              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-subhint">8 hrs/day (½ difficult terrain)</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
             <table class="pf2e-gs-table">
               <thead>
                 <tr>
-                  <th class="is-num">Lv</th>
-                  <th class="is-num">DC</th>
-                  <th>Fail</th>
-                  <th>Trained</th>
-                  <th>Expert</th>
-                  <th>Master</th>
-                  <th>Legend.</th>
+                  <th>Speed</th>
+                  <th class="is-num">Per Min</th>
+                  <th class="is-num">Per Hour</th>
+                  <th class="is-num">Per Day (8h)</th>
                 </tr>
               </thead>
               <tbody>
-                {{#each earnIncomeRows}}
-                <tr data-gs-row="1"
-                  class="{{#if this.isActive}}is-active-level{{else}}{{#if this.isNearby}}is-nearby-level{{/if}}{{/if}}">
-                  <td class="is-num is-clickable-lvl" data-gs-action="set-level" data-level="{{this.clickLevel}}">
-                    {{this.label}}</td>
-                  <td class="is-num is-dc">{{this.dc}}</td>
-                  <td>{{this.failed}}</td>
-                  <td>{{this.trained}}</td>
-                  <td>{{this.expert}}</td>
-                  <td>{{this.master}}</td>
-                  <td>{{this.legendary}}</td>
+                {{#each travelSpeedRows}}
+                <tr data-gs-row="1">
+                  <td><strong>{{this.speed}}</strong></td>
+                  <td class="is-num">{{this.perMin}}</td>
+                  <td class="is-num">{{this.perHour}}</td>
+                  <td class="is-num is-dc">{{this.perDay}}</td>
                 </tr>
                 {{/each}}
               </tbody>
             </table>
-          </div>
-        </div>
-
-        <!-- NPC Attitudes & Social Checks -->
-        <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'social-attitudes')}}is-user-hidden{{/if}}"
-          data-gs-card="social-attitudes"
-          data-gs-keywords="npc attitude helpful friendly indifferent unfriendly hostile make an impression request coerce lie diplomacy intimidation deception">
-          <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-comments"></i> NPC Attitudes &amp; Social Checks</h4>
-            <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
-            </div>
-          </div>
-          <div class="pf2e-gs-card-body">
-            <ul class="pf2e-gs-bullets">
-              {{#each socialAttitudeRules}}
-              <li data-gs-row="1"><strong>{{this.label}}:</strong> {{this.text}}</li>
-              {{/each}}
-            </ul>
-          </div>
-        </div>
-
-        <!-- Crafting, Identify Magic & Retraining -->
-        <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'downtime-niche')}}is-user-hidden{{/if}}"
-          data-gs-card="downtime-niche"
-          data-gs-keywords="craft crafting formula identify magic retrain retraining subsist downtime">
-          <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-hammer"></i> Crafting, Identify Magic &amp; Retraining</h4>
-            <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
-            </div>
-          </div>
-          <div class="pf2e-gs-card-body">
-            <ul class="pf2e-gs-bullets">
-              {{#each downtimeNicheRules}}
-              <li data-gs-row="1"><strong>{{this.label}}:</strong> {{this.text}}</li>
-              {{/each}}
-            </ul>
           </div>
         </div>
 
@@ -1202,6 +1226,86 @@
           </div>
         </div>
 
+        <!-- NPC Attitudes & Social Checks -->
+        <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'social-attitudes')}}is-user-hidden{{/if}}"
+          data-gs-card="social-attitudes"
+          data-gs-keywords="npc attitude helpful friendly indifferent unfriendly hostile make an impression request coerce lie diplomacy intimidation deception">
+          <div class="pf2e-gs-card-head">
+            <h4><i class="fa-solid fa-comments"></i> NPC Attitudes &amp; Social Checks</h4>
+            <div class="pf2e-gs-card-head-right">
+              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+            </div>
+          </div>
+          <div class="pf2e-gs-card-body">
+            <ul class="pf2e-gs-bullets">
+              {{#each socialAttitudeRules}}
+              <li data-gs-row="1"><strong>{{this.label}}:</strong> {{this.text}}</li>
+              {{/each}}
+            </ul>
+          </div>
+        </div>
+
+        <!-- Earn Income (Full 0–20 + Crit Table) -->
+        <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'earn-income')}}is-user-hidden{{/if}}"
+          data-gs-card="earn-income" data-gs-keywords="earn income downtime money gp sp cp gold per day table">
+          <div class="pf2e-gs-card-head">
+            <h4><i class="fa-solid fa-coins"></i> Earn Income (Per Day)</h4>
+            <div class="pf2e-gs-card-head-right">
+              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-subhint">Lv {{focusLevel}} · Crit = Task Lv +1</span>
+            </div>
+          </div>
+          <div class="pf2e-gs-card-body">
+            <table class="pf2e-gs-table">
+              <thead>
+                <tr>
+                  <th class="is-num">Lv</th>
+                  <th class="is-num">DC</th>
+                  <th>Fail</th>
+                  <th>Trained</th>
+                  <th>Expert</th>
+                  <th>Master</th>
+                  <th>Legend.</th>
+                </tr>
+              </thead>
+              <tbody>
+                {{#each earnIncomeRows}}
+                <tr data-gs-row="1"
+                  class="{{#if this.isActive}}is-active-level{{else}}{{#if this.isNearby}}is-nearby-level{{/if}}{{/if}}">
+                  <td class="is-num is-clickable-lvl" data-gs-action="set-level" data-level="{{this.clickLevel}}">
+                    {{this.label}}</td>
+                  <td class="is-num is-dc">{{this.dc}}</td>
+                  <td>{{this.failed}}</td>
+                  <td>{{this.trained}}</td>
+                  <td>{{this.expert}}</td>
+                  <td>{{this.master}}</td>
+                  <td>{{this.legendary}}</td>
+                </tr>
+                {{/each}}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Crafting, Identify Magic & Retraining -->
+        <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'downtime-niche')}}is-user-hidden{{/if}}"
+          data-gs-card="downtime-niche"
+          data-gs-keywords="craft crafting formula identify magic retrain retraining subsist downtime">
+          <div class="pf2e-gs-card-head">
+            <h4><i class="fa-solid fa-hammer"></i> Crafting, Identify Magic &amp; Retraining</h4>
+            <div class="pf2e-gs-card-head-right">
+              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+            </div>
+          </div>
+          <div class="pf2e-gs-card-body">
+            <ul class="pf2e-gs-bullets">
+              {{#each downtimeNicheRules}}
+              <li data-gs-row="1"><strong>{{this.label}}:</strong> {{this.text}}</li>
+              {{/each}}
+            </ul>
+          </div>
+        </div>
+
         <!-- Spell Rank DCs & Learn a Spell -->
         <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'spell-rank-dcs')}}is-user-hidden{{/if}}"
           data-gs-card="spell-rank-dcs" data-gs-keywords="learn a spell identify magic spell rank dc cost gp">
@@ -1273,38 +1377,6 @@
         </div>
 
       </div>
-
-      <!-- Exploration Activities (Full-Width Table) -->
-      <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'exploration-activities')}}is-user-hidden{{/if}}"
-        data-gs-card="exploration-activities"
-        data-gs-keywords="exploration activities avoid notice defend detect magic follow the expert hustle investigate repeat a spell scout search">
-        <div class="pf2e-gs-card-head">
-          <h4><i class="fa-solid fa-compass"></i> Exploration Activities</h4>
-          <div class="pf2e-gs-card-head-right">
-            <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
-          </div>
-        </div>
-        <div class="pf2e-gs-card-body">
-          <table class="pf2e-gs-table">
-            <thead>
-              <tr>
-                <th>Activity</th>
-                <th class="is-num">Speed</th>
-                <th>Effect</th>
-              </tr>
-            </thead>
-            <tbody>
-              {{#each explorationActivities}}
-              <tr data-gs-row="1">
-                <td><strong>{{this.name}}</strong></td>
-                <td class="is-num">{{this.speed}}</td>
-                <td>{{this.summary}}</td>
-              </tr>
-              {{/each}}
-            </tbody>
-          </table>
-        </div>
-      </div>
     </section>
 
     <!-- =================================================================== -->
@@ -1343,9 +1415,9 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- TAB 7: ENCOUNTER BUILDER, TREASURE, TRAVEL, LIGHT & ENVIRONMENT     -->
+    <!-- TAB 7: GM TABLES (ENCOUNTER XP, CREATURE SCALING & TREASURE)        -->
     <!-- =================================================================== -->
-    <section class="pf2e-gs-stack" data-gs-panel="encounters" style="display:none;">
+    <section class="pf2e-gs-stack" data-gs-panel="gm-tables" style="display:none;">
 
       <!-- Interactive Encounter XP Builder (Full-Width) -->
       <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'encounter-builder')}}is-user-hidden{{/if}}"
@@ -1455,6 +1527,38 @@
               </tbody>
             </table>
           </div>
+        </div>
+      </div>
+
+      <!-- Accomplishment XP Awards (Full-Width) -->
+      <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'accomplishment-xp')}}is-user-hidden{{/if}}"
+        data-gs-card="accomplishment-xp"
+        data-gs-keywords="accomplishment xp award minor moderate major story milestone">
+        <div class="pf2e-gs-card-head">
+          <h4><i class="fa-solid fa-award"></i> Accomplishment XP Awards</h4>
+          <div class="pf2e-gs-card-head-right">
+            <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+          </div>
+        </div>
+        <div class="pf2e-gs-card-body">
+          <table class="pf2e-gs-table">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th class="is-num">XP</th>
+                <th>Examples</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{#each accomplishmentXp}}
+              <tr data-gs-row="1">
+                <td><strong>{{this.type}}</strong></td>
+                <td class="is-num is-dc">{{this.xp}}</td>
+                <td>{{this.note}}</td>
+              </tr>
+              {{/each}}
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -1641,115 +1745,6 @@
             <div data-gs-row="1"><strong>Starting Above Level 1:</strong> Each new PC takes either the listed <em>Permanent Items + Currency</em> (items may be lower level) or the <em>Lump Sum</em> (spend on any items up to PC Level − 1; no single item &gt; half the Lump Sum).</div>
           </div>
         </div>
-      </div>
-
-      <!-- Balanced 2-Column Masonry for Travel, Accomplishment XP, Light/Vision & Environment -->
-      <div class="pf2e-gs-masonry">
-
-        <!-- Overland Travel Speed -->
-        <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'travel-speed')}}is-user-hidden{{/if}}"
-          data-gs-card="travel-speed" data-gs-keywords="travel speed miles per hour day overland movement">
-          <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-route"></i> Overland Travel Speed</h4>
-            <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
-              <span class="pf2e-gs-subhint">8 hrs/day (½ difficult terrain)</span>
-            </div>
-          </div>
-          <div class="pf2e-gs-card-body">
-            <table class="pf2e-gs-table">
-              <thead>
-                <tr>
-                  <th>Speed</th>
-                  <th class="is-num">Per Min</th>
-                  <th class="is-num">Per Hour</th>
-                  <th class="is-num">Per Day (8h)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {{#each travelSpeedRows}}
-                <tr data-gs-row="1">
-                  <td><strong>{{this.speed}}</strong></td>
-                  <td class="is-num">{{this.perMin}}</td>
-                  <td class="is-num">{{this.perHour}}</td>
-                  <td class="is-num is-dc">{{this.perDay}}</td>
-                </tr>
-                {{/each}}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- Light, Vision & Senses -->
-        <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'light-vision')}}is-user-hidden{{/if}}"
-          data-gs-card="light-vision"
-          data-gs-keywords="light dim darkness vision darkvision low-light torch lantern senses precise imprecise vague tremorsense">
-          <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-lightbulb"></i> Light, Vision &amp; Senses</h4>
-            <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
-            </div>
-          </div>
-          <div class="pf2e-gs-card-body">
-            <ul class="pf2e-gs-bullets">
-              {{#each lightVisionRules}}
-              <li data-gs-row="1"><strong>{{this.label}}:</strong> {{this.text}}</li>
-              {{/each}}
-            </ul>
-          </div>
-        </div>
-
-        <!-- Accomplishment XP Awards -->
-        <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'accomplishment-xp')}}is-user-hidden{{/if}}"
-          data-gs-card="accomplishment-xp"
-          data-gs-keywords="accomplishment xp award minor moderate major story milestone">
-          <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-award"></i> Accomplishment XP Awards</h4>
-            <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
-            </div>
-          </div>
-          <div class="pf2e-gs-card-body">
-            <table class="pf2e-gs-table">
-              <thead>
-                <tr>
-                  <th>Type</th>
-                  <th class="is-num">XP</th>
-                  <th>Examples</th>
-                </tr>
-              </thead>
-              <tbody>
-                {{#each accomplishmentXp}}
-                <tr data-gs-row="1">
-                  <td><strong>{{this.type}}</strong></td>
-                  <td class="is-num is-dc">{{this.xp}}</td>
-                  <td>{{this.note}}</td>
-                </tr>
-                {{/each}}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- Object Hardness, Doors & Environment -->
-        <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'objects-environment')}}is-user-hidden{{/if}}"
-          data-gs-card="objects-environment"
-          data-gs-keywords="hardness hp broken threshold door force open wood stone iron temperature cold heat bulk encumbrance">
-          <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-door-closed"></i> Object Hardness, Doors &amp; Environment</h4>
-            <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
-            </div>
-          </div>
-          <div class="pf2e-gs-card-body">
-            <ul class="pf2e-gs-bullets">
-              {{#each objectsEnvironmentRules}}
-              <li data-gs-row="1"><strong>{{this.label}}:</strong> {{this.text}}</li>
-              {{/each}}
-            </ul>
-          </div>
-        </div>
-
       </div>
     </section>
 

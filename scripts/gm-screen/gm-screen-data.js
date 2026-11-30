@@ -11,17 +11,17 @@
 /* ------------------------------------------------------------------------- */
 
 export const GM_SCREEN_TABS = [
-  { id: "dcs", label: "DCs & Core", icon: "fa-solid fa-bullseye" },
-  { id: "combat", label: "Combat & Tactics", icon: "fa-solid fa-swords" },
-  { id: "afflictions", label: "Afflictions & Hazards", icon: "fa-solid fa-skull-crossbones" },
+  { id: "dcs", label: "Core DCs", icon: "fa-solid fa-bullseye" },
+  { id: "encounters", label: "Encounters", icon: "fa-solid fa-swords" },
+  { id: "afflictions", label: "Afflictions", icon: "fa-solid fa-skull-crossbones" },
   { id: "subsystems", label: "Subsystems", icon: "fa-solid fa-diagram-project" },
-  { id: "skills", label: "Skills & Downtime", icon: "fa-solid fa-coins" },
+  { id: "exploration", label: "Exploration & Downtime", icon: "fa-solid fa-compass" },
   { id: "conditions", label: "Conditions", icon: "fa-solid fa-biohazard" },
-  { id: "encounters", label: "Encounters & Loot", icon: "fa-solid fa-dragon" }
+  { id: "gm-tables", label: "GM Tables", icon: "fa-solid fa-table-list" }
 ];
 
 export const GM_SCREEN_CARDS = [
-  // Tab 1: DCs & Core
+  // Tab 1: Core DCs
   { id: "dc-calculator", tab: "dcs", label: "Quick DC Calculator & Simple DCs" },
   { id: "dc-by-level", tab: "dcs", label: "DC by Level (0–25)" },
   { id: "counteract", tab: "dcs", label: "Counteract Calculator & Rules" },
@@ -29,26 +29,26 @@ export const GM_SCREEN_CARDS = [
   { id: "hero-points", tab: "dcs", label: "Hero Points" },
   { id: "flat-checks", tab: "dcs", label: "Key Flat Checks & Quick Reminders" },
 
-  // Tab 2: Combat & Tactics
-  { id: "combat-actions", tab: "combat", label: "Common Combat Actions" },
-  { id: "cover", tab: "combat", label: "Cover" },
-  { id: "detection", tab: "combat", label: "Concealment & Detection States" },
-  { id: "stealth-sneaking", tab: "combat", label: "Stealth, Hide, Sneak & Seek" },
-  { id: "invisibility", tab: "combat", label: "Invisibility Rules" },
-  { id: "dying-recovery", tab: "combat", label: "Dying, Wounded & Recovery" },
-  { id: "falling-terrain", tab: "combat", label: "Falling, Terrain & Suffocation" },
-  { id: "mounted-combat", tab: "combat", label: "Mounted Combat" },
-  { id: "flying-rules", tab: "combat", label: "Flying & Aerial Combat" },
-  { id: "swimming-underwater", tab: "combat", label: "Swimming & Underwater Combat" },
-  { id: "tactical-misc", tab: "combat", label: "Delay, Ready, Shield Block & Squeezing" },
+  // Tab 2: Encounters (Combat, Tactics & Hazards)
+  { id: "combat-actions", tab: "encounters", label: "Common Combat Actions" },
+  { id: "cover", tab: "encounters", label: "Cover" },
+  { id: "detection", tab: "encounters", label: "Concealment & Detection States" },
+  { id: "stealth-sneaking", tab: "encounters", label: "Stealth, Hide, Sneak & Seek" },
+  { id: "invisibility", tab: "encounters", label: "Invisibility Rules" },
+  { id: "dying-recovery", tab: "encounters", label: "Dying, Wounded & Recovery" },
+  { id: "falling-terrain", tab: "encounters", label: "Falling, Terrain & Suffocation" },
+  { id: "mounted-combat", tab: "encounters", label: "Mounted Combat" },
+  { id: "flying-rules", tab: "encounters", label: "Flying & Aerial Combat" },
+  { id: "swimming-underwater", tab: "encounters", label: "Swimming & Underwater Combat" },
+  { id: "tactical-misc", tab: "encounters", label: "Delay, Ready, Shield Block & Squeezing" },
+  { id: "hazards-haunts", tab: "encounters", label: "Hazards & Haunts (Simple & Complex)" },
 
-  // Tab 3: Afflictions & Hazards
+  // Tab 3: Afflictions
   { id: "afflictions-core", tab: "afflictions", label: "Afflictions Core Rules (Stages & Onset)" },
   { id: "poison-rules", tab: "afflictions", label: "Poison Rules" },
   { id: "disease-rules", tab: "afflictions", label: "Disease Rules" },
   { id: "curse-rules", tab: "afflictions", label: "Curse Rules" },
   { id: "drugs-alcohol", tab: "afflictions", label: "Drugs, Alcohol & Addiction" },
-  { id: "hazards-haunts", tab: "afflictions", label: "Hazards & Haunts (Simple & Complex)" },
 
   // Tab 4: Subsystems (GM Core Chapter 4)
   { id: "subsystem-victory-points", tab: "subsystems", label: "Victory Points (Core Framework)" },
@@ -62,29 +62,29 @@ export const GM_SCREEN_CARDS = [
   { id: "subsystem-vehicles", tab: "subsystems", label: "Vehicles & Piloting" },
   { id: "subsystem-leadership", tab: "subsystems", label: "Leadership & Organizations" },
 
-  // Tab 5: Skills & Downtime
-  { id: "earn-income", tab: "skills", label: "Earn Income (Per Day)" },
-  { id: "treat-wounds", tab: "skills", label: "Treat Wounds & Repair" },
-  { id: "recall-knowledge", tab: "skills", label: "Recall Knowledge (Remaster)" },
-  { id: "spell-rank-dcs", tab: "skills", label: "Spell Rank DCs & Learn a Spell" },
-  { id: "rituals-rules", tab: "skills", label: "Rituals (Casting, DCs & Secondary Checks)" },
-  { id: "social-attitudes", tab: "skills", label: "NPC Attitudes & Social Checks" },
-  { id: "downtime-niche", tab: "skills", label: "Crafting, Identify Magic & Retraining" },
-  { id: "exploration-activities", tab: "skills", label: "Exploration Activities" },
+  // Tab 5: Exploration & Downtime
+  { id: "exploration-activities", tab: "exploration", label: "Exploration Activities" },
+  { id: "light-vision", tab: "exploration", label: "Light, Vision & Senses" },
+  { id: "objects-environment", tab: "exploration", label: "Object Hardness, Doors & Environment" },
+  { id: "travel-speed", tab: "exploration", label: "Overland Travel Speed" },
+  { id: "treat-wounds", tab: "exploration", label: "Treat Wounds & Repair" },
+  { id: "recall-knowledge", tab: "exploration", label: "Recall Knowledge (Remaster)" },
+  { id: "social-attitudes", tab: "exploration", label: "NPC Attitudes & Social Checks" },
+  { id: "earn-income", tab: "exploration", label: "Earn Income (Per Day)" },
+  { id: "downtime-niche", tab: "exploration", label: "Crafting, Identify Magic & Retraining" },
+  { id: "spell-rank-dcs", tab: "exploration", label: "Spell Rank DCs & Learn a Spell" },
+  { id: "rituals-rules", tab: "exploration", label: "Rituals (Casting, DCs & Secondary Checks)" },
 
   // Tab 6: Conditions
   { id: "conditions-list", tab: "conditions", label: "PF2e Remaster Conditions" },
 
-  // Tab 7: Encounters & Loot
-  { id: "encounter-builder", tab: "encounters", label: "Quick Encounter XP Calculator" },
-  { id: "creature-scaling", tab: "encounters", label: "Creature Scaling & Weak/Elite Adjustments" },
-  { id: "treasure-by-level", tab: "encounters", label: "Party Treasure by Level" },
-  { id: "treasure-by-encounter", tab: "encounters", label: "Treasure by Encounter (4 PCs)" },
-  { id: "treasure-new-characters", tab: "encounters", label: "Treasure for New Characters" },
-  { id: "travel-speed", tab: "encounters", label: "Overland Travel Speed" },
-  { id: "accomplishment-xp", tab: "encounters", label: "Accomplishment XP Awards" },
-  { id: "light-vision", tab: "encounters", label: "Light, Vision & Senses" },
-  { id: "objects-environment", tab: "encounters", label: "Object Hardness, Doors & Environment" }
+  // Tab 7: GM Tables (Encounter XP, Creature Scaling & Treasure)
+  { id: "encounter-builder", tab: "gm-tables", label: "Quick Encounter XP Calculator" },
+  { id: "accomplishment-xp", tab: "gm-tables", label: "Accomplishment XP Awards" },
+  { id: "creature-scaling", tab: "gm-tables", label: "Creature Scaling & Weak/Elite Adjustments" },
+  { id: "treasure-by-level", tab: "gm-tables", label: "Party Treasure by Level" },
+  { id: "treasure-by-encounter", tab: "gm-tables", label: "Treasure by Encounter (4 PCs)" },
+  { id: "treasure-new-characters", tab: "gm-tables", label: "Treasure for New Characters" }
 ];
 
 /* ------------------------------------------------------------------------- */
