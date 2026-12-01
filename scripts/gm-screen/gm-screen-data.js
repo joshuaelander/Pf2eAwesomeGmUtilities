@@ -28,6 +28,7 @@ export const GM_SCREEN_CARDS = [
   { id: "degrees-of-success", tab: "dcs", label: "Degrees of Success" },
   { id: "hero-points", tab: "dcs", label: "Hero Points" },
   { id: "flat-checks", tab: "dcs", label: "Key Flat Checks & Quick Reminders" },
+  { id: "secret-checks", tab: "dcs", label: "Secret Checks (Why & Action List)" },
 
   // Tab 2: Encounters (Combat, Tactics & Hazards)
   { id: "combat-actions", tab: "encounters", label: "Common Combat Actions" },
@@ -161,6 +162,21 @@ export const COUNTERACT_RULES = [
   { label: "Check Modifier", text: "For spells, roll d20 + Spellcasting Attribute Mod + Spellcasting Proficiency (same as Spell Attack). For items, feats, or abilities, use the listed Counteract Modifier (or specified skill/class modifier)." },
   { label: "Counteract Rank", text: "Spells use their Spell Rank (1–10). Non-spell effects (afflictions, items, hazards, creature abilities) use ⌈Level / 2⌉ (half level rounded up, min 0)." },
   { label: "Resolving", text: "Roll your Counteract Check against the Target DC, then compare your Degree of Success and Counteract Rank to the table above (a Failure still counteracts targets strictly lower than your rank)." }
+];
+
+export const SECRET_CHECK_REASONS = [
+  { label: "No Accidental Metagaming", text: "Players never have to pretend they didn't see a Natural 1 on a roll where their character would genuinely believe they succeeded (sneaking, lying, or checking a room)." },
+  { label: "Preserves Mystery & Tension", text: "Not knowing whether a corridor is truly clear—or you just rolled low to Seek—keeps traps, ambushes, illusions, and social intrigue genuinely suspenseful." },
+  { label: "Makes Critical Failures Work", text: "Actions like Recall Knowledge, Identify Magic, Sense Motive, and Decipher Writing give plausible false info on a Crit Fail, which only works when the player can't see the die." },
+  { label: "Hero Points & Fortune", text: "Players can still spend Hero Points or use Fortune abilities on secret checks they knowingly attempt (e.g. Recall Knowledge or Seek), just not on unaware rolls (e.g. hidden poison onset)." }
+];
+
+export const SECRET_CHECK_ACTIONS = [
+  { category: "Perception & Combat", names: "Seek · Sense Motive · Hide · Sneak · Targeting an Undetected Creature (DC 11 Flat Check) · Disbelieving Illusions" },
+  { category: "Knowledge & Exploration", names: "Recall Knowledge · Decipher Writing · Investigate · Search · Avoid Notice" },
+  { category: "Deception & Subterfuge", names: "Lie · Impersonate · Create Forgery · Conceal an Object · Gather Information" },
+  { category: "Magic, Alchemy & Wilds", names: "Identify Magic · Identify Alchemy · Recognize Spell (Feat) · Sense Direction · Divination Spells (Augury, Read Omens)" },
+  { category: "GM Discretion / Unaware", names: "Unnoticed Poison / Disease Onset Saves · Subtle Mental Saves · Passive Trap & Secret Door Checks · Secret Ritual Checks" }
 ];
 
 export const QUICK_CHECK_SKILLS = [

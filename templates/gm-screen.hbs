@@ -362,6 +362,42 @@
           </div>
         </div>
 
+        <!-- Secret Checks (Why & Action List) -->
+        <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'secret-checks')}}is-user-hidden{{/if}}"
+          data-gs-card="secret-checks"
+          data-gs-keywords="secret check checks blind gm roll metagaming seek sense motive hide sneak recall knowledge decipher writing investigate search avoid notice lie impersonate create forgery conceal object gather information identify magic alchemy recognize spell sense direction illusion divination augury">
+          <div class="pf2e-gs-card-head">
+            <h4><i class="fa-solid fa-user-secret"></i> Secret Checks</h4>
+            <div class="pf2e-gs-card-head-right">
+              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-subhint">GM rolls · Result hidden</span>
+            </div>
+          </div>
+          <div class="pf2e-gs-card-body">
+            <ul class="pf2e-gs-bullets">
+              {{#each secretCheckReasons}}
+              <li data-gs-row="1"><strong>{{this.label}}:</strong> {{this.text}}</li>
+              {{/each}}
+            </ul>
+            <table class="pf2e-gs-table pf2e-gs-mini-table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Secret Checks (By Name)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {{#each secretCheckActions}}
+                <tr data-gs-row="1">
+                  <td><strong>{{this.category}}</strong></td>
+                  <td>{{this.names}}</td>
+                </tr>
+                {{/each}}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
       </div>
     </section>
 
