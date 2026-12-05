@@ -1,0 +1,91 @@
+<div class="pf2e-sn-card {{#if note.collapsed}}is-collapsed{{/if}}" data-color="{{note.color}}" data-note-id="{{note.id}}">
+  {{!-- Spacious Unobstructed Drag Bar (entire middle is open grab space) --}}
+  <header class="pf2e-sn-header" title="{{localize "PF2E_AWESOME_GM.StickyNotes.HeaderDragHint"}}">
+    <button
+      type="button"
+      class="pf2e-sn-color-dot"
+      data-sn-action="cycle-color"
+      title="{{localize "PF2E_AWESOME_GM.StickyNotes.ColorTooltip"}} ({{note.colorLabel}})"
+    ></button>
+
+    <div class="pf2e-sn-drag-zone">
+      <i class="fa-solid fa-grip-vertical pf2e-sn-drag-grip"></i>
+      <span class="pf2e-sn-drag-title">{{note.title}}</span>
+      <span class="pf2e-sn-drag-time">{{note.createdTimeLabel}}</span>
+    </div>
+
+    <div class="pf2e-sn-header-btns">
+      <button type="button" class="pf2e-sn-icon-btn" data-sn-action="toggle-notes-menu" title="{{localize "PF2E_AWESOME_GM.StickyNotes.NotesMenu"}}">
+        <i class="fa-solid fa-list-ul"></i>
+      </button>
+      <button type="button" class="pf2e-sn-icon-btn" data-sn-action="toggle-collapse" title="{{#if note.collapsed}}{{localize "PF2E_AWESOME_GM.StickyNotes.Expand"}}{{else}}{{localize "PF2E_AWESOME_GM.StickyNotes.Collapse"}}{{/if}}">
+        <i class="fa-solid {{#if note.collapsed}}fa-chevron-down{{else}}fa-minus{{/if}}"></i>
+      </button>
+      <button type="button" class="pf2e-sn-icon-btn is-close" data-sn-action="close-note" title="{{localize "PF2E_AWESOME_GM.StickyNotes.CloseNote"}}">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    {{!-- Saved Notes & Session Journal Quick Popover --}}
+    <div class="pf2e-sn-popover is-hidden"></div>
+  </header>
+
+  {{!-- Note Paper (Inline Editable Title + Auto-Saving Body + Drop Target) --}}
+  <div class="pf2e-sn-body">
+    <div class="pf2e-sn-title-row">
+      <input
+        type="text"
+        class="pf2e-sn-title-input"
+        value="{{note.title}}"
+        placeholder="{{localize "PF2E_AWESOME_GM.StickyNotes.TitlePlaceholder"}}"
+        maxlength="60"
+        spellcheck="false"
+      />
+      <span class="pf2e-sn-save-state" title="{{localize "PF2E_AWESOME_GM.StickyNotes.Saved"}}">✓</span>
+    </div>
+
+    <textarea
+      class="pf2e-sn-textarea"
+      placeholder="{{localize "PF2E_AWESOME_GM.StickyNotes.BodyPlaceholder"}}"
+      spellcheck="true"
+    >{{note.content}}</textarea>
+
+    <div class="pf2e-sn-drop-overlay" aria-hidden="true">
+      <i class="fa-solid fa-link"></i>
+      <span>{{localize "PF2E_AWESOME_GM.StickyNotes.DropHint"}}</span>
+    </div>
+  </div>
+
+  {{!-- Compact Utility Footer --}}
+  <footer class="pf2e-sn-footer">
+    <div class="pf2e-sn-footer-left">
+      <button type="button" class="pf2e-sn-tool-btn" data-sn-action="insert-stamp" title="{{localize "PF2E_AWESOME_GM.StickyNotes.StampTooltip"}}">
+        <i class="fa-solid fa-clock"></i>
+        <span>{{localize "PF2E_AWESOME_GM.StickyNotes.Stamp"}}</span>
+      </button>
+
+      <div class="pf2e-sn-opacity-wrap" title="{{localize "PF2E_AWESOME_GM.StickyNotes.OpacityTooltip"}}">
+        <i class="fa-solid fa-circle-half-stroke"></i>
+        <input
+          type="range"
+          class="pf2e-sn-opacity-slider"
+          min="40"
+          max="100"
+          step="5"
+          value="{{note.opacity}}"
+          title="Opacity: {{note.opacity}}%"
+        />
+        <span class="pf2e-sn-opacity-val">{{note.opacity}}%</span>
+      </div>
+    </div>
+
+    <div class="pf2e-sn-footer-right">
+      <button type="button" class="pf2e-sn-archive-btn" data-sn-action="archive-journal" title="{{localize "PF2E_AWESOME_GM.StickyNotes.ArchiveTooltip"}}">
+        <i class="fa-solid fa-book-medical"></i>
+        <span>{{localize "PF2E_AWESOME_GM.StickyNotes.ToJournal"}}</span>
+      </button>
+    </div>
+
+    <div class="pf2e-sn-resize-handle" title="{{localize "PF2E_AWESOME_GM.StickyNotes.ResizeHint"}}"></div>
+  </footer>
+</div>

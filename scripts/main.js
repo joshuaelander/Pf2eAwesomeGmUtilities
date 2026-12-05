@@ -24,6 +24,8 @@ import {
   GM_SCREEN_MACRO_ICON,
   FILE_BROWSER_MACRO_NAME,
   FILE_BROWSER_MACRO_ICON,
+  STICKY_NOTES_MACRO_NAME,
+  STICKY_NOTES_MACRO_ICON,
   MACRO_FOLDER_NAME,
   MACRO_FOLDER_COLOR,
   GM_UTILITIES_MENU_ICON,
@@ -52,6 +54,11 @@ import {
 } from "./character/level-planner-engine.js";
 import { GmScreenApp } from "./gm-screen/gm-screen-app.js";
 import { FileBrowserApp } from "./tools/file-browser.js";
+import {
+  stickyNotesManager,
+  STICKY_NOTE_SETTING_KEY,
+  KEEP_AFTER_ARCHIVE_SETTING_KEY
+} from "./tools/sticky-notes.js";
 import { isUserGM, resolveHtmlRoot } from "./utils.js";
 
 let soundPadInstance = null;
@@ -513,6 +520,30 @@ function registerSettings() {
     }
   });
 
+  // Floating GM Sticky Notes (Hidden World Setting, Strictly GM-Only)
+  game.settings.register(MODULE_ID, STICKY_NOTE_SETTING_KEY, {
+    name: "GM Sticky Notes",
+    hint: "Saved floating GM sticky notes and target Session Notes journal preferences.",
+    scope: "world",
+    config: false,
+    type: Object,
+    default: {
+      notes: [],
+      targetJournalId: "",
+      defaultOpacity: 95
+    }
+  });
+
+  // Keep Sticky Notes Open After Sending to Journal (GM-Only World Setting, Default OFF)
+  game.settings.register(MODULE_ID, KEEP_AFTER_ARCHIVE_SETTING_KEY, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.StickyNotesKeepAfterArchive.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.StickyNotesKeepAfterArchive.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: false
+  });
+
   // Level 1-20 Build Planner & Guided Level-Up (Opt-In World Setting, Default OFF)
   game.settings.register(MODULE_ID, "enableLevelPlanner", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Name"),
@@ -575,6 +606,12 @@ function injectSettingsSectionHeaders(html) {
       title: "Scene Links & Map Pins",
       gmOnly: true,
       keys: ["sceneLinkDefaultAction", "sceneLinkDefaultIcon", "sceneLinkSingleClick"]
+    },
+    {
+      id: "pf2e-gm-hdr-stickynotes",
+      title: "GM Sticky Notes",
+      gmOnly: true,
+      keys: [KEEP_AFTER_ARCHIVE_SETTING_KEY]
     },
     {
       id: "pf2e-gm-hdr-macros",
@@ -734,6 +771,21 @@ function registerKeybindings() {
     restricted: true,
     precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL
   });
+
+  game.keybindings.register(MODULE_ID, "toggleStickyNotes", {
+    name: "New GM Sticky Note (GM Only)",
+    hint: "Quickly pop open a new floating GM Sticky Note mid-session or mid-combat.",
+    editable: [
+      { key: "KeyN", modifiers: ["Shift"] }
+    ],
+    onDown: () => {
+      if (!game.user?.isGM) return false;
+      stickyNotesManager.createNote();
+      return true;
+    },
+    restricted: true,
+    precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL
+  });
 }
 
 function countVisibleTrackers(isGM) {
@@ -847,6 +899,14 @@ const SCENE_CONTROL_TOOLS = {
     button: true,
     onClick: () => JournalTemplateDialog.open()
   },
+  stickyNotes: {
+    name: "pf2e-sticky-notes",
+    title: "New GM Sticky Note (Shift+N)",
+    icon: "fa-solid fa-note-sticky",
+    visible: true,
+    button: true,
+    onClick: () => stickyNotesManager.createNote()
+  },
   fileBrowser: {
     name: "pf2e-file-browser",
     title: "Quick File Browser & Uploader",
@@ -940,7 +1000,7 @@ function registerSceneControls(controls) {
   const plannerEnabled = isLevelPlannerEnabled();
   const T = SCENE_CONTROL_TOOLS;
   const activeTools = (isGM
-    ? [selectTokensTool, T.gmScreen, T.soundPad, T.sceneSwitcher, T.placeParty, T.placeSceneLink, T.journalStyler, T.fileBrowser, T.resourceTracker, T.resourceWidget, T.characterChecker, ...(plannerEnabled ? [T.levelPlanner] : []), ...(perfEnabled ? [T.performanceMonitor] : []), T.panicStop]
+    ? [selectTokensTool, T.gmScreen, T.soundPad, T.sceneSwitcher, T.placeParty, T.placeSceneLink, T.journalStyler, T.stickyNotes, T.fileBrowser, T.resourceTracker, T.resourceWidget, T.characterChecker, ...(plannerEnabled ? [T.levelPlanner] : []), ...(perfEnabled ? [T.performanceMonitor] : []), T.panicStop]
     : [selectTokensTool, T.resourceWidget, ...(plannerEnabled ? [T.levelPlanner] : [])]
   ).map((tool, index) => ({ ...tool, order: index }));
 
@@ -1066,6 +1126,11 @@ const DESIRED_MACROS = [
     name: FILE_BROWSER_MACRO_NAME,
     icon: FILE_BROWSER_MACRO_ICON,
     command: `game.pf2eAwesomeGmUtilities.fileBrowser.toggle();`
+  },
+  {
+    name: STICKY_NOTES_MACRO_NAME,
+    icon: STICKY_NOTES_MACRO_ICON,
+    command: `game.pf2eAwesomeGmUtilities.stickyNotes.createNote();`
   }
 ];
 
@@ -1314,6 +1379,15 @@ Hooks.once("ready", async () => {
       render: (options = { force: true }) => getFileBrowser().render(options)
     };
 
+    game.pf2eAwesomeGmUtilities.stickyNotes = {
+      manager: stickyNotesManager,
+      toggle: () => stickyNotesManager.createNote(),
+      createNote: (opts) => stickyNotesManager.createNote(opts),
+      openNote: (id) => stickyNotesManager.openNote(id),
+      hideAll: () => stickyNotesManager.hideAllOpen(),
+      openJournal: () => stickyNotesManager.openTargetJournalSheet()
+    };
+
     game.pf2eAwesomeGmUtilities.performanceMonitor = {
       engine: performanceMonitor,
       get app() { return getPerformanceMonitor(); },
@@ -1349,6 +1423,15 @@ Hooks.once("ready", async () => {
     }
   } catch (err) {
     console.warn("PF2e Awesome GM Utilities | Failed to auto-render resource widget:", err);
+  }
+
+  // Restore any GM Sticky Notes left open on screen (zero overhead when empty; GM-only)
+  if (game.user?.isGM) {
+    try {
+      stickyNotesManager.restoreOpenNotes();
+    } catch (err) {
+      console.warn("PF2e Awesome GM Utilities | Failed to restore GM sticky notes:", err);
+    }
   }
 
   // Run macro sync on active GM only (prevents multi-GM duplicate creation races)

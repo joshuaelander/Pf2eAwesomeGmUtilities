@@ -35,6 +35,9 @@ export const GM_SCREEN_MACRO_ICON = "icons/svg/aura.svg";
 export const FILE_BROWSER_MACRO_NAME = "PF2e Quick File Browser";
 export const FILE_BROWSER_MACRO_ICON = "icons/svg/chest.svg";
 
+export const STICKY_NOTES_MACRO_NAME = "PF2e GM Sticky Notes";
+export const STICKY_NOTES_MACRO_ICON = "icons/svg/book.svg";
+
 export const MACRO_FOLDER_NAME = "PF2e Awesome GM Utilities";
 export const MACRO_FOLDER_COLOR = "#7a0b0b";
 

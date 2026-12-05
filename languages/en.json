@@ -229,6 +229,25 @@
     "FileBrowser": {
       "Title": "Quick File Browser"
     },
+    "StickyNotes": {
+      "Title": "GM Sticky Notes",
+      "HeaderDragHint": "Drag anywhere on bar to move · Double-click to collapse",
+      "ColorTooltip": "Cycle sticky note accent color",
+      "TitlePlaceholder": "Note title...",
+      "Saved": "Saved",
+      "NotesMenu": "Open Sticky Notes & Session Journal",
+      "Collapse": "Collapse Sticky Note",
+      "Expand": "Expand Sticky Note",
+      "CloseNote": "Close / Discard Sticky Note",
+      "BodyPlaceholder": "Quick GM notes... Drop Actors, Items, Scenes, or Journals here for @UUID links.",
+      "DropHint": "Drop to insert @UUID link",
+      "Stamp": "Stamp",
+      "StampTooltip": "Insert timestamp (or active Combat Round & Turn) at cursor",
+      "OpacityTooltip": "Adjust sticky note opacity",
+      "ToJournal": "Journal",
+      "ArchiveTooltip": "Send note to Journal by date & remove sticky note (Shift+Click for instant send)",
+      "ResizeHint": "Drag to resize"
+    },
     "Settings": {
       "AutoStopOtherMusic": {
         "Name": "Auto-Stop Other Music Tracks",
@@ -260,7 +279,7 @@
       },
       "SoundPadHotbarMacro": {
         "Name": "Auto-Sync GM Utilities Macros",
-        "Hint": "Automatically creates handy macros in the Macro Directory for GM Utilities (Sound Pad, Scene Switcher, Resource Tracker, GM Screen, Character Checker, File Browser, and enabled optional tools)."
+        "Hint": "Automatically creates handy macros in the Macro Directory for GM Utilities (Sound Pad, Scene Switcher, Resource Tracker, GM Screen, Character Checker, Sticky Notes, File Browser, and enabled optional tools)."
       },
       "SceneLinkDefaultAction": {
         "Name": "Scene Link Default Action",
@@ -293,6 +312,10 @@
       "EnableLevelPlanner": {
         "Name": "Enable Level 1-20 Build Planner & Guided Level-Up (Opt-In)",
         "Hint": "Enables a lightweight PF2e Level 1-20 Build Planner and 1-click Guided Level-Up Assistant for GMs and players (on Character Sheets, the Character Completeness Checker, and the Utilities menu). Reads schedules directly from live PF2e class items and integrates with PF2e's native Compendium Browser. Default OFF (zero overhead when disabled)."
+      },
+      "StickyNotesKeepAfterArchive": {
+        "Name": "Keep Sticky Notes Open After Sending to Journal",
+        "Hint": "By default, sending a GM Sticky Note to a Journal archives it and immediately removes the sticky note from your screen. Enable this to keep the sticky note open after sending."
       }
     }
   }
