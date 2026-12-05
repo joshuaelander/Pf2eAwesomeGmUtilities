@@ -385,6 +385,10 @@
         "Token": "Use Token (Default — Fastest)",
         "Portrait": "Use Portrait",
         "PcPortrait": "Portrait for PCs Only"
+      },
+      "CombatDockBgOpacity": {
+        "Name": "Combat Dock: Background Opacity (%)",
+        "Hint": "Adjust the outer backdrop opacity behind the Combat Dock (0% = fully see-through so portrait cards and buttons float directly over the map; 95% = solid dark panel)."
       }
     }
   }

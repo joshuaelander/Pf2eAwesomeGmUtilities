@@ -72,14 +72,74 @@
   align-items: stretch;
   width: 100%;
   max-width: 100%;
-  background: var(--pf2e-gm-bg-overlay);
-  border: 1px solid var(--pf2e-gm-border-window);
-  border-top: 2px solid var(--pf2e-gm-red-accent);
+  background: rgba(var(--pf2e-gm-bg-window-rgb), var(--cd-bg-alpha, 0.95));
+  border: 1px solid rgba(var(--pf2e-gm-cream-rgb), calc(0.28 * var(--cd-bg-alpha, 0.95)));
+  border-top: 2px solid rgba(var(--pf2e-gm-red-rgb), calc(0.85 * var(--cd-bg-alpha, 0.95)));
   border-radius: 7px;
-  box-shadow: var(--pf2e-gm-shadow-hud);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, calc(0.85 * var(--cd-bg-alpha, 0.95))),
+              0 0 0 1px rgba(var(--pf2e-gm-red-dark-rgb), calc(0.5 * var(--cd-bg-alpha, 0.95)));
   color: var(--pf2e-gm-text-primary);
   pointer-events: auto;
   overflow: visible;
+}
+
+/* Fully See-Through / Floating Cards & Controls Mode (Bg Opacity = 0%) */
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-dock {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-rail,
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-track-wrap,
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-track,
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-mini-bar {
+  background: transparent;
+  border-color: transparent;
+  pointer-events: none;
+}
+
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-card,
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-ctrl-btn,
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-next-btn,
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-round-badge,
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-scroll-btn,
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-mini-btn,
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-round-pill,
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-mini-turn,
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-empty {
+  pointer-events: auto;
+}
+
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-track {
+  padding: 8px 6px 10px 6px;
+}
+
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-card:not(.is-active) {
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(0, 0, 0, 0.65);
+}
+
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-ctrl-btn,
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-next-btn,
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-round-badge,
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-mini-btn,
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-round-pill {
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.85);
+}
+
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-mini-turn {
+  background: rgba(var(--pf2e-gm-bg-window-rgb), 0.78);
+  padding: 3px 9px;
+  border-radius: 5px;
+  border: 1px solid rgba(var(--pf2e-gm-cream-rgb), 0.22);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.85);
+}
+
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-empty {
+  background: rgba(var(--pf2e-gm-bg-window-rgb), 0.78);
+  border-radius: 5px;
+  border: 1px solid rgba(var(--pf2e-gm-cream-rgb), 0.2);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -168,16 +228,16 @@
   justify-content: center;
   gap: 4px;
   padding: 5px 6px;
-  background: var(--pf2e-gm-bg-sidebar);
+  background: rgba(var(--pf2e-gm-bg-sidebar-rgb), var(--cd-bg-alpha, 0.95));
 }
 
 .pf2e-cd-rail.is-left {
-  border-right: 1px solid var(--pf2e-gm-border-red);
+  border-right: 1px solid rgba(var(--pf2e-gm-red-rgb), calc(0.45 * var(--cd-bg-alpha, 0.95)));
   border-radius: 5px 0 0 5px;
 }
 
 .pf2e-cd-rail.is-right {
-  border-left: 1px solid var(--pf2e-gm-border-red);
+  border-left: 1px solid rgba(var(--pf2e-gm-red-rgb), calc(0.45 * var(--cd-bg-alpha, 0.95)));
   border-radius: 0 5px 5px 0;
 }
 
@@ -859,11 +919,27 @@
   gap: 6px;
   padding: 3px 8px;
   border-radius: 6px;
-  background: var(--pf2e-gm-bg-overlay);
-  border: 1px solid rgba(var(--pf2e-gm-purple-rgb), 0.6);
-  box-shadow: var(--pf2e-gm-shadow-card);
+  background: rgba(var(--pf2e-gm-bg-window-rgb), var(--cd-bg-alpha, 0.95));
+  border: 1px solid rgba(var(--pf2e-gm-purple-rgb), calc(0.6 * var(--cd-bg-alpha, 0.95)));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, calc(0.55 * var(--cd-bg-alpha, 0.95)));
   pointer-events: auto;
   max-width: 100%;
+}
+
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-delayed-bar {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-delayed-label {
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.98), 0 0 8px rgba(0, 0, 0, 0.9);
+}
+
+.pf2e-cd-shell.is-bg-transparent .pf2e-cd-delayed-chip {
+  pointer-events: auto;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.85);
 }
 
 .pf2e-cd-delayed-label {

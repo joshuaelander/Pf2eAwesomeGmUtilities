@@ -66,7 +66,8 @@ import {
   COMBAT_DOCK_ACTIVE_SCALE_SETTING,
   COMBAT_DOCK_ACTIVE_POS_SETTING,
   COMBAT_DOCK_ACTIVE_BORDER_SETTING,
-  COMBAT_DOCK_IMAGE_SOURCE_SETTING
+  COMBAT_DOCK_IMAGE_SOURCE_SETTING,
+  COMBAT_DOCK_BG_OPACITY_SETTING
 } from "./tools/combat-dock.js";
 import { isUserGM, resolveHtmlRoot } from "./utils.js";
 
@@ -652,6 +653,20 @@ function registerSettings() {
     }
   });
 
+  // Combat Tracker Dock: Background Opacity (0% = see-through floating cards & buttons, 95% = classic dark bar)
+  game.settings.register(MODULE_ID, COMBAT_DOCK_BG_OPACITY_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockBgOpacity.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockBgOpacity.Hint"),
+    scope: "world",
+    config: true,
+    type: Number,
+    range: { min: 0, max: 100, step: 5 },
+    default: 95,
+    onChange: (val) => {
+      if (combatDockController.isEnabled()) combatDockController.applyBgOpacity(val);
+    }
+  });
+
   // Level 1-20 Build Planner & Guided Level-Up (Opt-In World Setting, Default OFF)
   game.settings.register(MODULE_ID, "enableLevelPlanner", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Name"),
@@ -728,6 +743,7 @@ function injectSettingsSectionHeaders(html) {
       keys: [
         COMBAT_DOCK_ENABLE_SETTING,
         COMBAT_DOCK_IMAGE_SOURCE_SETTING,
+        COMBAT_DOCK_BG_OPACITY_SETTING,
         COMBAT_DOCK_ACTIVE_SCALE_SETTING,
         COMBAT_DOCK_ACTIVE_POS_SETTING,
         COMBAT_DOCK_ACTIVE_BORDER_SETTING,

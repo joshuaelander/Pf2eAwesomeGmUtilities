@@ -1,5 +1,5 @@
 {{#if hasCombat}}
-<div class="pf2e-cd-shell">
+<div class="pf2e-cd-shell {{#if isBgTransparent}}is-bg-transparent{{/if}}" style="--cd-bg-alpha: {{bgAlpha}};">
   <div class="pf2e-cd-dock {{#if collapsed}}is-collapsed{{/if}} {{#if isDense}}is-dense{{/if}} {{#if hasActiveBorder}}has-active-border{{/if}} {{activeScaleClass}} {{activePosClass}}">
 
     {{#if collapsed}}

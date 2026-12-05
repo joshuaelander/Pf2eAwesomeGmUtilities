@@ -29,6 +29,7 @@ export const COMBAT_DOCK_ACTIVE_SCALE_SETTING = "combatDockActiveScale";
 export const COMBAT_DOCK_ACTIVE_POS_SETTING = "combatDockActivePosition";
 export const COMBAT_DOCK_ACTIVE_BORDER_SETTING = "combatDockActiveBorder";
 export const COMBAT_DOCK_IMAGE_SOURCE_SETTING = "combatDockImageSource";
+export const COMBAT_DOCK_BG_OPACITY_SETTING = "combatDockBgOpacity";
 
 const DELAY_FLAG_KEY = "combatDockDelayed";
 
@@ -373,6 +374,9 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const activePos = this.controller.getActivePosition();
     const hasActiveBorder = this.controller.isActiveBorderEnabled();
     const imageSource = this.controller.getImageSource();
+    const bgOpacity = this.controller.getBgOpacity();
+    const bgAlpha = (bgOpacity / 100).toFixed(2);
+    const isBgTransparent = bgOpacity <= 0;
 
     this._cardDataById.clear();
 
@@ -573,6 +577,8 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       activeScaleClass: `active-scale-${activeScale}`,
       activePosClass: `active-pos-${activePos}`,
       hasActiveBorder,
+      bgAlpha,
+      isBgTransparent,
       visibleCombatantCount,
       activeName,
       playerCanEndTurn,
@@ -726,6 +732,14 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const c = game.combat.combatants?.get(card.dataset.combatantId);
       card.classList.toggle("is-targeted", isTokenTargetedByUser(c));
     });
+  }
+
+  applyBgOpacity(opacityPct = this.controller.getBgOpacity()) {
+    const shell = this.element?.querySelector(".pf2e-cd-shell");
+    if (!shell) return;
+    const clamped = Math.max(0, Math.min(100, Number(opacityPct) || 0));
+    shell.style.setProperty("--cd-bg-alpha", (clamped / 100).toFixed(2));
+    shell.classList.toggle("is-bg-transparent", clamped <= 0);
   }
 
   /* ----------------------------------------------------------------------- */
@@ -1215,6 +1229,21 @@ class CombatDockController {
       if (val === "token" || val === "portrait" || val === "pc-portrait") return val;
     } catch { /* ignore */ }
     return "token";
+  }
+
+  getBgOpacity() {
+    try {
+      if (!game?.settings?.settings?.has?.(`${MODULE_ID}.${COMBAT_DOCK_BG_OPACITY_SETTING}`)) return 95;
+      const val = Number(game.settings.get(MODULE_ID, COMBAT_DOCK_BG_OPACITY_SETTING));
+      if (Number.isFinite(val)) return Math.max(0, Math.min(100, Math.round(val)));
+    } catch { /* ignore */ }
+    return 95;
+  }
+
+  applyBgOpacity(val = this.getBgOpacity()) {
+    if (this._app?.rendered) {
+      this._app.applyBgOpacity(val);
+    }
   }
 
   onReady() {
