@@ -894,7 +894,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
         const afterId = btn.dataset.afterId;
         this._closeRejoinMenu();
         if (delayedId && afterId) {
-          await this.controller.rejoinCombatantAfter(delayedId, afterId, { activateImmediately: false });
+          await this.controller.rejoinCombatantAfter(delayedId, afterId);
         }
         break;
       }
@@ -1303,7 +1303,6 @@ class CombatDockController {
       if (combat.combatant?.id === combatant.id) {
         await combat.nextTurn();
       }
-      ui.notifications?.info(`${combatant.name} delays their turn.`);
       return true;
     } catch (err) {
       console.warn("PF2e Awesome GM Utilities | Failed to delay combatant:", err);
@@ -1330,10 +1329,8 @@ class CombatDockController {
   }
 
   /**
-   * Rejoin combat right after the current combatant:
-   * - For GM: slots right after the current combatant AND switches to their turn right now!
-   * - For Player: sends an authoritative request to the active GM to slot them right after
-   *   the current combatant (so they act next without interrupting mid-turn).
+   * Rejoin combat right after the current combatant finishes their turn
+   * (preserves the active combatant's turn so the delayed combatant acts next).
    */
   async rejoinCombatantNow(delayedId) {
     const combat = game.combat;
@@ -1347,7 +1344,7 @@ class CombatDockController {
     }
 
     if (game.user?.isGM) {
-      return this.rejoinCombatantAfter(delayedId, currentId, { activateImmediately: true });
+      return this.rejoinCombatantAfter(delayedId, currentId);
     }
 
     if (!delayed.actor?.isOwner) return false;
@@ -1355,10 +1352,10 @@ class CombatDockController {
   }
 
   /**
-   * Rejoin a delayed combatant cleanly right after `afterId` in initiative order.
-   * When `activateImmediately` is true (GM "Rejoin Now"), also advances `combat.turn` to them.
+   * Rejoin a delayed combatant cleanly right after `afterId` in initiative order,
+   * keeping the currently active combatant's turn anchored without interrupting them.
    */
-  async rejoinCombatantAfter(delayedId, afterId, { activateImmediately = false } = {}) {
+  async rejoinCombatantAfter(delayedId, afterId) {
     const combat = game.combat;
     if (!combat?.started) return false;
     const delayed = combat.combatants?.get(delayedId);
@@ -1381,20 +1378,17 @@ class CombatDockController {
         [`flags.${MODULE_ID}.${DELAY_FLAG_KEY}`]: false
       }]);
 
-      // Keep turn index anchored accurately after Foundry re-sorts `combat.turns`
-      const targetId = activateImmediately ? delayed.id : activeBeforeId;
-      if (targetId) {
-        const nextIdx = combat.turns.findIndex(c => c.id === targetId);
+      // Keep the active turn anchored to whoever was already acting after Foundry re-sorts `combat.turns`
+      if (activeBeforeId) {
+        const nextIdx = combat.turns.findIndex(c => c.id === activeBeforeId);
         if (nextIdx >= 0 && combat.turn !== nextIdx) {
-          await combat.update({ turn: nextIdx });
+          await combat.update(
+            { turn: nextIdx },
+            { turnEvents: false, advanceTime: 0, direction: 0 }
+          );
         }
       }
 
-      ui.notifications?.info(
-        activateImmediately
-          ? `${delayed.name} rejoins combat after ${afterC.name} (Init ${newInit})!`
-          : `${delayed.name} will act after ${afterC.name} (Init ${newInit}).`
-      );
       return true;
     } catch (err) {
       console.warn("PF2e Awesome GM Utilities | Failed to rejoin delayed combatant:", err);
@@ -1415,7 +1409,6 @@ class CombatDockController {
       afterId,
       senderId: game.user.id
     });
-    ui.notifications?.info("Requested to rejoin combat after the selected turn.");
     return true;
   }
 
@@ -1441,7 +1434,7 @@ class CombatDockController {
       );
       if (!ownsActor) return;
 
-      await this.rejoinCombatantAfter(payload.delayedId, payload.afterId, { activateImmediately: false });
+      await this.rejoinCombatantAfter(payload.delayedId, payload.afterId);
     };
     game.socket.on(SOCKET_EVENT, this._socketHandlerBound);
   }

@@ -280,7 +280,7 @@
       "DelayedTrayLabel": "Delayed:",
       "RejoinNow": "Rejoin",
       "RejoinNext": "Rejoin Next",
-      "RejoinNowTooltipGM": "Rejoin combat right now (moves initiative after the current combatant and starts their turn)",
+      "RejoinNowTooltipGM": "Rejoin combat right after the current combatant finishes their turn",
       "RejoinNowTooltipPlayer": "Request to rejoin right after the current combatant finishes their turn",
       "RejoinAfterTooltip": "Choose which combatant to rejoin after",
       "CancelDelayTooltip": "Cancel Delay status without changing initiative"
