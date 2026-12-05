@@ -1,0 +1,211 @@
+{{#if hasCombat}}
+<div class="pf2e-cd-dock {{#if collapsed}}is-collapsed{{/if}} {{#if isDense}}is-dense{{/if}}">
+
+  {{#if collapsed}}
+    {{!-- Ultra-Compact Collapsed Pill --}}
+    <div class="pf2e-cd-mini-bar">
+      <span class="pf2e-cd-round-pill">{{roundLabel}}</span>
+      <span class="pf2e-cd-mini-turn" title="{{activeName}}">
+        {{#if started}}
+          {{#if activeName}}{{activeName}}{{else}}{{localize "PF2E_AWESOME_GM.CombatDock.NoActiveTurn"}}{{/if}}
+        {{else}}
+          {{localize "PF2E_AWESOME_GM.CombatDock.CombatNotStarted"}}
+        {{/if}}
+      </span>
+      {{#if isGM}}
+        {{#if started}}
+          <button type="button" class="pf2e-cd-mini-btn is-primary" data-cd-action="next-turn" title="{{localize "PF2E_AWESOME_GM.CombatDock.NextTurn"}}">
+            <i class="fa-solid fa-angle-right"></i>
+          </button>
+        {{else}}
+          <button type="button" class="pf2e-cd-mini-btn is-primary" data-cd-action="start-combat" title="{{localize "PF2E_AWESOME_GM.CombatDock.StartCombat"}}">
+            <i class="fa-solid fa-play"></i>
+          </button>
+        {{/if}}
+      {{else if playerCanEndTurn}}
+        <button type="button" class="pf2e-cd-mini-btn is-primary" data-cd-action="next-turn" title="{{localize "PF2E_AWESOME_GM.CombatDock.EndTurn"}}">
+          <span>{{localize "PF2E_AWESOME_GM.CombatDock.EndTurn"}}</span>
+          <i class="fa-solid fa-angle-right"></i>
+        </button>
+      {{/if}}
+      <button type="button" class="pf2e-cd-mini-btn" data-cd-action="toggle-collapse" title="{{localize "PF2E_AWESOME_GM.CombatDock.Expand"}}">
+        <i class="fa-solid fa-chevron-down"></i>
+      </button>
+    </div>
+
+  {{else}}
+    {{!-- LEFT PINNED CONTROL RAIL (Never Scrolls or Clips Off-Screen) --}}
+    <div class="pf2e-cd-rail is-left">
+      <div class="pf2e-cd-round-badge" title="{{#if started}}Round {{round}}{{else}}Combat Preparation{{/if}}">
+        <span class="pf2e-cd-round-text">{{roundLabel}}</span>
+      </div>
+
+      {{#if isGM}}
+        <div class="pf2e-cd-rail-btns">
+          <button type="button" class="pf2e-cd-ctrl-btn {{#if hasUnrolledNpcs}}is-attention{{/if}}" data-cd-action="roll-npc" title="{{localize "PF2E_AWESOME_GM.CombatDock.RollNPCs"}}">
+            <i class="fa-solid fa-dice-d20"></i>
+          </button>
+          <button type="button" class="pf2e-cd-ctrl-btn {{#if hasUnrolledAny}}is-attention{{/if}}" data-cd-action="roll-all" title="{{localize "PF2E_AWESOME_GM.CombatDock.RollAll"}}">
+            <i class="fa-solid fa-users"></i>
+          </button>
+          <button type="button" class="pf2e-cd-ctrl-btn" data-cd-action="prev-turn" title="{{localize "PF2E_AWESOME_GM.CombatDock.PrevTurn"}}" {{#unless started}}disabled{{/unless}}>
+            <i class="fa-solid fa-angle-left"></i>
+          </button>
+          <button type="button" class="pf2e-cd-ctrl-btn" data-cd-action="prev-round" title="{{localize "PF2E_AWESOME_GM.CombatDock.PrevRound"}}" {{#unless started}}disabled{{/unless}}>
+            <i class="fa-solid fa-angles-left"></i>
+          </button>
+        </div>
+      {{/if}}
+    </div>
+
+    {{!-- BOUNDED HORIZONTAL PORTRAIT CAROUSEL --}}
+    <div class="pf2e-cd-track-wrap">
+      <button type="button" class="pf2e-cd-scroll-btn is-left" data-cd-action="scroll-left" title="{{localize "PF2E_AWESOME_GM.CombatDock.ScrollLeft"}}">
+        <i class="fa-solid fa-chevron-left"></i>
+      </button>
+
+      <div class="pf2e-cd-track">
+        {{#each entries}}
+          {{#if this.isDivider}}
+            <div class="pf2e-cd-round-divider" title="Round {{this.nextRound}}">
+              <span>R{{this.nextRound}}</span>
+            </div>
+          {{else}}
+            <article
+              class="pf2e-cd-card {{this.dispositionClass}} {{#if this.isActive}}is-active{{/if}} {{#if this.isDefeated}}is-defeated{{/if}} {{#if this.isNearDeath}}is-near-death{{/if}} {{#if this.isHidden}}is-hidden-combatant{{/if}} {{#if this.isTargeted}}is-targeted{{/if}}"
+              data-combatant-id="{{this.id}}"
+              data-actor-id="{{this.actorId}}"
+              data-token-id="{{this.tokenId}}"
+            >
+              {{!-- Portrait --}}
+              <img class="pf2e-cd-portrait" src="{{this.img}}" alt="{{this.name}}" loading="lazy" decoding="async" />
+
+              {{!-- Near-Death Red Tint / Vignette Overlay --}}
+              <div class="pf2e-cd-near-death-overlay" aria-hidden="true"></div>
+
+              {{!-- Defeated Overlay --}}
+              {{#if this.isDefeated}}
+                <div class="pf2e-cd-defeated-overlay" aria-hidden="true">
+                  <i class="fa-solid fa-skull"></i>
+                </div>
+              {{/if}}
+
+              {{!-- Vertical HP Bar (Shown Only When Token Permissions / displayBars Allow) --}}
+              {{#if this.showHpBar}}
+                <div class="pf2e-cd-hp-rail" aria-hidden="true">
+                  <div class="pf2e-cd-hp-fill" data-tier="{{this.hpTier}}" style="height: {{this.hpPct}}%;"></div>
+                  <div class="pf2e-cd-temp-fill {{#unless this.hasTempHp}}is-hidden{{/unless}}" style="height: {{this.tempPct}}%;"></div>
+                </div>
+              {{/if}}
+
+              {{!-- Top-Left Initiative Badge (or Clickable Roll Button) --}}
+              {{#if this.canRollInit}}
+                <button type="button" class="pf2e-cd-init-badge is-rollable" data-cd-action="roll-combatant" data-combatant-id="{{this.id}}" title="{{localize "PF2E_AWESOME_GM.CombatDock.RollInit"}}">
+                  <i class="fa-solid fa-dice-d20"></i>
+                </button>
+              {{else}}
+                <span class="pf2e-cd-init-badge">{{this.initDisplay}}</span>
+              {{/if}}
+
+              {{!-- Hidden Indicator (GM Only) --}}
+              {{#if this.isHidden}}
+                <span class="pf2e-cd-hidden-badge" title="{{localize "PF2E_AWESOME_GM.CombatDock.HiddenCombatant"}}">
+                  <i class="fa-solid fa-eye-slash"></i>
+                </span>
+              {{/if}}
+
+              {{!-- Top-Right Active PF2e Conditions & Effects --}}
+              {{#if this.conditions.length}}
+                <div class="pf2e-cd-conds">
+                  {{#each this.conditions}}
+                    <span class="pf2e-cd-cond" title="{{this.name}}">
+                      <img src="{{this.img}}" alt="{{this.name}}" loading="lazy" decoding="async" />
+                      {{#if this.badge}}<em class="pf2e-cd-cond-val">{{this.badge}}</em>{{/if}}
+                    </span>
+                  {{/each}}
+                  {{#if this.hasExtraConditions}}
+                    <span class="pf2e-cd-cond-more">+{{this.extraConditionCount}}</span>
+                  {{/if}}
+                </div>
+              {{/if}}
+
+              {{!-- Quick Action Hover Strip --}}
+              <div class="pf2e-cd-card-actions">
+                {{#if ../isGM}}
+                  <button type="button" class="pf2e-cd-card-btn {{#if this.isHidden}}is-on{{/if}}" data-cd-action="toggle-hidden" data-combatant-id="{{this.id}}" title="{{localize "PF2E_AWESOME_GM.CombatDock.ToggleHidden"}}">
+                    <i class="fa-solid fa-eye-slash"></i>
+                  </button>
+                  <button type="button" class="pf2e-cd-card-btn {{#if this.isDefeated}}is-on{{/if}}" data-cd-action="toggle-defeated" data-combatant-id="{{this.id}}" title="{{localize "PF2E_AWESOME_GM.CombatDock.ToggleDefeated"}}">
+                    <i class="fa-solid fa-skull"></i>
+                  </button>
+                {{/if}}
+                <button type="button" class="pf2e-cd-card-btn {{#if this.isTargeted}}is-on{{/if}}" data-cd-action="toggle-target" data-combatant-id="{{this.id}}" title="{{localize "PF2E_AWESOME_GM.CombatDock.ToggleTarget"}}">
+                  <i class="fa-solid fa-crosshairs"></i>
+                </button>
+              </div>
+
+              {{!-- Bottom Strip: Numeric HP (GM/Observer) or Visible Name --}}
+              <div class="pf2e-cd-card-foot">
+                {{#if this.showNumericHp}}
+                  <span class="pf2e-cd-hp-text">{{this.hpValue}}/{{this.hpMax}}{{#if this.hasTempHp}} (+{{this.hpTemp}}){{/if}}</span>
+                {{else}}
+                  <span class="pf2e-cd-name-text">{{this.name}}</span>
+                {{/if}}
+              </div>
+            </article>
+          {{/if}}
+        {{else}}
+          <div class="pf2e-cd-empty">{{localize "PF2E_AWESOME_GM.CombatDock.NoCombatants"}}</div>
+        {{/each}}
+      </div>
+
+      <button type="button" class="pf2e-cd-scroll-btn is-right" data-cd-action="scroll-right" title="{{localize "PF2E_AWESOME_GM.CombatDock.ScrollRight"}}">
+        <i class="fa-solid fa-chevron-right"></i>
+      </button>
+    </div>
+
+    {{!-- RIGHT PINNED CONTROL RAIL (Always Accessible — Never Cut Off!) --}}
+    <div class="pf2e-cd-rail is-right">
+      {{#if isGM}}
+        {{#if started}}
+          <button type="button" class="pf2e-cd-next-btn" data-cd-action="next-turn" title="{{localize "PF2E_AWESOME_GM.CombatDock.NextTurn"}}">
+            <i class="fa-solid fa-angle-right"></i>
+            <span>{{localize "PF2E_AWESOME_GM.CombatDock.Next"}}</span>
+          </button>
+        {{else}}
+          <button type="button" class="pf2e-cd-next-btn is-start" data-cd-action="start-combat" title="{{localize "PF2E_AWESOME_GM.CombatDock.StartCombat"}}">
+            <i class="fa-solid fa-play"></i>
+            <span>{{localize "PF2E_AWESOME_GM.CombatDock.Start"}}</span>
+          </button>
+        {{/if}}
+
+        <div class="pf2e-cd-rail-btns">
+          <button type="button" class="pf2e-cd-ctrl-btn" data-cd-action="next-round" title="{{localize "PF2E_AWESOME_GM.CombatDock.NextRound"}}" {{#unless started}}disabled{{/unless}}>
+            <i class="fa-solid fa-angles-right"></i>
+          </button>
+          <button type="button" class="pf2e-cd-ctrl-btn is-danger" data-cd-action="end-combat" title="{{localize "PF2E_AWESOME_GM.CombatDock.EndCombat"}}">
+            <i class="fa-solid fa-ban"></i>
+          </button>
+          <button type="button" class="pf2e-cd-ctrl-btn" data-cd-action="toggle-collapse" title="{{localize "PF2E_AWESOME_GM.CombatDock.Collapse"}}">
+            <i class="fa-solid fa-chevron-up"></i>
+          </button>
+        </div>
+
+      {{else}}
+        {{#if playerCanEndTurn}}
+          <button type="button" class="pf2e-cd-next-btn" data-cd-action="next-turn" title="{{localize "PF2E_AWESOME_GM.CombatDock.EndTurn"}}">
+            <span>{{localize "PF2E_AWESOME_GM.CombatDock.EndTurn"}}</span>
+            <i class="fa-solid fa-angle-right"></i>
+          </button>
+        {{/if}}
+        <button type="button" class="pf2e-cd-ctrl-btn" data-cd-action="toggle-collapse" title="{{localize "PF2E_AWESOME_GM.CombatDock.Collapse"}}">
+          <i class="fa-solid fa-chevron-up"></i>
+        </button>
+      {{/if}}
+    </div>
+
+    {{!-- SINGLE REUSABLE HOVER STAT TOOLTIP (1 DOM Node Total) --}}
+    <div class="pf2e-cd-tooltip is-hidden" role="tooltip"></div>
+  {{/if}}
+</div>
+{{/if}}

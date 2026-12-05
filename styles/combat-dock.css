@@ -1,0 +1,838 @@
+/**
+ * PF2e Awesome GM Utilities - Lightweight PF2e Combat Tracker Dock Styles
+ *
+ * Frameless top-center combat carousel with pinned, never-clipped control rails.
+ * Strictly scoped under `.pf2e-cd-window` / `.pf2e-cd-dock`.
+ * Uses centralized tokens in `styles/theme.css` (zero green, zero raw hex).
+ */
+
+/* ------------------------------------------------------------------------- */
+/* Frameless Top-Center Shell                                                */
+/* ------------------------------------------------------------------------- */
+
+.pf2e-cd-window {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  width: fit-content !important;
+  height: auto !important;
+  inset: auto !important;
+  overflow: visible !important;
+  pointer-events: none;
+  transition: none !important;
+  font-family: var(--font-primary, "Signika", sans-serif);
+}
+
+.pf2e-cd-window .window-content {
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  display: flex !important;
+  flex-direction: row !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow: visible !important;
+}
+
+.pf2e-cd-dock {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  width: 100%;
+  max-width: 100%;
+  background: var(--pf2e-gm-bg-overlay);
+  border: 1px solid var(--pf2e-gm-border-window);
+  border-top: 2px solid var(--pf2e-gm-red-accent);
+  border-radius: 7px;
+  box-shadow: var(--pf2e-gm-shadow-hud);
+  color: var(--pf2e-gm-text-primary);
+  pointer-events: auto;
+  box-sizing: border-box;
+  overflow: visible;
+}
+
+.pf2e-cd-dock *,
+.pf2e-cd-dock *::before,
+.pf2e-cd-dock *::after {
+  box-sizing: border-box;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Collapsed Mini Pill                                                       */
+/* ------------------------------------------------------------------------- */
+
+.pf2e-cd-mini-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+}
+
+.pf2e-cd-round-pill {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--pf2e-gm-crimson-btn-bg);
+  border: 1px solid rgba(var(--pf2e-gm-cream-rgb), 0.35);
+  color: var(--pf2e-gm-text-header);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pf2e-cd-mini-turn {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--pf2e-gm-yellow-bright);
+  max-width: 200px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pf2e-cd-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  width: auto !important;
+  padding: 0 7px !important;
+  margin: 0;
+  border-radius: 4px;
+  border: 1px solid var(--pf2e-gm-border-btn);
+  background: var(--pf2e-gm-bg-btn);
+  color: var(--pf2e-gm-text-btn);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pf2e-cd-mini-btn:hover {
+  background: var(--pf2e-gm-bg-btn-hover);
+  border-color: var(--pf2e-gm-yellow);
+  color: var(--pf2e-gm-text-white);
+}
+
+.pf2e-cd-mini-btn.is-primary {
+  background: var(--pf2e-gm-crimson-btn-bg);
+  border-color: var(--pf2e-gm-cta-border);
+  color: var(--pf2e-gm-text-white);
+}
+
+.pf2e-cd-mini-btn.is-primary:hover {
+  background: var(--pf2e-gm-cta-bg);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Pinned Left & Right Control Rails (flex: 0 0 auto -> Never Clip!)         */
+/* ------------------------------------------------------------------------- */
+
+.pf2e-cd-rail {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 6px;
+  background: var(--pf2e-gm-bg-sidebar);
+}
+
+.pf2e-cd-rail.is-left {
+  border-right: 1px solid var(--pf2e-gm-border-red);
+  border-radius: 5px 0 0 5px;
+}
+
+.pf2e-cd-rail.is-right {
+  border-left: 1px solid var(--pf2e-gm-border-red);
+  border-radius: 0 5px 5px 0;
+}
+
+.pf2e-cd-round-badge {
+  width: 100%;
+  text-align: center;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--pf2e-gm-header-bg);
+  border: 1px solid rgba(var(--pf2e-gm-cream-rgb), 0.28);
+}
+
+.pf2e-cd-round-text {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pf2e-gm-yellow-bright);
+  white-space: nowrap;
+}
+
+.pf2e-cd-rail-btns {
+  display: grid;
+  grid-template-columns: repeat(2, 24px);
+  gap: 3px;
+}
+
+.pf2e-cd-rail.is-right .pf2e-cd-rail-btns {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.pf2e-cd-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px;
+  padding: 0 !important;
+  margin: 0;
+  border-radius: 4px;
+  border: 1px solid var(--pf2e-gm-border-btn);
+  background: var(--pf2e-gm-bg-btn);
+  color: var(--pf2e-gm-text-btn);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.pf2e-cd-ctrl-btn:hover:not(:disabled) {
+  background: var(--pf2e-gm-bg-btn-hover);
+  border-color: var(--pf2e-gm-yellow);
+  color: var(--pf2e-gm-text-white);
+}
+
+.pf2e-cd-ctrl-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.pf2e-cd-ctrl-btn.is-attention {
+  border-color: rgba(var(--pf2e-gm-yellow-rgb), 0.78);
+  color: var(--pf2e-gm-yellow-bright);
+}
+
+.pf2e-cd-ctrl-btn.is-danger:hover:not(:disabled) {
+  background: rgba(var(--pf2e-gm-pink-rgb), 0.28);
+  border-color: var(--pf2e-gm-pink);
+  color: var(--pf2e-gm-text-white);
+}
+
+/* Prominent Primary Next Turn / Start / End Turn Button */
+.pf2e-cd-next-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 68px;
+  height: 36px;
+  padding: 0 9px !important;
+  margin: 0;
+  border-radius: 5px;
+  border: 1px solid var(--pf2e-gm-cta-border);
+  background: var(--pf2e-gm-crimson-btn-bg);
+  color: var(--pf2e-gm-text-header);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: var(--pf2e-gm-cta-shadow);
+}
+
+.pf2e-cd-next-btn:hover {
+  background: var(--pf2e-gm-cta-bg);
+  border-color: var(--pf2e-gm-yellow-bright);
+  color: var(--pf2e-gm-text-white);
+  box-shadow: var(--pf2e-gm-cta-shadow-hover);
+}
+
+.pf2e-cd-next-btn.is-start {
+  background: var(--pf2e-gm-cta-bg);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Bounded Horizontal Portrait Track                                         */
+/* ------------------------------------------------------------------------- */
+
+.pf2e-cd-track-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 5px 6px;
+  overflow: hidden;
+}
+
+.pf2e-cd-track {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 5px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding: 2px 2px 1px 2px;
+  width: 100%;
+  max-width: 100%;
+}
+
+.pf2e-cd-track::-webkit-scrollbar {
+  display: none;
+}
+
+.pf2e-cd-scroll-btn {
+  display: none;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px !important;
+  height: 46px !important;
+  padding: 0 !important;
+  margin: 0;
+  border-radius: 4px;
+  border: 1px solid var(--pf2e-gm-border-window);
+  background: var(--pf2e-gm-bg-overlay);
+  color: var(--pf2e-gm-yellow-bright);
+  font-size: 11px;
+  cursor: pointer;
+  z-index: 6;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--pf2e-gm-shadow-card);
+}
+
+.pf2e-cd-scroll-btn.is-visible {
+  display: inline-flex;
+}
+
+.pf2e-cd-scroll-btn.is-left {
+  left: 2px;
+}
+
+.pf2e-cd-scroll-btn.is-right {
+  right: 2px;
+}
+
+.pf2e-cd-scroll-btn:hover {
+  background: var(--pf2e-gm-bg-btn-hover);
+  border-color: var(--pf2e-gm-yellow);
+  color: var(--pf2e-gm-text-white);
+}
+
+.pf2e-cd-empty {
+  padding: 16px 18px;
+  font-size: 12px;
+  color: var(--pf2e-gm-text-muted);
+  white-space: nowrap;
+}
+
+/* Next Round Divider */
+.pf2e-cd-round-divider {
+  flex: 0 0 auto;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 0 4px;
+  margin: 0 2px;
+}
+
+.pf2e-cd-round-divider::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    var(--pf2e-gm-yellow) 25%,
+    var(--pf2e-gm-yellow) 75%,
+    transparent 100%
+  );
+}
+
+.pf2e-cd-round-divider span {
+  position: relative;
+  z-index: 1;
+  padding: 2px 4px;
+  border-radius: 3px;
+  background: var(--pf2e-gm-bg-sidebar);
+  border: 1px solid rgba(var(--pf2e-gm-yellow-rgb), 0.72);
+  color: var(--pf2e-gm-yellow-bright);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Combatant Portrait Card                                                   */
+/* ------------------------------------------------------------------------- */
+
+.pf2e-cd-card {
+  position: relative;
+  flex: 0 0 68px;
+  width: 68px;
+  height: 82px;
+  border-radius: 5px;
+  border: 1px solid var(--pf2e-gm-border-card);
+  border-bottom: 3px solid var(--pf2e-gm-yellow);
+  background: var(--pf2e-gm-bg-card);
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+}
+
+.pf2e-cd-dock.is-dense .pf2e-cd-card {
+  flex-basis: 60px;
+  width: 60px;
+  height: 76px;
+}
+
+/* Disposition Accents (Zero Green) */
+.pf2e-cd-card.is-friendly {
+  border-bottom-color: var(--pf2e-gm-cyan);
+}
+
+.pf2e-cd-card.is-neutral {
+  border-bottom-color: var(--pf2e-gm-yellow);
+}
+
+.pf2e-cd-card.is-hostile {
+  border-bottom-color: var(--pf2e-gm-red-accent);
+}
+
+/* Active Turn Highlight */
+.pf2e-cd-card.is-active {
+  flex-basis: 76px;
+  width: 76px;
+  height: 90px;
+  border: 2px solid var(--pf2e-gm-yellow-bright);
+  box-shadow: 0 0 12px rgba(var(--pf2e-gm-yellow-rgb), 0.55);
+}
+
+.pf2e-cd-dock.is-dense .pf2e-cd-card.is-active {
+  flex-basis: 68px;
+  width: 68px;
+  height: 84px;
+}
+
+.pf2e-cd-card:hover {
+  border-color: var(--pf2e-gm-border-bright);
+}
+
+.pf2e-cd-card.is-targeted {
+  box-shadow: inset 0 0 0 2px var(--pf2e-gm-purple-bright), 0 0 8px rgba(var(--pf2e-gm-purple-rgb), 0.5);
+}
+
+.pf2e-cd-card.is-hidden-combatant {
+  opacity: 0.58;
+  border-style: dashed;
+}
+
+.pf2e-cd-portrait {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  border: none !important;
+  object-fit: cover !important;
+  object-position: top center !important;
+  display: block;
+  pointer-events: none;
+}
+
+/* Near-Death Red Filter (Optional World Setting) */
+.pf2e-cd-near-death-overlay {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(var(--pf2e-gm-pink-rgb), 0.14) 20%,
+    rgba(var(--pf2e-gm-pink-rgb), 0.48) 100%
+  );
+  box-shadow: inset 0 0 12px rgba(var(--pf2e-gm-pink-rgb), 0.65);
+}
+
+.pf2e-cd-card.is-near-death .pf2e-cd-near-death-overlay {
+  display: block;
+}
+
+.pf2e-cd-card.is-near-death .pf2e-cd-portrait {
+  filter: saturate(1.15) contrast(1.06);
+}
+
+/* Defeated / Dead Greyed-Out State */
+.pf2e-cd-card.is-defeated .pf2e-cd-portrait {
+  filter: grayscale(1) brightness(0.45);
+}
+
+.pf2e-cd-defeated-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(var(--pf2e-gm-cream-rgb), 0.72);
+  font-size: 22px;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
+/* Left Vertical HP + Temp HP Rail */
+.pf2e-cd-hp-rail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: rgba(var(--pf2e-gm-bg-input-rgb), 0.85);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.pf2e-cd-hp-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--pf2e-gm-cyan);
+}
+
+.pf2e-cd-hp-fill[data-tier="injured"] {
+  background: var(--pf2e-gm-yellow);
+}
+
+.pf2e-cd-hp-fill[data-tier="critical"] {
+  background: var(--pf2e-gm-pink);
+}
+
+.pf2e-cd-temp-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  background: var(--pf2e-gm-purple-bright);
+  opacity: 0.9;
+}
+
+.pf2e-cd-temp-fill.is-hidden {
+  display: none;
+}
+
+/* Top-Left Initiative Badge */
+.pf2e-cd-init-badge {
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(var(--pf2e-gm-bg-sidebar-rgb), 0.86);
+  border: 1px solid rgba(var(--pf2e-gm-cream-rgb), 0.22);
+  color: var(--pf2e-gm-text-white);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  z-index: 3;
+}
+
+.pf2e-cd-card.is-active .pf2e-cd-init-badge {
+  border-color: var(--pf2e-gm-yellow);
+  color: var(--pf2e-gm-yellow-bright);
+}
+
+.pf2e-cd-init-badge.is-rollable {
+  width: auto !important;
+  height: auto !important;
+  margin: 0;
+  cursor: pointer;
+  color: var(--pf2e-gm-yellow-bright);
+  border-color: rgba(var(--pf2e-gm-yellow-rgb), 0.7);
+}
+
+.pf2e-cd-init-badge.is-rollable:hover {
+  background: var(--pf2e-gm-cta-bg);
+  color: var(--pf2e-gm-text-white);
+}
+
+.pf2e-cd-hidden-badge {
+  position: absolute;
+  top: 22px;
+  left: 5px;
+  font-size: 10px;
+  color: var(--pf2e-gm-purple-soft);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* Top-Right Compact PF2e Condition Icons */
+.pf2e-cd-conds {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.pf2e-cd-cond {
+  position: relative;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  border: 1px solid rgba(var(--pf2e-gm-cream-rgb), 0.45);
+  background: var(--pf2e-gm-bg-sidebar);
+  overflow: hidden;
+  display: block;
+}
+
+.pf2e-cd-cond img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pf2e-cd-cond-val {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 2px;
+  font-style: normal;
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1;
+  background: rgba(var(--pf2e-gm-bg-input-rgb), 0.92);
+  color: var(--pf2e-gm-yellow-bright);
+}
+
+.pf2e-cd-cond-more {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(var(--pf2e-gm-bg-sidebar-rgb), 0.9);
+  border: 1px solid rgba(var(--pf2e-gm-purple-rgb), 0.55);
+  color: var(--pf2e-gm-purple-soft);
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* Hover Quick Controls (GM Hide / Defeated / Target) */
+.pf2e-cd-card-actions {
+  display: none;
+  position: absolute;
+  left: 4px;
+  right: 2px;
+  bottom: 18px;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  z-index: 4;
+}
+
+.pf2e-cd-card:hover .pf2e-cd-card-actions {
+  display: flex;
+}
+
+.pf2e-cd-card-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 19px !important;
+  height: 19px !important;
+  min-width: 19px;
+  padding: 0 !important;
+  margin: 0;
+  border-radius: 3px;
+  border: 1px solid rgba(var(--pf2e-gm-cream-rgb), 0.35);
+  background: rgba(var(--pf2e-gm-bg-sidebar-rgb), 0.92);
+  color: var(--pf2e-gm-text-btn);
+  font-size: 9.5px;
+  cursor: pointer;
+}
+
+.pf2e-cd-card-btn:hover,
+.pf2e-cd-card-btn.is-on {
+  background: var(--pf2e-gm-crimson-btn-bg);
+  border-color: var(--pf2e-gm-yellow);
+  color: var(--pf2e-gm-text-white);
+}
+
+/* Bottom HP / Name Overlay */
+.pf2e-cd-card-foot {
+  position: absolute;
+  left: 4px;
+  right: 0;
+  bottom: 0;
+  padding: 2px 4px;
+  background: linear-gradient(180deg, transparent 0%, rgba(var(--pf2e-gm-bg-input-rgb), 0.92) 45%);
+  text-align: center;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.pf2e-cd-hp-text,
+.pf2e-cd-name-text {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--pf2e-gm-text-white);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Single Shared Floating Hover Tooltip                                      */
+/* ------------------------------------------------------------------------- */
+
+.pf2e-cd-tooltip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 210px;
+  max-width: 270px;
+  padding: 8px 10px;
+  background: var(--pf2e-gm-bg-window);
+  border: 1px solid var(--pf2e-gm-border-window);
+  border-top: 2px solid var(--pf2e-gm-yellow);
+  border-radius: 6px;
+  box-shadow: var(--pf2e-gm-shadow-window);
+  color: var(--pf2e-gm-text-primary);
+  pointer-events: none;
+  z-index: 20;
+}
+
+.pf2e-cd-tooltip.is-hidden {
+  display: none !important;
+}
+
+.pf2e-cd-tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 5px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid var(--pf2e-gm-border-subtle);
+}
+
+.pf2e-cd-tip-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.pf2e-cd-tip-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--pf2e-gm-text-white);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pf2e-cd-tip-lvl {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--pf2e-gm-text-muted);
+  white-space: nowrap;
+}
+
+.pf2e-cd-tip-init {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid rgba(var(--pf2e-gm-yellow-rgb), 0.45);
+  color: var(--pf2e-gm-yellow-bright);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pf2e-cd-tip-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
+  font-size: 11.5px;
+}
+
+.pf2e-cd-tip-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--pf2e-gm-text-secondary);
+}
+
+.pf2e-cd-tip-stat i {
+  width: 13px;
+  text-align: center;
+  color: var(--pf2e-gm-cyan-bright);
+  font-size: 11px;
+}
+
+.pf2e-cd-tip-stat.is-critical,
+.pf2e-cd-tip-stat.is-critical i {
+  color: var(--pf2e-gm-rose-soft);
+  font-weight: 700;
+}
+
+.pf2e-cd-tip-stat.is-defeated,
+.pf2e-cd-tip-stat.is-defeated i {
+  color: var(--pf2e-gm-text-muted);
+  font-weight: 700;
+}
+
+.pf2e-cd-tip-temp {
+  color: var(--pf2e-gm-purple-soft);
+  font-weight: 700;
+}
+
+.pf2e-cd-tip-conds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--pf2e-gm-border-subtle);
+}
+
+.pf2e-cd-tip-cond {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  font-size: 10.5px;
+  color: var(--pf2e-gm-text-cream);
+}
+
+.pf2e-cd-tip-cond img {
+  width: 13px;
+  height: 13px;
+  border-radius: 2px;
+  object-fit: cover;
+}

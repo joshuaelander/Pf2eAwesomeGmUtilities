@@ -82,6 +82,9 @@ A lightweight standalone GM file browser for inspecting, bookmarking, and upload
 ### 12. Floating GM Sticky Notes (GM Only)
 Pop open fresh independent desktop Post-it windows (`Shift + N`, left GM Utilities button, or macro) for rapid mid-session and mid-combat GM notes without opening ProseMirror Journals—featuring a wide drag bar, instant collapse/resize, auto-save (restoring open reminder notes across reloads), drag-and-drop `@UUID` document links, Combat Round / Time stamping, per-note opacity and color accents, and 1-click archiving to dated pages (`YYYY-MM-DD`) in an auto-managed GM-only **GM Session Notes** Journal (removing the sticky note automatically by default, with an optional Module Setting to keep notes open; `Shift + Click` for instant archive).
 
+### 13. Lightweight PF2e Combat Tracker Dock (Opt-In)
+An opt-in (default `OFF` for zero overhead when disabled or outside combat) top-center PF2e combat portrait carousel built to replace heavy combat dock modules—featuring pinned left/right GM & Player turn controls that never clip off-screen in large encounters, a bounded horizontal auto-centering turn strip with a Next Round divider, surgical DOM HP updates, token-accurate player HP/name visibility, defeated greyscale overlays, an optional near-death crimson portrait tint, PF2e condition/effect badges, and a single shared hover stat card.
+
 ---
 
 ## Quick Access & Keybindings
@@ -100,6 +103,7 @@ Pop open fresh independent desktop Post-it windows (`Shift + N`, left GM Utiliti
 | PF2e Quick-Reference GM Screen | GM Utilities Layer | GM Utilities Palette | Shift + G |
 | Quick File Browser & Batch Uploader (GM Only) | GM Utilities Layer | GM Utilities Palette | Shift + F |
 | Floating GM Sticky Notes (GM Only) | GM Utilities Layer | GM Utilities Palette | Shift + N |
+| Combat Tracker Dock (Opt-In) | Top-Center HUD (during active combat) | None (Enable in Module Settings) | Auto-displays in combat |
 | Performance Checker (GM Only, Opt-In) | GM Utilities Layer (GM only, when enabled) | None (Enable in Module Settings) | Shift + P (GM only, when enabled) |
 
 ---

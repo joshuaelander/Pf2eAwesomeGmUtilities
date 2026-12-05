@@ -2,7 +2,7 @@
  * ============================================================================
  * PF2e Awesome GM Utilities — Centralized Theme Palette
  * ============================================================================
- * Loaded FIRST in module.json so all 11 utility stylesheets, floating HUDs,
+ * Loaded FIRST in module.json so all 12 utility stylesheets, floating HUDs,
  * character-sheet strips, and SVG/chat elements share a single source of truth.
  *
  * Edit the CSS variables in `:root` below to restyle the entire module at once.
@@ -133,7 +133,7 @@
  * Uses `:where(...)` to keep specificity minimal so per-window overrides win.
  * ============================================================================ */
 
-.pf2e-gm-utility:where(:not(.pf2e-resource-widget-window):not(.pf2e-perf-hud-window):not(.pf2e-sn-window)) {
+.pf2e-gm-utility:where(:not(.pf2e-resource-widget-window):not(.pf2e-perf-hud-window):not(.pf2e-sn-window):not(.pf2e-cd-window)) {
     background: var(--pf2e-gm-bg-window) !important;
     color: var(--pf2e-gm-text-primary) !important;
     border: 1px solid var(--pf2e-gm-border-window) !important;
@@ -142,7 +142,7 @@
     overflow: hidden !important;
 }
 
-.pf2e-gm-utility:where(:not(.pf2e-resource-widget-window):not(.pf2e-perf-hud-window):not(.pf2e-sn-window)) .window-header {
+.pf2e-gm-utility:where(:not(.pf2e-resource-widget-window):not(.pf2e-perf-hud-window):not(.pf2e-sn-window):not(.pf2e-cd-window)) .window-header {
     background: var(--pf2e-gm-header-bg) !important;
     border-bottom: 1px solid var(--pf2e-gm-border-window) !important;
     color: var(--pf2e-gm-text-header) !important;

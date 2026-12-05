@@ -59,6 +59,11 @@ import {
   STICKY_NOTE_SETTING_KEY,
   KEEP_AFTER_ARCHIVE_SETTING_KEY
 } from "./tools/sticky-notes.js";
+import {
+  combatDockController,
+  COMBAT_DOCK_ENABLE_SETTING,
+  COMBAT_DOCK_NEAR_DEATH_SETTING
+} from "./tools/combat-dock.js";
 import { isUserGM, resolveHtmlRoot } from "./utils.js";
 
 let soundPadInstance = null;
@@ -544,6 +549,39 @@ function registerSettings() {
     default: false
   });
 
+  // Lightweight PF2e Combat Tracker Dock (Opt-In World Setting, Default OFF -> zero overhead when disabled)
+  game.settings.register(MODULE_ID, COMBAT_DOCK_ENABLE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableCombatDock.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableCombatDock.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: false,
+    onChange: (enabled) => {
+      combatDockController.onSettingChanged(Boolean(enabled));
+      if (game.user?.isGM) {
+        ui.notifications?.info(
+          enabled
+            ? "Combat Tracker Dock enabled! It will appear top-center automatically whenever a combat encounter is active."
+            : "Combat Tracker Dock disabled (zero combat or actor hook overhead)."
+        );
+      }
+    }
+  });
+
+  // Combat Tracker Dock: Near-Death Red Tint (GM-Only World Setting, Default ON when dock enabled)
+  game.settings.register(MODULE_ID, COMBAT_DOCK_NEAR_DEATH_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockNearDeathTint.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockNearDeathTint.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => {
+      if (combatDockController.isEnabled()) combatDockController.sync();
+    }
+  });
+
   // Level 1-20 Build Planner & Guided Level-Up (Opt-In World Setting, Default OFF)
   game.settings.register(MODULE_ID, "enableLevelPlanner", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Name"),
@@ -612,6 +650,12 @@ function injectSettingsSectionHeaders(html) {
       title: "GM Sticky Notes",
       gmOnly: true,
       keys: [KEEP_AFTER_ARCHIVE_SETTING_KEY]
+    },
+    {
+      id: "pf2e-gm-hdr-combatdock",
+      title: "Combat Tracker Dock (Opt-In)",
+      gmOnly: true,
+      keys: [COMBAT_DOCK_ENABLE_SETTING, COMBAT_DOCK_NEAR_DEATH_SETTING]
     },
     {
       id: "pf2e-gm-hdr-macros",
@@ -1353,6 +1397,14 @@ Hooks.once("ready", async () => {
     applyLevelUp: (actor) => applyPlannedLevelUp(actor),
     inspectRevert: (actor, targetLevel) => inspectLevelRevert(actor, targetLevel),
     revertToLevel: (actor, targetLevel, options) => revertActorToLevel(actor, targetLevel, options)
+  };
+
+  // Lightweight Combat Tracker Dock (Opt-In; zero hooks when disabled, auto-mounts during active combat)
+  combatDockController.onReady();
+  game.pf2eAwesomeGmUtilities.combatDock = {
+    controller: combatDockController,
+    isEnabled: () => combatDockController.isEnabled(),
+    refresh: () => combatDockController.sync()
   };
 
   // Performance Checker & Module Profiler API + Quick-Reference GM Screen API (Strictly GM-Only)

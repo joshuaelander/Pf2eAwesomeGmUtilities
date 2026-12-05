@@ -248,6 +248,32 @@
       "ArchiveTooltip": "Send note to Journal by date & remove sticky note (Shift+Click for instant send)",
       "ResizeHint": "Drag to resize"
     },
+    "CombatDock": {
+      "Title": "PF2e Combat Tracker Dock",
+      "Start": "Start",
+      "StartCombat": "Begin Combat",
+      "Next": "Next",
+      "NextTurn": "Next Turn",
+      "PrevTurn": "Previous Turn",
+      "NextRound": "Next Round",
+      "PrevRound": "Previous Round",
+      "EndTurn": "End Turn",
+      "EndCombat": "End Combat",
+      "RollNPCs": "Roll Initiative for NPCs",
+      "RollAll": "Roll Initiative for All Combatants",
+      "RollInit": "Roll Initiative",
+      "ToggleHidden": "Toggle Hidden",
+      "ToggleDefeated": "Toggle Defeated",
+      "ToggleTarget": "Target / Untarget Token (Shift+Click to keep other targets)",
+      "HiddenCombatant": "Hidden from Players",
+      "Collapse": "Collapse Combat Dock",
+      "Expand": "Expand Combat Dock",
+      "ScrollLeft": "Scroll Earlier",
+      "ScrollRight": "Scroll Upcoming",
+      "NoCombatants": "No combatants in encounter",
+      "NoActiveTurn": "No active turn",
+      "CombatNotStarted": "Combat not started"
+    },
     "Settings": {
       "AutoStopOtherMusic": {
         "Name": "Auto-Stop Other Music Tracks",
@@ -316,6 +342,14 @@
       "StickyNotesKeepAfterArchive": {
         "Name": "Keep Sticky Notes Open After Sending to Journal",
         "Hint": "By default, sending a GM Sticky Note to a Journal archives it and immediately removes the sticky note from your screen. Enable this to keep the sticky note open after sending."
+      },
+      "EnableCombatDock": {
+        "Name": "Enable Lightweight Combat Tracker Dock (Opt-In)",
+        "Hint": "Displays a lightweight top-center PF2e combat portrait carousel during active encounters with pinned Prev/Next controls that never clip off-screen, token-accurate player HP/name visibility, and zero overhead when disabled or outside combat. Default OFF."
+      },
+      "CombatDockNearDeathTint": {
+        "Name": "Combat Dock: Near-Death Crimson Tint",
+        "Hint": "Adds a subtle red vignette to living combatants at 25% HP or below (without exposing numeric HP values to players). Defeated combatants are always greyed out."
       }
     }
   }
