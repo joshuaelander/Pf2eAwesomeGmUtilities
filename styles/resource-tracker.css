@@ -1837,6 +1837,7 @@
   border: none !important;
   margin: 0 !important;
   padding: 0 !important;
+  transition: none !important;
 }
 
 .pf2e-resource-widget-container {

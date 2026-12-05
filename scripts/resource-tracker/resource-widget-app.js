@@ -151,14 +151,14 @@ export class ResourceWidgetApp extends HandlebarsApplicationMixin(ApplicationV2)
   }
 
   /**
-   * Safely closes the widget and ensures any active drag listeners are removed.
+   * Safely closes the widget immediately (no fade animation lag) and cleans up drag listeners.
    */
   async close(options = {}) {
     if (options?.userInitiated !== false) {
       this._userClosed = true;
     }
     this._cleanupDrag();
-    return super.close(options);
+    return super.close({ animate: false, ...options });
   }
 
   /* ------------------------------------------------------------------------- */
@@ -407,16 +407,15 @@ export class ResourceWidgetApp extends HandlebarsApplicationMixin(ApplicationV2)
   }
 
   /**
-   * Toggle between minimized (header bar only) and maximized (full tracker list).
+   * Toggle between minimized (header bar only) and maximized (full tracker list) immediately.
    */
-  async toggleCollapse() {
+  toggleCollapse() {
     this._isCollapsed = !this._isCollapsed;
-    try {
-      await game.settings.set(MODULE_ID, "resourceWidgetCollapsed", this._isCollapsed);
-    } catch (err) {
-      console.warn("PF2e Awesome GM Utilities | Failed to save collapsed state:", err);
-    }
-    this.render({ force: true });
+    this.render({ force: false });
+    Promise.resolve(game.settings.set(MODULE_ID, "resourceWidgetCollapsed", this._isCollapsed))
+      .catch((err) => {
+        console.warn("PF2e Awesome GM Utilities | Failed to save collapsed state:", err);
+      });
   }
 
   /**

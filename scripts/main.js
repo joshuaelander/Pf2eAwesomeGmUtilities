@@ -843,14 +843,6 @@ const SCENE_CONTROL_TOOLS = {
     button: true,
     onClick: () => getSoundPad().toggle()
   },
-  panicStop: {
-    name: "pf2e-sound-panic-stop",
-    title: "Panic: Stop All Sounds",
-    icon: "fa-solid fa-volume-xmark",
-    visible: true,
-    button: true,
-    onClick: async () => { await audioController.stopAll(); }
-  },
   sceneSwitcher: {
     name: "pf2e-scene-switcher-open",
     title: "Session Scene Switcher",
@@ -1000,7 +992,7 @@ function registerSceneControls(controls) {
   const plannerEnabled = isLevelPlannerEnabled();
   const T = SCENE_CONTROL_TOOLS;
   const activeTools = (isGM
-    ? [selectTokensTool, T.gmScreen, T.soundPad, T.sceneSwitcher, T.placeParty, T.placeSceneLink, T.journalStyler, T.stickyNotes, T.fileBrowser, T.resourceTracker, T.resourceWidget, T.characterChecker, ...(plannerEnabled ? [T.levelPlanner] : []), ...(perfEnabled ? [T.performanceMonitor] : []), T.panicStop]
+    ? [selectTokensTool, T.gmScreen, T.soundPad, T.sceneSwitcher, T.placeParty, T.placeSceneLink, T.journalStyler, T.stickyNotes, T.fileBrowser, T.resourceTracker, T.resourceWidget, T.characterChecker, ...(plannerEnabled ? [T.levelPlanner] : []), ...(perfEnabled ? [T.performanceMonitor] : [])]
     : [selectTokensTool, T.resourceWidget, ...(plannerEnabled ? [T.levelPlanner] : [])]
   ).map((tool, index) => ({ ...tool, order: index }));
 
