@@ -65,7 +65,8 @@ import {
   COMBAT_DOCK_NEAR_DEATH_SETTING,
   COMBAT_DOCK_ACTIVE_SCALE_SETTING,
   COMBAT_DOCK_ACTIVE_POS_SETTING,
-  COMBAT_DOCK_ACTIVE_BORDER_SETTING
+  COMBAT_DOCK_ACTIVE_BORDER_SETTING,
+  COMBAT_DOCK_IMAGE_SOURCE_SETTING
 } from "./tools/combat-dock.js";
 import { isUserGM, resolveHtmlRoot } from "./utils.js";
 
@@ -633,6 +634,24 @@ function registerSettings() {
     }
   });
 
+  // Combat Tracker Dock: Card Image Source (Default Token -> fastest, zero extra texture downloads)
+  game.settings.register(MODULE_ID, COMBAT_DOCK_IMAGE_SOURCE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockImageSource.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockImageSource.Hint"),
+    scope: "world",
+    config: true,
+    type: String,
+    choices: {
+      token: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockImageSource.Token"),
+      portrait: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockImageSource.Portrait"),
+      "pc-portrait": game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockImageSource.PcPortrait")
+    },
+    default: "token",
+    onChange: () => {
+      if (combatDockController.isEnabled()) combatDockController.sync();
+    }
+  });
+
   // Level 1-20 Build Planner & Guided Level-Up (Opt-In World Setting, Default OFF)
   game.settings.register(MODULE_ID, "enableLevelPlanner", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Name"),
@@ -704,10 +723,11 @@ function injectSettingsSectionHeaders(html) {
     },
     {
       id: "pf2e-gm-hdr-combatdock",
-      title: "Combat Tracker Dock (Opt-In)",
+      title: "Combat Tracker Dock",
       gmOnly: true,
       keys: [
         COMBAT_DOCK_ENABLE_SETTING,
+        COMBAT_DOCK_IMAGE_SOURCE_SETTING,
         COMBAT_DOCK_ACTIVE_SCALE_SETTING,
         COMBAT_DOCK_ACTIVE_POS_SETTING,
         COMBAT_DOCK_ACTIVE_BORDER_SETTING,
@@ -722,7 +742,7 @@ function injectSettingsSectionHeaders(html) {
     },
     {
       id: "pf2e-gm-hdr-performance",
-      title: "Performance Checker (GM Only)",
+      title: "Performance Checker",
       gmOnly: true,
       keys: ["enablePerformanceMonitor", "perfSpikeThresholdMs"]
     },
@@ -829,7 +849,7 @@ function registerKeybindings() {
   });
 
   game.keybindings.register(MODULE_ID, "togglePerformanceMonitor", {
-    name: "Toggle Performance Checker (GM Only)",
+    name: "Toggle Performance Checker",
     hint: "Open or close the GM Performance Checker & Module Profiler (requires the Performance Checker setting to be enabled).",
     editable: [
       { key: "KeyP", modifiers: ["Shift"] }
@@ -844,7 +864,7 @@ function registerKeybindings() {
   });
 
   game.keybindings.register(MODULE_ID, "toggleGmScreen", {
-    name: "Toggle PF2e GM Screen (GM Only)",
+    name: "Toggle PF2e GM Screen",
     hint: "Quickly open, focus, or close the Instant-Access PF2e Quick-Reference GM Screen.",
     editable: [
       { key: "KeyG", modifiers: ["Shift"] }
@@ -859,7 +879,7 @@ function registerKeybindings() {
   });
 
   game.keybindings.register(MODULE_ID, "toggleFileBrowser", {
-    name: "Toggle Quick File Browser (GM Only)",
+    name: "Toggle Quick File Browser",
     hint: "Quickly open or close the GM Quick File Browser & Batch Uploader.",
     editable: [
       { key: "KeyF", modifiers: ["Shift"] }
@@ -874,7 +894,7 @@ function registerKeybindings() {
   });
 
   game.keybindings.register(MODULE_ID, "toggleStickyNotes", {
-    name: "New GM Sticky Note (GM Only)",
+    name: "New GM Sticky Note",
     hint: "Quickly pop open a new floating GM Sticky Note mid-session or mid-combat.",
     editable: [
       { key: "KeyN", modifiers: ["Shift"] }

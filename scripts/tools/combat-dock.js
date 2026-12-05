@@ -28,6 +28,7 @@ export const COMBAT_DOCK_NEAR_DEATH_SETTING = "combatDockNearDeathTint";
 export const COMBAT_DOCK_ACTIVE_SCALE_SETTING = "combatDockActiveScale";
 export const COMBAT_DOCK_ACTIVE_POS_SETTING = "combatDockActivePosition";
 export const COMBAT_DOCK_ACTIVE_BORDER_SETTING = "combatDockActiveBorder";
+export const COMBAT_DOCK_IMAGE_SOURCE_SETTING = "combatDockImageSource";
 
 const DELAY_FLAG_KEY = "combatDockDelayed";
 
@@ -142,6 +143,26 @@ function getDispositionClass(tokenDoc, actor) {
 
 function isCombatantDelayed(combatant) {
   return Boolean(combatant?.flags?.[MODULE_ID]?.[DELAY_FLAG_KEY]);
+}
+
+function isPlaceholderImg(src) {
+  if (!src || typeof src !== "string") return true;
+  const trimmed = src.trim();
+  if (!trimmed) return true;
+  return trimmed.includes("mystery-man.svg") || trimmed.includes("/default-icons/");
+}
+
+function resolveCombatantImage(combatant, actor, tokenDoc, imageSource) {
+  const tokenFallback = combatant?.img || tokenDoc?.texture?.src || actor?.img || "icons/svg/mystery-man.svg";
+  if (imageSource === "portrait") {
+    if (actor?.img && !isPlaceholderImg(actor.img)) return actor.img;
+    return tokenDoc?.texture?.src || tokenFallback;
+  }
+  if (imageSource === "pc-portrait") {
+    if (actor?.type === "character" && actor?.img && !isPlaceholderImg(actor.img)) return actor.img;
+    return tokenFallback;
+  }
+  return tokenFallback;
 }
 
 function readActorHp(actor) {
@@ -351,6 +372,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const activeScale = this.controller.getActiveScale();
     const activePos = this.controller.getActivePosition();
     const hasActiveBorder = this.controller.isActiveBorderEnabled();
+    const imageSource = this.controller.getImageSource();
 
     this._cardDataById.clear();
 
@@ -444,7 +466,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const allConditions = readActorConditions(actor, isGM, isObserver);
       const visibleConditions = allConditions.slice(0, 4);
       const extraConditionCount = Math.max(0, allConditions.length - 4);
-      const img = c.img || tokenDoc?.texture?.src || actor?.img || "icons/svg/mystery-man.svg";
+      const img = resolveCombatantImage(c, actor, tokenDoc, imageSource);
       const hasInit = c.initiative !== null && c.initiative !== undefined && Number.isFinite(Number(c.initiative));
       const initDisplay = hasInit ? String(Math.round(Number(c.initiative) * 10) / 10) : "—";
       const canRollInit = Boolean(!hasInit && (isGM || actor?.isOwner));
@@ -1185,6 +1207,14 @@ class CombatDockController {
     } catch {
       return false;
     }
+  }
+
+  getImageSource() {
+    try {
+      const val = game.settings.get(MODULE_ID, COMBAT_DOCK_IMAGE_SOURCE_SETTING);
+      if (val === "token" || val === "portrait" || val === "pc-portrait") return val;
+    } catch { /* ignore */ }
+    return "token";
   }
 
   onReady() {
