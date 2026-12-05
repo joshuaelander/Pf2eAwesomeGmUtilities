@@ -5,6 +5,7 @@
  */
 
 import { MODULE_ID, COLOR_THEMES, DEFAULT_BANKS } from "../constants.js";
+import { escapeHtml } from "../utils.js";
 import { audioController, volumeToSlider } from "./audio-controller.js";
 import { SoundConfigDialog } from "./sound-config-dialog.js";
 
@@ -18,10 +19,11 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.isEditMode = false;
     this.isCompactMode = false;
 
-    // Subscribe to audio controller updates
-    audioController.subscribe(() => {
-      this._updatePlaybackUI();
-    });
+    this._subscribed = false;
+    this._lastDockStatusKey = "";
+    this._masterVolTimer = null;
+    this._trackVolTimer = null;
+    this._boundOnPlaybackUpdate = () => this._updatePlaybackUI();
   }
 
   /* ------------------------------------------------------------------------- */
@@ -30,7 +32,7 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static DEFAULT_OPTIONS = {
     id: "pf2e-sound-pad",
-    classes: ["pf2e-sound-pad-window"],
+    classes: ["pf2e-gm-utility", "pf2e-sound-pad-window"],
     tag: "div",
     window: {
       frame: true,
@@ -119,6 +121,9 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const isPreviewing = audioController.previewData?.slotId === slot.id;
       const theme = COLOR_THEMES[slot.color] || COLOR_THEMES.crimson;
 
+      const fallbackVol = audioController.getDefaultVolume();
+      const modeLabels = { loop: "BGM Loop", oneshot: "SFX", restart: "Restart", toggle: "Toggle" };
+
       return {
         ...slot,
         isPlaying,
@@ -127,8 +132,8 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
         themeBorder: theme.border,
         themeGlow: theme.glow,
         isEmpty: !slot.soundId && !slot.src && !slot.playlistId,
-        displayVolume: Math.round(volumeToSlider(slot.volume ?? 0.8) * 100),
-        modeLabel: slot.mode === "loop" ? "BGM Loop" : (slot.mode === "oneshot" ? "SFX" : "Toggle")
+        displayVolume: Math.round(volumeToSlider(slot.volume ?? fallbackVol) * 100),
+        modeLabel: modeLabels[slot.mode] || "Toggle"
       };
     });
 
@@ -136,17 +141,14 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const activeTrack = audioController.activeTrack;
     let formattedCurrentTime = "00:00";
     let formattedDuration = "00:00";
-    let seekPercentage = 0;
-    let trackVolumeSlider = 0.8;
-    let trackVolumePct = 80;
+    const defaultVol = audioController.getDefaultVolume();
+    let trackVolumeSlider = volumeToSlider(defaultVol);
+    let trackVolumePct = Math.round(trackVolumeSlider * 100);
 
     if (activeTrack) {
       formattedCurrentTime = this._formatTime(activeTrack.currentTime || 0);
       formattedDuration = this._formatTime(activeTrack.duration || 0);
-      if (activeTrack.duration > 0) {
-        seekPercentage = Math.min(100, (activeTrack.currentTime / activeTrack.duration) * 100);
-      }
-      trackVolumeSlider = volumeToSlider(activeTrack.volume ?? 0.8);
+      trackVolumeSlider = volumeToSlider(activeTrack.volume ?? defaultVol);
       trackVolumePct = Math.round(trackVolumeSlider * 100);
     }
 
@@ -166,7 +168,6 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
         ...activeTrack,
         formattedCurrentTime,
         formattedDuration,
-        seekPercentage,
         trackVolumeSlider,
         trackVolumePct
       } : null
@@ -188,8 +189,30 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
     super._onRender?.(context, options);
     const root = this.element;
     if (!root) return;
+    if (!this._subscribed) {
+      this._subscribed = true;
+      audioController.subscribe(this._boundOnPlaybackUpdate);
+    }
+    this._lastDockStatusKey = "";
     const html = typeof $ !== "undefined" ? $(root) : root;
     this.activateListeners(html);
+  }
+
+  _onClose(options) {
+    if (this._subscribed) {
+      this._subscribed = false;
+      audioController.unsubscribe(this._boundOnPlaybackUpdate);
+    }
+    if (this._masterVolTimer) {
+      clearTimeout(this._masterVolTimer);
+      this._masterVolTimer = null;
+    }
+    if (this._trackVolTimer) {
+      clearTimeout(this._trackVolTimer);
+      this._trackVolTimer = null;
+    }
+    this._lastDockStatusKey = "";
+    super._onClose?.(options);
   }
 
   activateListeners(html) {
@@ -231,10 +254,21 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
     });
 
     // Master Volume Slider (Controls Foundry Core Playlist Volume)
-    html.find("#master-volume-slider").on("input", async (e) => {
+    const masterSlider = html.find("#master-volume-slider");
+    masterSlider.on("input", (e) => {
       const val = parseFloat(e.target.value);
       html.find("#master-vol-display").text(`${Math.round(val * 100)}%`);
-      await audioController.setMasterVolume(val);
+      clearTimeout(this._masterVolTimer);
+      this._masterVolTimer = setTimeout(() => {
+        this._masterVolTimer = null;
+        audioController.setMasterVolume(val);
+      }, 75);
+    });
+    masterSlider.on("change", (e) => {
+      const val = parseFloat(e.target.value);
+      clearTimeout(this._masterVolTimer);
+      this._masterVolTimer = null;
+      audioController.setMasterVolume(val);
     });
 
     // Master Mute Toggle (Toggles Foundry Core Global Mute)
@@ -406,8 +440,10 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
       slotVolume = audioController.getDefaultVolume();
     }
 
-    // Update slot
-    const slot = this._getSlot(slotId);
+    // Update cloned slot so cached settings / DEFAULT_BANKS are never mutated in-place
+    const sbData = this._cloneSoundboardData();
+    const bank = sbData.banks?.find(b => b.id === this.activeBankId);
+    const slot = bank?.slots?.find(s => s.id === slotId);
     if (!slot) return;
 
     slot.name = title || slot.name;
@@ -421,9 +457,8 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (type === "playlist") slot.icon = "fa-solid fa-list-music";
     else if (type === "file") slot.icon = "fa-solid fa-music";
 
-    await this._saveCurrentBankSlots();
+    await game.settings.set(MODULE_ID, "soundboardData", sbData);
     ui.notifications.info(`Mapped "${slot.name}" to sound pad slot!`);
-    this.render({ force: false });
   }
 
   /* ------------------------------------------------------------------------- */
@@ -470,12 +505,28 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
       dock.find("#dock-current-time").text(this._formatTime(targetSeconds));
     });
 
-    // Track Volume slider (uses Foundry exponential audio curve)
+    // Track Volume slider (uses Foundry exponential audio curve; syncs to Foundry & mapped pad slot)
     const volSlider = dock.find("#dock-volume-slider");
-    volSlider.on("input", async (e) => {
+    volSlider.on("input", (e) => {
       const sliderVal = parseFloat(e.target.value);
-      dock.find("#dock-volume-pct").text(`${Math.round(sliderVal * 100)}%`);
-      await audioController.setTrackVolume(sliderVal);
+      const pct = Math.round(sliderVal * 100);
+      dock.find("#dock-volume-pct").text(`${pct}%`);
+      const activeSlotId = audioController.activeTrack?.slotId;
+      if (activeSlotId) {
+        html.find(`.sound-pad-btn[data-slot-id="${activeSlotId}"] .pad-vol-indicator`).css("width", `${pct}%`);
+      }
+      audioController.previewTrackVolume(sliderVal);
+      clearTimeout(this._trackVolTimer);
+      this._trackVolTimer = setTimeout(() => {
+        this._trackVolTimer = null;
+        audioController.setTrackVolume(sliderVal, { persistSlot: false });
+      }, 75);
+    });
+    volSlider.on("change", (e) => {
+      const sliderVal = parseFloat(e.target.value);
+      clearTimeout(this._trackVolTimer);
+      this._trackVolTimer = null;
+      audioController.setTrackVolume(sliderVal, { persistSlot: true });
     });
   }
 
@@ -497,10 +548,15 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
       return;
     }
 
+    // Fetch active bank once per tick (instead of per slot button)
+    const sbData = game.settings.get(MODULE_ID, "soundboardData");
+    const activeBank = sbData?.banks?.find(b => b.id === this.activeBankId);
+    const slotMap = new Map((activeBank?.slots || []).map(s => [s.id, s]));
+
     // Update active pads styling & equalizer
     html.find(".sound-pad-btn").each((_, el) => {
       const slotId = $(el).data("slot-id");
-      const slot = this._getSlot(slotId);
+      const slot = slotMap.get(slotId);
       const isPlaying = slot ? audioController.isSlotPlaying(slot) : false;
       const isPreview = audioController.previewData?.slotId === slotId;
 
@@ -510,7 +566,7 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     // Keep master volume in sync if changed from Foundry's User Volume Controls panel
     const masterSlider = html.find("#master-volume-slider");
-    if (masterSlider.length && !masterSlider.is(":active")) {
+    if (masterSlider.length && !masterSlider.is(":active") && !this._masterVolTimer) {
       const curMaster = audioController.getMasterVolume();
       masterSlider.val(curMaster);
       html.find("#master-vol-display").text(`${Math.round(curMaster * 100)}%`);
@@ -532,8 +588,8 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
       }
 
       const volSlider = dock.find("#dock-volume-slider");
-      if (!volSlider.is(":active")) {
-        const sliderVal = volumeToSlider(active.volume ?? 0.8);
+      if (!volSlider.is(":active") && !this._trackVolTimer) {
+        const sliderVal = volumeToSlider(active.volume ?? audioController.getDefaultVolume());
         volSlider.val(sliderVal);
         dock.find("#dock-volume-pct").text(`${Math.round(sliderVal * 100)}%`);
       }
@@ -541,14 +597,18 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
       // Update Play/Pause button icon
       dock.find("#dock-play-pause-btn i").attr("class", active.isPlaying ? "fa-solid fa-pause" : "fa-solid fa-play");
 
-      // Update status tag
-      const statusTag = dock.find(".dock-status-tag");
-      if (!active.isPlaying) {
-        statusTag.html('<span class="dock-tag paused"><i class="fa-solid fa-pause"></i> Paused</span>');
-      } else if (active.isSampling) {
-        statusTag.html('<span class="dock-tag sampling"><i class="fa-solid fa-headphones"></i> Auditioning Privately</span>');
-      } else {
-        statusTag.html('<span class="dock-tag broadcasting"><i class="fa-solid fa-tower-broadcast"></i> Live to Players</span>');
+      // Only update status tag HTML when state actually changes (prevents 4Hz DOM churn)
+      const statusKey = !active.isPlaying ? "paused" : (active.isSampling ? "sampling" : "broadcasting");
+      if (statusKey !== this._lastDockStatusKey) {
+        this._lastDockStatusKey = statusKey;
+        const statusTag = dock.find(".dock-status-tag");
+        if (statusKey === "paused") {
+          statusTag.html('<span class="dock-tag paused"><i class="fa-solid fa-pause"></i> Paused</span>');
+        } else if (statusKey === "sampling") {
+          statusTag.html('<span class="dock-tag sampling"><i class="fa-solid fa-headphones"></i> Auditioning Privately</span>');
+        } else {
+          statusTag.html('<span class="dock-tag broadcasting"><i class="fa-solid fa-tower-broadcast"></i> Live to Players</span>');
+        }
       }
     }
   }
@@ -563,9 +623,9 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return bank?.slots?.find(s => s.id === slotId) || null;
   }
 
-  async _saveCurrentBankSlots() {
-    const data = game.settings.get(MODULE_ID, "soundboardData") || { banks: DEFAULT_BANKS };
-    await game.settings.set(MODULE_ID, "soundboardData", data);
+  _cloneSoundboardData() {
+    const raw = game.settings.get(MODULE_ID, "soundboardData") || { banks: DEFAULT_BANKS };
+    return foundry.utils.deepClone(raw);
   }
 
   async _onEditSlot(slotId) {
@@ -573,21 +633,28 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!slot) return;
 
     await SoundConfigDialog.open(slot, async (updatedSlot) => {
-      const data = game.settings.get(MODULE_ID, "soundboardData") || { banks: DEFAULT_BANKS };
+      const data = this._cloneSoundboardData();
       const bank = data.banks.find(b => b.id === this.activeBankId);
       if (bank) {
         const idx = bank.slots.findIndex(s => s.id === slotId);
         if (idx !== -1) {
           bank.slots[idx] = updatedSlot;
           await game.settings.set(MODULE_ID, "soundboardData", data);
-          this.render({ force: false });
+
+          // Also sync the slot's volume immediately to its linked Foundry PlaylistSound
+          if (updatedSlot.type !== "playlist" && updatedSlot.volume != null) {
+            const found = audioController.resolvePlaylistSound(updatedSlot);
+            if (found?.sound && Math.abs((found.sound.volume ?? 0) - updatedSlot.volume) > 0.0005) {
+              await found.sound.update({ volume: updatedSlot.volume });
+            }
+          }
         }
       }
     });
   }
 
   async _onAddSlot() {
-    const data = game.settings.get(MODULE_ID, "soundboardData") || { banks: DEFAULT_BANKS };
+    const data = this._cloneSoundboardData();
     const bank = data.banks.find(b => b.id === this.activeBankId);
     if (!bank) return;
 
@@ -608,17 +675,15 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     bank.slots.push(newSlot);
     await game.settings.set(MODULE_ID, "soundboardData", data);
-    this.render({ force: false });
   }
 
   async _onDeleteSlot(slotId) {
-    const data = game.settings.get(MODULE_ID, "soundboardData") || { banks: DEFAULT_BANKS };
+    const data = this._cloneSoundboardData();
     const bank = data.banks.find(b => b.id === this.activeBankId);
     if (!bank) return;
 
     bank.slots = bank.slots.filter(s => s.id !== slotId);
     await game.settings.set(MODULE_ID, "soundboardData", data);
-    this.render({ force: false });
   }
 
   async _onAddBank() {
@@ -644,22 +709,22 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
             const name = html.find("#new-bank-name").val()?.trim() || "New Bank";
             const icon = html.find("#new-bank-icon").val()?.trim() || "fa-solid fa-music";
             const newBankId = `bank-${Date.now()}`;
+            const defaultVol = audioController.getDefaultVolume();
 
-            const data = game.settings.get(MODULE_ID, "soundboardData") || { banks: DEFAULT_BANKS };
+            const data = this._cloneSoundboardData();
             data.banks.push({
               id: newBankId,
               name,
               icon,
               slots: [
-                { id: `slot-${Date.now()}-1`, name: "Track 1", type: "playlist-sound", playlistId: "", soundId: "", src: "", color: "crimson", icon: "fa-solid fa-music", mode: "loop", volume: 0.8, fadeDuration: 1.5 },
-                { id: `slot-${Date.now()}-2`, name: "Track 2", type: "playlist-sound", playlistId: "", soundId: "", src: "", color: "crimson", icon: "fa-solid fa-music", mode: "loop", volume: 0.8, fadeDuration: 1.5 },
-                { id: `slot-${Date.now()}-3`, name: "Track 3", type: "playlist-sound", playlistId: "", soundId: "", src: "", color: "crimson", icon: "fa-solid fa-music", mode: "loop", volume: 0.8, fadeDuration: 1.5 }
+                { id: `slot-${Date.now()}-1`, name: "Track 1", type: "playlist-sound", playlistId: "", soundId: "", src: "", color: "crimson", icon: "fa-solid fa-music", mode: "loop", volume: defaultVol, fadeDuration: 1.5 },
+                { id: `slot-${Date.now()}-2`, name: "Track 2", type: "playlist-sound", playlistId: "", soundId: "", src: "", color: "crimson", icon: "fa-solid fa-music", mode: "loop", volume: defaultVol, fadeDuration: 1.5 },
+                { id: `slot-${Date.now()}-3`, name: "Track 3", type: "playlist-sound", playlistId: "", soundId: "", src: "", color: "crimson", icon: "fa-solid fa-music", mode: "loop", volume: defaultVol, fadeDuration: 1.5 }
               ]
             });
 
-            await game.settings.set(MODULE_ID, "soundboardData", data);
             this.activeBankId = newBankId;
-            this.render({ force: false });
+            await game.settings.set(MODULE_ID, "soundboardData", data);
           }
         },
         cancel: {
@@ -671,7 +736,7 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async _onBankOptions() {
-    const data = game.settings.get(MODULE_ID, "soundboardData") || { banks: DEFAULT_BANKS };
+    const data = this._cloneSoundboardData();
     const bank = data.banks.find(b => b.id === this.activeBankId);
     if (!bank) return;
 
@@ -681,11 +746,11 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
         <form style="padding: 5px;">
           <div style="margin-bottom: 10px;">
             <label style="font-weight: bold; display: block; margin-bottom: 4px;">Rename Bank:</label>
-            <input type="text" id="edit-bank-name" value="${bank.name}" />
+            <input type="text" id="edit-bank-name" value="${escapeHtml(bank.name)}" />
           </div>
           <div style="margin-bottom: 10px;">
             <label style="font-weight: bold; display: block; margin-bottom: 4px;">Icon (FontAwesome):</label>
-            <input type="text" id="edit-bank-icon" value="${bank.icon}" />
+            <input type="text" id="edit-bank-icon" value="${escapeHtml(bank.icon)}" />
           </div>
         </form>
       `,
@@ -694,24 +759,26 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
           icon: '<i class="fa-solid fa-floppy-disk"></i>',
           label: "Save Changes",
           callback: async (html) => {
-            bank.name = html.find("#edit-bank-name").val()?.trim() || bank.name;
-            bank.icon = html.find("#edit-bank-icon").val()?.trim() || bank.icon;
-            await game.settings.set(MODULE_ID, "soundboardData", data);
-            this.render({ force: false });
+            const fresh = this._cloneSoundboardData();
+            const targetBank = fresh.banks.find(b => b.id === bank.id);
+            if (!targetBank) return;
+            targetBank.name = html.find("#edit-bank-name").val()?.trim() || targetBank.name;
+            targetBank.icon = html.find("#edit-bank-icon").val()?.trim() || targetBank.icon;
+            await game.settings.set(MODULE_ID, "soundboardData", fresh);
           }
         },
         delete: {
           icon: '<i class="fa-solid fa-trash"></i>',
           label: "Delete Bank",
           callback: async () => {
-            if (data.banks.length <= 1) {
+            const fresh = this._cloneSoundboardData();
+            if (fresh.banks.length <= 1) {
               ui.notifications.warn("Cannot delete the only remaining soundboard bank.");
               return;
             }
-            data.banks = data.banks.filter(b => b.id !== bank.id);
-            this.activeBankId = data.banks[0].id;
-            await game.settings.set(MODULE_ID, "soundboardData", data);
-            this.render({ force: false });
+            fresh.banks = fresh.banks.filter(b => b.id !== bank.id);
+            this.activeBankId = fresh.banks[0].id;
+            await game.settings.set(MODULE_ID, "soundboardData", fresh);
           }
         },
         cancel: {

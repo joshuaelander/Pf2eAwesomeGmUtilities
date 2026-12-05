@@ -18,6 +18,7 @@ import {
   ABILITY_KEYS,
   ABILITY_LABELS,
   CORE_SKILL_SLUGS,
+  NON_SLOTTED_FEAT_GROUPS,
   SKILL_RANK_LABELS as RANK_FULL,
   SKILL_RANK_SHORT as RANK_SHORT,
   SKILL_RANK_WORD_MAP as RANK_WORD_MAP,
@@ -94,18 +95,25 @@ const _coreBuildIndexCache = new Map();
 const _plannerItemMetaCache = new Map();
 
 /** Tracks actor IDs currently being updated by Level Planner itself so sheet auto-prompt never misfires */
-const _plannerUpdatingActors = new Set();
+const _plannerUpdatingActors = new Map();
 
 export function isPlannerUpdatingActor(actorId) {
   return Boolean(actorId && _plannerUpdatingActors.has(actorId));
 }
 
 async function updateActorFromPlanner(actor, updates) {
-  _plannerUpdatingActors.add(actor.id);
+  const prevTimer = _plannerUpdatingActors.get(actor.id);
+  if (prevTimer) clearTimeout(prevTimer);
+  _plannerUpdatingActors.set(actor.id, null);
   try {
     await actor.update(updates, { [MODULE_ID]: { fromLevelPlanner: true } });
   } finally {
-    setTimeout(() => _plannerUpdatingActors.delete(actor.id), 1500);
+    const timer = setTimeout(() => {
+      if (_plannerUpdatingActors.get(actor.id) === timer) {
+        _plannerUpdatingActors.delete(actor.id);
+      }
+    }, 1500);
+    _plannerUpdatingActors.set(actor.id, timer);
   }
 }
 
@@ -655,20 +663,25 @@ export function computeMatchingArchetypeFeatUuids(allFeats, dedications = []) {
     && f.category !== "ancestryfeature"
   );
 
+  const normalizePrereqClause = (clause) => String(clause || "")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/^(?:the|a|an)\s+/i, "")
+    .replace(/\s+feat$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
   const prereqMatches = (prereqs) => {
     for (const rawP of prereqs || []) {
       const p = String(rawP || "").toLowerCase().trim();
       if (!p) continue;
       if (dedicationSeeds.has(p) || chainedSeeds.has(p)) return true;
-      for (const ded of dedicationSeeds) {
-        if (p.includes(ded)) return true;
-      }
-      // For chained non-dedication feats, require exact clause match (split on ; / , / or) to prevent
-      // generic shared names like "enhanced familiar" or "shield warden" from pulling in unrelated archetypes
-      if (chainedSeeds.size > 0) {
-        const parts = p.split(/\s*(?:;|,|\bor\b)\s*/i).map(s => s.trim()).filter(Boolean);
-        if (parts.some(part => chainedSeeds.has(part))) return true;
-      }
+      const wholeNorm = normalizePrereqClause(p);
+      if (wholeNorm && (dedicationSeeds.has(wholeNorm) || chainedSeeds.has(wholeNorm))) return true;
+      // Split compound prerequisites on ; / , / or / and and require exact clause matches so
+      // shorter dedication names (e.g. "archer dedication") never substring-match unrelated ones
+      // (e.g. "eldritch archer dedication"), and generic chained names stay scoped.
+      const parts = p.split(/\s*(?:;|,|\bor\b|\band\b)\s*/i).map(normalizePrereqClause).filter(Boolean);
+      if (parts.some(part => dedicationSeeds.has(part) || chainedSeeds.has(part))) return true;
     }
     return false;
   };
@@ -1198,7 +1211,7 @@ export function evaluateFeatPrerequisites(feat, prereqState, allFeatNamesLower =
 let _cachedKnownFeatIndexNames = null;
 let _cachedKnownFeatIndexSource = null;
 
-function getCachedAllFeatNamesLower() {
+export function getCachedAllFeatNamesLower() {
   if (Array.isArray(_featIndexCache) && _featIndexCache.length > 0) {
     if (_cachedKnownFeatIndexSource !== _featIndexCache) {
       const names = new Set();
@@ -1857,17 +1870,27 @@ export function deriveBrowserFilterFromChoiceSet(filterArr, actor = null) {
  * `{actor|class.slug}` (Primary + Dual Class) / `{actor|ancestry.slug}` / `{actor|heritage.slug}`,
  * `{ not }`, `{ or }`, `{ and }`, `{ nor }`, `{ nand }`, and numeric comparisons (`lte`, `lt`, `gte`, `gt`, `eq`).
  */
-export function matchesChoiceSetFeatFilter(featRec, filterArr, { actor = null, slotLevel = 1 } = {}) {
-  if (!featRec) return false;
-  if (!Array.isArray(filterArr) || filterArr.length === 0) return true;
-
+/**
+ * Precomputes the actor-level slug context used by `matchesChoiceSetFeatFilter`
+ * so filtering thousands of feats does not re-read Dual Class / ancestry / heritage slugs per feat.
+ */
+export function buildChoiceSetActorContext(actor) {
   const actorClassSlugs = [];
   if (actor?.class) actorClassSlugs.push(getItemSlug(actor.class));
   const dualInfo = actor ? getActorDualClassInfo(actor) : null;
   if (dualInfo?.slug && !actorClassSlugs.includes(dualInfo.slug)) actorClassSlugs.push(dualInfo.slug);
+  return {
+    actorClassSlugs,
+    actorAncSlug: actor?.ancestry ? getItemSlug(actor.ancestry) : "",
+    actorHerSlug: actor?.heritage ? getItemSlug(actor.heritage) : ""
+  };
+}
 
-  const actorAncSlug = actor?.ancestry ? getItemSlug(actor.ancestry) : "";
-  const actorHerSlug = actor?.heritage ? getItemSlug(actor.heritage) : "";
+export function matchesChoiceSetFeatFilter(featRec, filterArr, { actor = null, slotLevel = 1, actorContext = null } = {}) {
+  if (!featRec) return false;
+  if (!Array.isArray(filterArr) || filterArr.length === 0) return true;
+
+  const { actorClassSlugs, actorAncSlug, actorHerSlug } = actorContext || buildChoiceSetActorContext(actor);
   const featSlug = featRec.slug || normalizeSlug(featRec.name);
 
   const subActorTokens = (s, classSlug) => String(s || "")
@@ -4673,7 +4696,7 @@ async function materializePlannedItem(planned, expectedType) {
  * Works both BEFORE level-up (`effectiveCurrentLevel = actor.level`) and RIGHT AFTER a direct
  * character-sheet level-up (`effectiveCurrentLevel = previousLevel`).
  */
-export function inspectPlannedLevels(actor, targetLevels = [], { effectiveCurrentLevel = null } = {}) {
+export function inspectPlannedLevels(actor, targetLevels = [], { effectiveCurrentLevel = null, roadmap: prebuiltRoadmap = null } = {}) {
   const cleanLevels = parseLevelList(targetLevels);
 
   const hasAnyPlan = hasAnySavedLevelPlan(actor);
@@ -4691,7 +4714,7 @@ export function inspectPlannedLevels(actor, targetLevels = [], { effectiveCurren
   const effCur = Number.isFinite(effectiveCurrentLevel)
     ? effectiveCurrentLevel
     : Math.min(...cleanLevels) - 1;
-  const roadmap = buildLevelRoadmap(actor, { effectiveCurrentLevel: effCur });
+  const roadmap = prebuiltRoadmap || buildLevelRoadmap(actor, { effectiveCurrentLevel: effCur });
   const levelSummaries = [];
   let totalPlannedChoices = 0;
   let totalExpectedChoices = 0;
@@ -5296,16 +5319,7 @@ export async function applyPlannedLevelUp(actor) {
 /* 6. DE-LEVEL / REVERT TO EARLIER LEVEL (SAVE TO BUILD PLAN & ROLLBACK)     */
 /* ------------------------------------------------------------------------- */
 
-const SKIP_REVERT_FEAT_GROUPS = new Set([
-  "classfeature",
-  "ancestryfeature",
-  "pfsboon",
-  "deityboon",
-  "curse",
-  "bonus",
-  "mythic",
-  "calling"
-]);
+const SKIP_REVERT_FEAT_GROUPS = NON_SLOTTED_FEAT_GROUPS;
 
 /**
  * Resolves a reusable compendium or world UUID for an embedded Actor Item so it remains
@@ -5964,6 +5978,7 @@ export async function inspectLevelRevert(actor, targetLevel) {
     ? new Map(_formulaIndexCache.map(r => [r.uuid, r]))
     : null;
 
+  const uncachedFormulaUuids = [];
   for (const rawF of knownFormulas) {
     const fUuid = rawF?.uuid;
     if (!fUuid) continue;
@@ -5982,36 +5997,40 @@ export async function inspectLevelRevert(actor, targetLevel) {
 
     if (!isAlchemist) continue;
 
-    // Resolve item level cleanly (cache first, then fast fromUuid fallback)
-    let fName = "";
-    let fImg = "systems/pf2e/icons/default-icons/consumable.svg";
-    let fItemLvl = null;
-
     const cached = cacheByUuid?.get(fUuid);
     if (cached) {
-      fName = cached.name;
-      fImg = cached.img || fImg;
-      fItemLvl = Number(cached.level ?? 0);
+      const fItemLvl = Number(cached.level ?? 0);
+      if (fItemLvl > cleanTarget && fItemLvl <= currentLevel) {
+        levelMap.get(fItemLvl)?.formulas.push({
+          uuid: fUuid,
+          name: cached.name || "Formula",
+          img: cached.img || "systems/pf2e/icons/default-icons/consumable.svg",
+          level: fItemLvl,
+          reason: "reverted-level-band"
+        });
+      }
     } else {
-      try {
-        const doc = await fromUuid(fUuid);
-        if (doc) {
-          fName = doc.name || "Formula";
-          fImg = doc.img || fImg;
-          fItemLvl = Number(doc.system?.level?.value ?? 0);
-        }
-      } catch { /* ignore unresolvable formula UUID */ }
+      uncachedFormulaUuids.push(fUuid);
     }
+  }
 
-    // Only capture formulas inside the exact reverted level band (never touch higher-level loot formulas!)
-    if (fItemLvl != null && fItemLvl > cleanTarget && fItemLvl <= currentLevel) {
-      levelMap.get(fItemLvl)?.formulas.push({
-        uuid: fUuid,
-        name: fName || "Formula",
-        img: fImg,
-        level: fItemLvl,
-        reason: "reverted-level-band"
-      });
+  if (uncachedFormulaUuids.length > 0) {
+    const resolvedDocs = await Promise.all(
+      uncachedFormulaUuids.map(fUuid => fromUuid(fUuid).then(doc => ({ fUuid, doc })).catch(() => ({ fUuid, doc: null })))
+    );
+    for (const { fUuid, doc } of resolvedDocs) {
+      if (!doc) continue;
+      const fItemLvl = Number(doc.system?.level?.value ?? 0);
+      // Only capture formulas inside the exact reverted level band (never touch higher-level loot formulas!)
+      if (fItemLvl > cleanTarget && fItemLvl <= currentLevel) {
+        levelMap.get(fItemLvl)?.formulas.push({
+          uuid: fUuid,
+          name: doc.name || "Formula",
+          img: doc.img || "systems/pf2e/icons/default-icons/consumable.svg",
+          level: fItemLvl,
+          reason: "reverted-level-band"
+        });
+      }
     }
   }
 
@@ -6169,6 +6188,7 @@ export async function revertActorToLevel(actor, targetLevel, options = {}) {
   const savedLevels = [];
   if (saveToPlan) {
     const plan = getActorLevelPlan(actor);
+    const staleChoiceClearPaths = [];
 
     for (const info of preview.levels) {
       const entry = ensurePlanLevelEntry(plan, info.level);
@@ -6180,7 +6200,6 @@ export async function revertActorToLevel(actor, targetLevel, options = {}) {
         touched = true;
       }
 
-      const staleChoiceClearPaths = [];
       for (const f of info.feats) {
         const liveDoc = actor.items?.get(f.itemId);
         const liveChoices = extractLiveFeatChoicesForRevert(actor, liveDoc);
@@ -6197,12 +6216,6 @@ export async function revertActorToLevel(actor, targetLevel, options = {}) {
         }
         entry.feats[f.slotKey] = snapshot;
         touched = true;
-      }
-      if (staleChoiceClearPaths.length > 0) {
-        const delOp = getForcedDeletionOperator();
-        const clearPatch = {};
-        for (const p of staleChoiceClearPaths) clearPatch[p] = delOp;
-        await actor.update(clearPatch);
       }
 
       if (info.trackedSkillIncrease?.slug) {
@@ -6266,6 +6279,13 @@ export async function revertActorToLevel(actor, targetLevel, options = {}) {
       }
 
       if (touched) savedLevels.push(info.level);
+    }
+
+    if (staleChoiceClearPaths.length > 0) {
+      const delOp = getForcedDeletionOperator();
+      const clearPatch = {};
+      for (const p of staleChoiceClearPaths) clearPatch[p] = delOp;
+      await updateActorFromPlanner(actor, clearPatch);
     }
 
     await saveActorLevelPlan(actor, plan);

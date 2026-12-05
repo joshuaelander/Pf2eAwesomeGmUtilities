@@ -87,6 +87,11 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const GM_SCREEN_TEMPLATE = `modules/${MODULE_ID}/templates/gm-screen.hbs`;
 const HIDDEN_CARDS_SETTING = "gmScreenHiddenCards";
 const VALID_CARD_IDS = new Set(GM_SCREEN_CARDS.map(c => c.id));
+const CARDS_BY_TAB = new Map();
+for (const c of GM_SCREEN_CARDS) {
+  if (!CARDS_BY_TAB.has(c.tab)) CARDS_BY_TAB.set(c.tab, []);
+  CARDS_BY_TAB.get(c.tab).push(c);
+}
 
 function loadHiddenCards() {
   try {
@@ -126,7 +131,28 @@ function detectPartyDefaults() {
   };
 }
 
-let _conditionIndexCache = null;
+let _conditionIndexPromise = null;
+
+async function getConditionIndexLookup(pack) {
+  if (!_conditionIndexPromise) {
+    _conditionIndexPromise = pack.getIndex({ fields: ["system.slug"] }).then((index) => {
+      const bySlug = new Map();
+      const byName = new Map();
+      for (const e of index) {
+        const s = String(e?.system?.slug || "").toLowerCase();
+        const n = String(e?.name || "").toLowerCase();
+        if (s && !bySlug.has(s)) bySlug.set(s, e);
+        if (n && !byName.has(n)) byName.set(n, e);
+      }
+      if (bySlug.size === 0 && byName.size === 0) _conditionIndexPromise = null;
+      return { bySlug, byName };
+    }).catch((err) => {
+      _conditionIndexPromise = null;
+      throw err;
+    });
+  }
+  return _conditionIndexPromise;
+}
 
 async function openOfficialConditionSheet(slug, fallbackName) {
   try {
@@ -135,15 +161,10 @@ async function openOfficialConditionSheet(slug, fallbackName) {
       ui.notifications?.warn("PF2e Conditions compendium pack (`pf2e.conditionitems`) was not found.");
       return;
     }
-    if (!_conditionIndexCache) {
-      _conditionIndexCache = await pack.getIndex({ fields: ["system.slug"] });
-    }
+    const { bySlug, byName } = await getConditionIndexLookup(pack);
     const cleanSlug = String(slug || "").toLowerCase();
     const cleanName = String(fallbackName || "").replace(/\s+x$/i, "").trim().toLowerCase();
-    const hit = _conditionIndexCache.find(e =>
-      String(e?.system?.slug || "").toLowerCase() === cleanSlug
-      || String(e?.name || "").toLowerCase() === cleanName
-    );
+    const hit = bySlug.get(cleanSlug) || byName.get(cleanName);
     if (!hit) {
       ui.notifications?.warn(`Could not locate condition "${fallbackName}" in PF2e compendium.`);
       return;
@@ -176,6 +197,7 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._encounterEntries = []; // [{ id, label, xp, isHazard }]
     this._onKeyDownBound = null;
     this._keyDownView = null;
+    this._domCache = null;
   }
 
   static DEFAULT_OPTIONS = {
@@ -203,6 +225,7 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
   };
 
   render(options = {}, _legacyOptions = {}) {
+    if (!game.user?.isGM) return this;
     if (typeof options === "boolean") {
       options = { force: options };
     }
@@ -210,6 +233,7 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   toggle() {
+    if (!game.user?.isGM) return;
     if (this.rendered) {
       this.close();
     } else {
@@ -217,6 +241,25 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this._syncFromPartyIfFresh();
       this.render({ force: true });
     }
+  }
+
+  _computeQuickDcState() {
+    const focusLevel = Math.max(0, Math.min(25, Number(this._focusLevel) || 0));
+    const levelStandardDc = getLevelDc(focusLevel);
+    const baseDc = this._simpleDcOverride ? this._simpleDcOverride.dc : levelStandardDc;
+    const dcAdjustment = Number(this._dcAdjustment) || 0;
+    const finalDc = baseDc + dcAdjustment;
+    const adjObj = DC_ADJUSTMENTS.find(a => a.delta === dcAdjustment) || DC_ADJUSTMENTS[3];
+    return {
+      focusLevel,
+      levelStandardDc,
+      baseDc,
+      dcAdjustment,
+      finalDc,
+      adjObj,
+      dcAdjustmentLabel: adjObj.label,
+      dcAdjustmentSigned: dcAdjustment > 0 ? `+${dcAdjustment}` : `${dcAdjustment}`
+    };
   }
 
   _syncFromPartyIfFresh() {
@@ -306,13 +349,11 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const id of this._hiddenCards) hiddenCardMap[id] = true;
 
     const customizeGroups = GM_SCREEN_TABS.map(tab => {
-      const cards = GM_SCREEN_CARDS
-        .filter(c => c.tab === tab.id)
-        .map(c => ({
-          id: c.id,
-          label: c.label,
-          visible: !this._hiddenCards.has(c.id)
-        }));
+      const cards = (CARDS_BY_TAB.get(tab.id) || []).map(c => ({
+        id: c.id,
+        label: c.label,
+        visible: !this._hiddenCards.has(c.id)
+      }));
       const hiddenInTab = cards.filter(c => !c.visible).length;
       return {
         tabId: tab.id,
@@ -489,15 +530,59 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
       targetView.addEventListener("keydown", this._onKeyDownBound);
     }
 
+    this._buildDomCache(root);
     this._bindDomEvents(root);
-    this._syncCustomizeDrawerDom(root);
     this._applySearchFilter(root);
+  }
+
+  _buildDomCache(root) {
+    const panels = Array.from(root.querySelectorAll("[data-gs-panel]")).map(panelEl => {
+      const cards = Array.from(panelEl.querySelectorAll(".pf2e-gs-card")).map(cardEl => {
+        const metaText = `${cardEl.dataset.gsKeywords || ""} ${cardEl.querySelector(".pf2e-gs-card-head")?.textContent || ""}`.toLowerCase();
+        const rows = Array.from(cardEl.querySelectorAll("[data-gs-row]")).map(rowEl => ({
+          el: rowEl,
+          searchText: `${rowEl.dataset.gsKeywords || ""} ${rowEl.textContent || ""}`.toLowerCase()
+        }));
+        const fullText = rows.length === 0 ? String(cardEl.textContent || "").toLowerCase() : "";
+        const tables = Array.from(cardEl.querySelectorAll(".pf2e-gs-table")).map(tblEl => ({
+          el: tblEl,
+          rows: Array.from(tblEl.querySelectorAll("tbody tr[data-gs-row]"))
+        })).filter(t => t.rows.length > 0);
+        return {
+          el: cardEl,
+          cardId: cardEl.dataset.gsCard || "",
+          metaText,
+          rows,
+          fullText,
+          tables
+        };
+      });
+      const masonries = Array.from(panelEl.querySelectorAll(".pf2e-gs-masonry")).map(masonryEl => ({
+        el: masonryEl,
+        cards: Array.from(masonryEl.querySelectorAll(":scope > .pf2e-gs-card"))
+      }));
+      return {
+        el: panelEl,
+        tabId: panelEl.dataset.gsPanel || "",
+        cards,
+        masonries
+      };
+    });
+
+    this._domCache = {
+      root,
+      clearBtn: root.querySelector(".pf2e-gs-search-clear"),
+      banner: root.querySelector(".pf2e-gs-search-banner"),
+      emptyEl: root.querySelector(".pf2e-gs-empty-search"),
+      emptyTabEl: root.querySelector(".pf2e-gs-empty-tab"),
+      panels
+    };
   }
 
   _bindDomEvents(root) {
     const refresh = () => this.render({ force: false });
 
-    // Search filter (0ms DOM-only filtering, zero re-render, works across ALL tabs)
+    // Search filter (0ms cached DOM-only filtering, zero re-render, works across ALL tabs)
     const searchInput = root.querySelector(".pf2e-gs-search");
     const clearBtn = root.querySelector(".pf2e-gs-search-clear");
     if (searchInput) {
@@ -527,26 +612,22 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
       });
     }
 
-    // Skill check dropdown & secret toggle
-    const skillSel = root.querySelector(".pf2e-gs-check-skill");
-    if (skillSel) {
-      skillSel.addEventListener("change", (e) => {
-        this._selectedCheckSkill = e.target.value || "perception";
-      });
-    }
-    const secretCb = root.querySelector(".pf2e-gs-check-secret");
-    if (secretCb) {
-      secretCb.addEventListener("change", (e) => {
-        this._secretCheck = Boolean(e.target.checked);
-      });
-    }
-
-    // Customize card show/hide checkboxes (instant 0ms DOM toggle + persistent save!)
-    root.querySelectorAll(".pf2e-gs-cust-cb[data-card-id]").forEach(cb => {
-      cb.addEventListener("change", () => {
-        const cardId = cb.dataset.cardId;
-        if (!cardId || !VALID_CARD_IDS.has(cardId)) return;
-        if (cb.checked) {
+    // Delegated change handler for skill select, secret checkbox, and all 52 Customize checkboxes
+    root.addEventListener("change", (e) => {
+      const target = e.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (target.classList.contains("pf2e-gs-check-skill")) {
+        this._selectedCheckSkill = target.value || "perception";
+        return;
+      }
+      if (target.classList.contains("pf2e-gs-check-secret")) {
+        this._secretCheck = Boolean(target.checked);
+        return;
+      }
+      if (target.classList.contains("pf2e-gs-cust-cb") && target.dataset.cardId) {
+        const cardId = target.dataset.cardId;
+        if (!VALID_CARD_IDS.has(cardId)) return;
+        if (target.checked) {
           this._hiddenCards.delete(cardId);
         } else {
           this._hiddenCards.add(cardId);
@@ -554,17 +635,16 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
         saveHiddenCards(this._hiddenCards);
         this._syncCustomizeDrawerDom(root);
         this._applySearchFilter(root);
-      });
+      }
     });
 
-    // Unified click delegation for all data-gs-action buttons & rows
-    root.querySelectorAll("[data-gs-action]").forEach(el => {
-      el.addEventListener("click", async (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const action = el.dataset.gsAction;
-        await this._handleAction(action, el, { root, refresh });
-      });
+    // Single delegated click listener for all [data-gs-action] buttons & rows
+    root.addEventListener("click", async (e) => {
+      const el = e.target?.closest?.("[data-gs-action]");
+      if (!el || !root.contains(el)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      await this._handleAction(el.dataset.gsAction, el, { root, refresh });
     });
   }
 
@@ -600,8 +680,11 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     // Update per-tab toggle button text & tab dimming when all cards on a tab are hidden
     for (const tab of GM_SCREEN_TABS) {
-      const tabCards = GM_SCREEN_CARDS.filter(c => c.tab === tab.id);
-      const hiddenInTab = tabCards.filter(c => this._hiddenCards.has(c.id)).length;
+      const tabCards = CARDS_BY_TAB.get(tab.id) || [];
+      let hiddenInTab = 0;
+      for (const c of tabCards) {
+        if (this._hiddenCards.has(c.id)) hiddenInTab++;
+      }
       const allVisible = hiddenInTab === 0;
       const allHidden = tabCards.length > 0 && hiddenInTab === tabCards.length;
 
@@ -620,59 +703,65 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
    * Keeps 2-column masonry containers balanced (collapsing to 1 column when only 1 card is visible,
    * or hiding completely when 0 cards are visible so there are never phantom vertical gaps).
    */
-  _syncMasonryContainers(root) {
-    root.querySelectorAll(".pf2e-gs-masonry").forEach(masonry => {
-      const cards = Array.from(masonry.querySelectorAll(":scope > .pf2e-gs-card"));
-      const visibleCount = cards.filter(c => {
-        if (c.classList.contains("is-hidden")) return false;
-        if (c.classList.contains("is-user-hidden") && !c.classList.contains("is-search-override")) return false;
-        return true;
-      }).length;
-      masonry.style.display = visibleCount === 0 ? "none" : "";
-      masonry.classList.toggle("is-single", visibleCount === 1);
-    });
+  _syncMasonryContainers(root, onlyPanel = null) {
+    const cache = this._domCache?.root === root ? this._domCache : null;
+    if (!cache) return;
+    const panels = onlyPanel ? [onlyPanel] : cache.panels;
+    for (const panel of panels) {
+      if (panel.el.style.display === "none") continue;
+      for (const m of panel.masonries) {
+        let visibleCount = 0;
+        for (const c of m.cards) {
+          if (c.classList.contains("is-hidden")) continue;
+          if (c.classList.contains("is-user-hidden") && !c.classList.contains("is-search-override")) continue;
+          visibleCount++;
+        }
+        m.el.style.display = visibleCount === 0 ? "none" : "";
+        m.el.classList.toggle("is-single", visibleCount === 1);
+      }
+    }
   }
 
   _applySearchFilter(root) {
+    if (!this._domCache || this._domCache.root !== root) {
+      this._buildDomCache(root);
+    }
+    const { clearBtn, banner, emptyEl, emptyTabEl, panels } = this._domCache;
     const query = String(this._searchQuery || "").trim().toLowerCase();
-    const clearBtn = root.querySelector(".pf2e-gs-search-clear");
-    const banner = root.querySelector(".pf2e-gs-search-banner");
-    const emptyEl = root.querySelector(".pf2e-gs-empty-search");
-    const emptyTabEl = root.querySelector(".pf2e-gs-empty-tab");
 
     if (clearBtn) clearBtn.style.display = query ? "" : "none";
 
-    // Always sync user-hidden class onto every card first
-    root.querySelectorAll(".pf2e-gs-card[data-gs-card]").forEach(card => {
-      const isUserHidden = this._hiddenCards.has(card.dataset.gsCard);
-      card.classList.toggle("is-user-hidden", isUserHidden);
-      card.classList.remove("is-search-override");
-    });
+    // Sync user-hidden class onto every card first
+    for (const panel of panels) {
+      for (const card of panel.cards) {
+        if (card.cardId) {
+          card.el.classList.toggle("is-user-hidden", this._hiddenCards.has(card.cardId));
+        }
+        card.el.classList.remove("is-search-override");
+      }
+    }
 
-    const panels = root.querySelectorAll("[data-gs-panel]");
     if (!query) {
       if (banner) banner.style.display = "none";
       if (emptyEl) emptyEl.classList.remove("is-visible");
 
       let visibleInActiveTab = 0;
-      panels.forEach(p => {
-        const isActive = p.dataset.gsPanel === this._activeTab;
-        p.style.display = isActive ? "" : "none";
-        if (isActive) {
-          visibleInActiveTab = Array.from(p.querySelectorAll(".pf2e-gs-card[data-gs-card]"))
-            .filter(c => !c.classList.contains("is-user-hidden"))
-            .length;
+      let activePanel = null;
+      for (const panel of panels) {
+        const isActive = panel.tabId === this._activeTab;
+        panel.el.style.display = isActive ? "" : "none";
+        for (const card of panel.cards) {
+          card.el.classList.remove("is-hidden");
+          for (const row of card.rows) row.el.classList.remove("is-hidden");
+          for (const tbl of card.tables) tbl.el.classList.remove("is-empty-table");
+          if (isActive && card.cardId && !card.el.classList.contains("is-user-hidden")) {
+            visibleInActiveTab++;
+          }
         }
-      });
+        if (isActive) activePanel = panel;
+      }
 
-      root.querySelectorAll(".pf2e-gs-card.is-hidden, [data-gs-row].is-hidden").forEach(el => {
-        el.classList.remove("is-hidden");
-      });
-      root.querySelectorAll(".pf2e-gs-table.is-empty-table").forEach(tbl => {
-        tbl.classList.remove("is-empty-table");
-      });
-
-      this._syncMasonryContainers(root);
+      this._syncMasonryContainers(root, activePanel);
       if (emptyTabEl) {
         emptyTabEl.classList.toggle("is-visible", visibleInActiveTab === 0);
       }
@@ -681,59 +770,61 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     if (emptyTabEl) emptyTabEl.classList.remove("is-visible");
 
-    // Live cross-tab search: reveal all matching cards (including hidden ones with a subtle pill!)
+    // Live cross-tab search over pre-lowercased cache (zero querySelectorAll / textContent reads)
     const tokens = query.split(/\s+/).filter(Boolean);
-    const matchesTokens = (text) => {
-      const lower = String(text || "").toLowerCase();
-      return tokens.every(tok => lower.includes(tok));
+    const matchesTokens = (lowerText) => {
+      for (let i = 0; i < tokens.length; i++) {
+        if (!lowerText.includes(tokens[i])) return false;
+      }
+      return true;
     };
 
     let visibleCards = 0;
-    panels.forEach(panel => {
+    for (const panel of panels) {
       let panelHasHit = false;
-      const cards = panel.querySelectorAll(".pf2e-gs-card");
-      cards.forEach(card => {
-        const cardMeta = `${card.dataset.gsKeywords || ""} ${card.querySelector(".pf2e-gs-card-head")?.textContent || ""}`;
-        const rows = card.querySelectorAll("[data-gs-row]");
+      for (const card of panel.cards) {
         let cardMatched = false;
 
-        if (matchesTokens(cardMeta)) {
-          card.classList.remove("is-hidden");
-          rows.forEach(r => r.classList.remove("is-hidden"));
+        if (matchesTokens(card.metaText)) {
+          card.el.classList.remove("is-hidden");
+          for (const r of card.rows) r.el.classList.remove("is-hidden");
           cardMatched = true;
-        } else if (rows.length > 0) {
+        } else if (card.rows.length > 0) {
           let rowHits = 0;
-          rows.forEach(r => {
-            const hit = matchesTokens(`${r.dataset.gsKeywords || ""} ${r.textContent || ""}`);
-            r.classList.toggle("is-hidden", !hit);
+          for (const r of card.rows) {
+            const hit = matchesTokens(r.searchText);
+            r.el.classList.toggle("is-hidden", !hit);
             if (hit) rowHits++;
-          });
-          card.classList.toggle("is-hidden", rowHits === 0);
+          }
+          card.el.classList.toggle("is-hidden", rowHits === 0);
           cardMatched = rowHits > 0;
         } else {
-          const hit = matchesTokens(card.textContent || "");
-          card.classList.toggle("is-hidden", !hit);
+          const hit = matchesTokens(card.fullText);
+          card.el.classList.toggle("is-hidden", !hit);
           cardMatched = hit;
         }
 
-        // Hide any table inside a mixed card (e.g. Alcohol Stages) when all its rows are filtered out
-        card.querySelectorAll(".pf2e-gs-table").forEach(tbl => {
-          const tblRows = tbl.querySelectorAll("tbody tr[data-gs-row]");
-          if (tblRows.length === 0) return;
-          const anyVisible = Array.from(tblRows).some(tr => !tr.classList.contains("is-hidden"));
-          tbl.classList.toggle("is-empty-table", !anyVisible);
-        });
+        for (const tbl of card.tables) {
+          let anyVisible = false;
+          for (const tr of tbl.rows) {
+            if (!tr.classList.contains("is-hidden")) {
+              anyVisible = true;
+              break;
+            }
+          }
+          tbl.el.classList.toggle("is-empty-table", !anyVisible);
+        }
 
         if (cardMatched) {
-          if (card.classList.contains("is-user-hidden")) {
-            card.classList.add("is-search-override");
+          if (card.el.classList.contains("is-user-hidden")) {
+            card.el.classList.add("is-search-override");
           }
           panelHasHit = true;
           visibleCards++;
         }
-      });
-      panel.style.display = panelHasHit ? "" : "none";
-    });
+      }
+      panel.el.style.display = panelHasHit ? "" : "none";
+    }
 
     this._syncMasonryContainers(root);
 
@@ -846,15 +937,15 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
       }
 
       case "send-check-chat": {
-        const ctx = this._buildContext();
+        const dcState = this._computeQuickDcState();
         const skill = this._selectedCheckSkill || "perception";
         const skillLabel = QUICK_CHECK_SKILLS.find(s => s.slug === skill)?.label || skill;
         const traitsPart = this._secretCheck ? "|traits:secret" : "";
         const sourceNote = this._simpleDcOverride
           ? `${this._simpleDcOverride.rank} Simple DC`
-          : `Level ${ctx.focusLevel} DC`;
-        const adjNote = ctx.dcAdjustment !== 0 ? ` (${ctx.dcAdjustmentLabel} ${ctx.dcAdjustmentSigned})` : "";
-        const checkEnricher = `@Check[type:${skill}|dc:${ctx.finalDc}${traitsPart}]`;
+          : `Level ${dcState.focusLevel} DC`;
+        const adjNote = dcState.dcAdjustment !== 0 ? ` (${dcState.dcAdjustmentLabel} ${dcState.dcAdjustmentSigned})` : "";
+        const checkEnricher = `@Check[type:${skill}|dc:${dcState.finalDc}${traitsPart}]`;
         const content = `
           <div class="pf2e-gs-chat-check">
             <div><strong>${foundry.utils.escapeHTML(skillLabel)} Check</strong> — ${foundry.utils.escapeHTML(sourceNote + adjNote)}</div>
@@ -865,7 +956,7 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
           speaker: ChatMessage.getSpeaker({ alias: "PF2e GM Screen" }),
           content
         });
-        ui.notifications?.info(`Posted ${skillLabel} (DC ${ctx.finalDc}) check prompt to Chat.`);
+        ui.notifications?.info(`Posted ${skillLabel} (DC ${dcState.finalDc}) check prompt to Chat.`);
         break;
       }
 
@@ -933,6 +1024,7 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this._onKeyDownBound = null;
       this._keyDownView = null;
     }
+    this._domCache = null;
     super._onClose?.(options);
   }
 }

@@ -53,6 +53,10 @@ class AudioController {
     this._seekDebounceTimer = null;
     /** @type {number|null} Accumulated target seek position during rapid clicking */
     this._targetSeekTime = null;
+    /** @type {boolean} Guard flag while adjusting track volume to avoid poll snap-back */
+    this._isAdjustingVolume = false;
+    /** @type {number|null} Timeout handle for track volume adjustment guard */
+    this._volumeAdjustTimer = null;
 
     this._initHooks();
   }
@@ -63,36 +67,38 @@ class AudioController {
 
   _initHooks() {
     Hooks.once("ready", () => {
-      if (game.user.isGM) {
-        this._startTimeTracker();
-      }
-    });
-
-    // Synchronize Sound Pad states when Foundry playlists change (GM only)
-    Hooks.on("updatePlaylistSound", (soundDoc, changes) => {
       if (!game.user?.isGM) return;
-      if ("playing" in changes || "volume" in changes || "pausedTime" in changes) {
+
+      // Synchronize Sound Pad states when Foundry playlists change (GM only)
+      Hooks.on("updatePlaylistSound", (_soundDoc, changes) => {
+        if ("playing" in changes || "volume" in changes || "pausedTime" in changes) {
+          this._pollCurrentPlaybackTime();
+          this._syncTimeTracker();
+        }
+      });
+
+      Hooks.on("updatePlaylist", (_playlistDoc, changes) => {
+        if ("playing" in changes || "sounds" in changes) {
+          this._pollCurrentPlaybackTime();
+          this._syncTimeTracker();
+        }
+      });
+
+      Hooks.on("deletePlaylistSound", () => {
+        this._pollCurrentPlaybackTime();
+        this._syncTimeTracker();
+      });
+      Hooks.on("deletePlaylist", () => {
+        this._pollCurrentPlaybackTime();
+        this._syncTimeTracker();
+      });
+
+      // Listen for core Foundry playlist volume changes
+      Hooks.on("globalPlaylistVolumeChanged", () => {
         this._notifyListeners();
-      }
-    });
+      });
 
-    Hooks.on("updatePlaylist", (playlistDoc, changes) => {
-      if (!game.user?.isGM) return;
-      if ("playing" in changes || "sounds" in changes) {
-        this._notifyListeners();
-      }
-    });
-
-    Hooks.on("deletePlaylistSound", () => {
-      if (game.user?.isGM) this._notifyListeners();
-    });
-    Hooks.on("deletePlaylist", () => {
-      if (game.user?.isGM) this._notifyListeners();
-    });
-
-    // Listen for core Foundry playlist volume changes
-    Hooks.on("globalPlaylistVolumeChanged", () => {
-      if (game.user?.isGM) this._notifyListeners();
+      this._syncTimeTracker();
     });
   }
 
@@ -102,6 +108,8 @@ class AudioController {
    */
   subscribe(callback) {
     this.changeListeners.add(callback);
+    this._pollCurrentPlaybackTime();
+    this._syncTimeTracker();
   }
 
   /**
@@ -110,6 +118,9 @@ class AudioController {
    */
   unsubscribe(callback) {
     this.changeListeners.delete(callback);
+    if (this.changeListeners.size === 0) {
+      this._stopTimeTracker();
+    }
   }
 
   _notifyListeners() {
@@ -123,15 +134,39 @@ class AudioController {
   }
 
   /* ------------------------------------------------------------------------- */
-  /* Time Tracking & Scrubber Polling                                          */
+  /* Time Tracking & Scrubber Polling (Active Only While UI Open & Playing)    */
   /* ------------------------------------------------------------------------- */
 
-  _startTimeTracker() {
+  _hasActivePlayback() {
+    if (this.previewAudio && !this.previewAudio.paused) return true;
+    if (!game?.ready || !game?.playlists) return false;
+    for (const pl of game.playlists) {
+      if (pl.playing) return true;
+    }
+    return false;
+  }
+
+  _syncTimeTracker() {
     if (!game.user?.isGM) return;
-    if (this.playbackPollInterval) clearInterval(this.playbackPollInterval);
+    if (this.changeListeners.size > 0 && this._hasActivePlayback()) {
+      this._startTimeTracker();
+    } else {
+      this._stopTimeTracker();
+    }
+  }
+
+  _startTimeTracker() {
+    if (!game.user?.isGM || this.playbackPollInterval) return;
     this.playbackPollInterval = setInterval(() => {
       this._pollCurrentPlaybackTime();
     }, 250);
+  }
+
+  _stopTimeTracker() {
+    if (this.playbackPollInterval) {
+      clearInterval(this.playbackPollInterval);
+      this.playbackPollInterval = null;
+    }
   }
 
   _pollCurrentPlaybackTime() {
@@ -153,7 +188,7 @@ class AudioController {
         duration: isFinite(dur) ? dur : 0,
         isPlaying: !this.previewAudio.paused,
         isSampling: true,
-        volume: this.previewAudio.volume || 1.0,
+        volume: this.previewData?.volume ?? this.getDefaultVolume(),
         mode: this.previewData?.mode || "loop"
       };
       this._notifyListeners();
@@ -189,24 +224,56 @@ class AudioController {
         duration: isFinite(dur) ? dur : 0,
         isPlaying: true,
         isSampling: false,
-        volume: soundDoc.volume,
+        volume: (this._isAdjustingVolume && this.activeTrack?.soundId === soundDoc.id)
+          ? this.activeTrack.volume
+          : soundDoc.volume,
         mode: soundDoc.repeat ? "loop" : "oneshot"
       };
       this._notifyListeners();
       return;
     }
 
-    // 2b. Check if our active track is currently in paused state
-    if (this.activeTrack && !this.activeTrack.isSampling && !this.activeTrack.isPlaying && this.activeTrack.soundId) {
+    // 2b. Check if our active track (or any Foundry PlaylistSound) is currently paused
+    if (this.activeTrack && !this.activeTrack.isSampling && this.activeTrack.soundId) {
       const pl = game.playlists.get(this.activeTrack.playlistId);
       const snd = pl?.sounds.get(this.activeTrack.soundId);
       if (snd && !snd.playing && snd.pausedTime != null) {
-        // Keep dock open in paused state
+        this.activeTrack.isPlaying = false;
+        this.activeTrack.currentTime = snd.pausedTime;
+        if (!this._isAdjustingVolume) {
+          this.activeTrack.volume = snd.volume;
+        }
+        this._stopTimeTracker();
+        this._notifyListeners();
         return;
       }
     }
 
-    // 3. Nothing active or paused
+    const pausedSound = this.getPausedPlaylistSound();
+    if (pausedSound) {
+      const snd = pausedSound.soundDoc;
+      const soundObj = snd.sound;
+      const dur = soundObj?.duration ?? soundObj?.element?.duration ?? soundObj?.container?.duration ?? 0;
+      this.activeTrack = {
+        slotId: pausedSound.slotId,
+        soundId: snd.id,
+        playlistId: pausedSound.playlist.id,
+        name: snd.name,
+        playlistName: pausedSound.playlist.name,
+        currentTime: snd.pausedTime ?? 0,
+        duration: isFinite(dur) ? dur : 0,
+        isPlaying: false,
+        isSampling: false,
+        volume: snd.volume,
+        mode: snd.repeat ? "loop" : "oneshot"
+      };
+      this._stopTimeTracker();
+      this._notifyListeners();
+      return;
+    }
+
+    // 3. Nothing active or paused — stop timer so idle CPU overhead is zero
+    this._stopTimeTracker();
     if (this.activeTrack && !this.activeTrack.isSampling) {
       this.activeTrack = null;
       this._notifyListeners();
@@ -291,7 +358,7 @@ class AudioController {
       const { playlist, sound } = found;
 
       const updates = {};
-      if (sound.volume !== targetVolume) updates.volume = targetVolume;
+      if (Math.abs((sound.volume ?? 0) - targetVolume) > 0.0005) updates.volume = targetVolume;
       const shouldLoop = slot.mode === "loop";
       if (sound.repeat !== shouldLoop) updates.repeat = shouldLoop;
 
@@ -300,7 +367,8 @@ class AudioController {
       }
 
       await playlist.playSound(sound);
-      this._notifyListeners();
+      this._pollCurrentPlaybackTime();
+      this._syncTimeTracker();
     } else if (slot.src) {
       // Fallback: direct play if file path exists
       await this.playDirectFile(slot, targetVolume);
@@ -342,7 +410,13 @@ class AudioController {
     const found = this.resolvePlaylistSound(slot);
     if (found) {
       await found.playlist.stopSound(found.sound);
-      await found.sound.update({ pausedTime: null });
+      if (found.sound.pausedTime != null) {
+        await found.sound.update({ pausedTime: null });
+      }
+      if (this.activeTrack?.soundId === found.sound.id) {
+        this.activeTrack = null;
+      }
+      this._syncTimeTracker();
       this._notifyListeners();
     }
   }
@@ -360,6 +434,7 @@ class AudioController {
         this.previewAudio.pause();
         if (this.activeTrack) this.activeTrack.isPlaying = false;
       }
+      this._syncTimeTracker();
       this._notifyListeners();
       return;
     }
@@ -369,7 +444,9 @@ class AudioController {
     if (playing) {
       const soundDoc = playing.soundDoc;
       const sound = soundDoc.sound;
-      const curTime = sound?.currentTime ?? sound?.element?.currentTime ?? soundDoc.pausedTime ?? 0;
+      const rawCurTime = sound?.currentTime ?? sound?.element?.currentTime ?? sound?.container?.currentTime ?? soundDoc.pausedTime ?? 0;
+      const curTime = Number.isFinite(rawCurTime) ? rawCurTime : 0;
+      const dur = sound?.duration ?? sound?.element?.duration ?? sound?.container?.duration ?? this.activeTrack?.duration ?? 0;
 
       if (sound) {
         try {
@@ -380,12 +457,25 @@ class AudioController {
         }
       }
 
-      await soundDoc.update({ playing: false, pausedTime: curTime });
+      // Mark activeTrack paused BEFORE soundDoc.update() so the synchronous
+      // updatePlaylistSound hook preserves the dock instead of clearing activeTrack.
+      this.activeTrack = {
+        ...(this.activeTrack || {}),
+        slotId: playing.slotId,
+        soundId: soundDoc.id,
+        playlistId: playing.playlist.id,
+        name: soundDoc.name,
+        playlistName: playing.playlist.name,
+        currentTime: curTime,
+        duration: isFinite(dur) ? dur : 0,
+        isPlaying: false,
+        isSampling: false,
+        volume: soundDoc.volume,
+        mode: soundDoc.repeat ? "loop" : "oneshot"
+      };
 
-      if (this.activeTrack) {
-        this.activeTrack.isPlaying = false;
-        this.activeTrack.currentTime = curTime;
-      }
+      await soundDoc.update({ playing: false, pausedTime: curTime });
+      this._stopTimeTracker();
       this._notifyListeners();
       return;
     }
@@ -396,7 +486,8 @@ class AudioController {
       const snd = pl?.sounds.get(this.activeTrack.soundId);
       if (pl && snd) {
         await pl.playSound(snd);
-        this.activeTrack.isPlaying = true;
+        if (this.activeTrack) this.activeTrack.isPlaying = true;
+        this._syncTimeTracker();
         this._notifyListeners();
       }
     }
@@ -496,6 +587,16 @@ class AudioController {
    */
   async playDirectFile(slot, volume) {
     try {
+      // Stop any prior direct instance for this slot before starting a new one
+      const prev = this.directSounds.get(slot.id);
+      if (prev) {
+        try {
+          if (typeof prev.stop === "function") prev.stop();
+          else if (typeof prev.pause === "function") prev.pause();
+        } catch { /* ignore */ }
+        this.directSounds.delete(slot.id);
+      }
+
       if (foundry.audio?.AudioHelper?.play) {
         const sound = await foundry.audio.AudioHelper.play({
           src: slot.src,
@@ -504,10 +605,17 @@ class AudioController {
         });
         if (sound) {
           this.directSounds.set(slot.id, sound);
-          sound.on("end", () => {
-            this.directSounds.delete(slot.id);
-            this._notifyListeners();
-          });
+          const onEnd = () => {
+            if (this.directSounds.get(slot.id) === sound) {
+              this.directSounds.delete(slot.id);
+              this._notifyListeners();
+            }
+          };
+          if (typeof sound.addEventListener === "function") {
+            sound.addEventListener("end", onEnd, { once: true });
+          } else if (typeof sound.on === "function") {
+            sound.on("end", onEnd);
+          }
         }
       } else {
         const audio = new Audio(slot.src);
@@ -516,9 +624,11 @@ class AudioController {
         await audio.play();
         this.directSounds.set(slot.id, audio);
         audio.addEventListener("ended", () => {
-          this.directSounds.delete(slot.id);
-          this._notifyListeners();
-        });
+          if (this.directSounds.get(slot.id) === audio) {
+            this.directSounds.delete(slot.id);
+            this._notifyListeners();
+          }
+        }, { once: true });
       }
       this._notifyListeners();
     } catch (err) {
@@ -536,6 +646,21 @@ class AudioController {
       if (!pl.playing) continue;
       for (const snd of pl.sounds) {
         if (snd.playing) {
+          return { playlist: pl, soundDoc: snd, slotId: this._findSlotIdForSound(snd.id, snd.path) };
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Finds a paused PlaylistSound in the world (used when Sound Pad opens while a track is paused)
+   */
+  getPausedPlaylistSound() {
+    if (!game?.ready || !game?.playlists) return null;
+    for (const pl of game.playlists) {
+      for (const snd of pl.sounds) {
+        if (!snd.playing && snd.pausedTime != null) {
           return { playlist: pl, soundDoc: snd, slotId: this._findSlotIdForSound(snd.id, snd.path) };
         }
       }
@@ -622,12 +747,16 @@ class AudioController {
         }
       }
 
-      // If paused, update pausedTime
-      if (!soundDoc.playing) {
-        await soundDoc.update({ pausedTime: targetSeconds });
-      }
-
       this._notifyListeners();
+    } else if (this.activeTrack?.playlistId && this.activeTrack?.soundId) {
+      // 3. Seeking while paused: update pausedTime directly
+      const pl = game.playlists?.get(this.activeTrack.playlistId);
+      const snd = pl?.sounds?.get(this.activeTrack.soundId);
+      if (snd && !snd.playing) {
+        this.activeTrack.currentTime = targetSeconds;
+        await snd.update({ pausedTime: targetSeconds });
+        this._notifyListeners();
+      }
     }
   }
 
@@ -676,14 +805,17 @@ class AudioController {
     try {
       this.previewAudio = new Audio(audioSrc);
       const fallbackVol = this.getDefaultVolume();
-      this.previewAudio.volume = Math.min(1.0, Math.max(0.0, slot.volume ?? fallbackVol));
+      const baseVol = Math.min(1.0, Math.max(0.0, slot.volume ?? fallbackVol));
+      const masterVol = sliderToVolume(this.getMasterVolume());
+      this.previewAudio.volume = Math.min(1.0, baseVol * masterVol);
       this.previewAudio.loop = slot.mode === "loop";
 
       this.previewData = {
         slotId: slot.id,
         name: slot.name || "Preview Track",
         mode: slot.mode,
-        src: audioSrc
+        src: audioSrc,
+        volume: baseVol
       };
 
       this.previewAudio.addEventListener("ended", () => {
@@ -698,7 +830,8 @@ class AudioController {
 
       await this.previewAudio.play();
       ui.notifications.info(`Sampling: "${this.previewData.name}" (Private GM Audition)`);
-      this._notifyListeners();
+      this._pollCurrentPlaybackTime();
+      this._syncTimeTracker();
     } catch (err) {
       console.error("PF2e Awesome GM Utilities | Preview play error:", err);
       this.stopPreview();
@@ -718,6 +851,7 @@ class AudioController {
     if (this.activeTrack?.isSampling) {
       this.activeTrack = null;
     }
+    this._syncTimeTracker();
     this._notifyListeners();
   }
 
@@ -747,29 +881,97 @@ class AudioController {
   /* ------------------------------------------------------------------------- */
 
   /**
-   * Set live volume for active track from a slider value [0, 1]
+   * Apply a track volume slider value immediately in local state/preview so 250ms polling
+   * never snaps the slider back while dragging or awaiting Foundry's document update.
    * @param {number} sliderValue (0.0 to 1.0)
    */
-  async setTrackVolume(sliderValue) {
+  previewTrackVolume(sliderValue) {
     const volume = sliderToVolume(sliderValue);
+    this._isAdjustingVolume = true;
+    clearTimeout(this._volumeAdjustTimer);
+    this._volumeAdjustTimer = setTimeout(() => {
+      this._isAdjustingVolume = false;
+    }, 500);
 
-    // Preview
+    if (this.activeTrack) {
+      this.activeTrack.volume = volume;
+    }
+
+    if (this.previewAudio && this.previewData) {
+      this.previewData.volume = volume;
+      const masterVol = sliderToVolume(this.getMasterVolume());
+      this.previewAudio.volume = Math.min(1.0, volume * masterVol);
+    }
+  }
+
+  /**
+   * Persist a changed song volume back onto its mapped Sound Pad slot(s) in soundboardData
+   * so stopping and restarting the pad button reuses the updated volume.
+   */
+  async _persistSlotVolume(slotId, soundId, src, volume) {
+    if (!game.user?.isGM || !game?.settings?.settings?.has?.(`${MODULE_ID}.soundboardData`)) return;
+    const raw = game.settings.get(MODULE_ID, "soundboardData");
+    if (!raw?.banks) return;
+
+    const cloned = foundry.utils.deepClone(raw);
+    let changed = false;
+    for (const bank of cloned.banks) {
+      for (const slot of bank.slots || []) {
+        const matchesSlot = (slotId && slot.id === slotId)
+          || (soundId && slot.soundId === soundId)
+          || (slot.type !== "playlist" && src && slot.src === src);
+        if (matchesSlot && Math.abs((slot.volume ?? -1) - volume) > 0.0005) {
+          slot.volume = volume;
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      await game.settings.set(MODULE_ID, "soundboardData", cloned);
+    }
+  }
+
+  /**
+   * Set live volume for active track (playing, paused, or previewing) from a slider value [0, 1]
+   * and sync directly to Foundry's PlaylistSound document (and optionally the mapped Sound Pad slot).
+   * @param {number} sliderValue (0.0 to 1.0)
+   * @param {object} [options]
+   * @param {boolean} [options.persistSlot=false] Also save volume onto the matching Sound Pad slot
+   */
+  async setTrackVolume(sliderValue, { persistSlot = false } = {}) {
+    const volume = sliderToVolume(sliderValue);
+    this.previewTrackVolume(sliderValue);
+
+    // 1. Preview Mode
     if (this.previewAudio) {
-      this.previewAudio.volume = volume;
-      if (this.activeTrack) this.activeTrack.volume = volume;
+      if (persistSlot && this.previewData) {
+        await this._persistSlotVolume(this.previewData.slotId, null, this.previewData.src, volume);
+      }
       this._notifyListeners();
       return;
     }
 
-    // Live playlist sound
+    // 2. Live or paused PlaylistSound
     const playing = this.getCurrentlyPlayingPlaylistSound();
-    if (playing) {
-      if (typeof playing.soundDoc.debounceVolume === "function") {
-        playing.soundDoc.debounceVolume(volume);
-      } else {
-        await playing.soundDoc.update({ volume });
-      }
+    let soundDoc = playing?.soundDoc || null;
+    const slotId = playing?.slotId || this.activeTrack?.slotId || "";
+    if (!soundDoc && this.activeTrack?.playlistId && this.activeTrack?.soundId) {
+      const pl = game.playlists?.get(this.activeTrack.playlistId);
+      soundDoc = pl?.sounds?.get(this.activeTrack.soundId) || null;
+    }
+
+    if (soundDoc) {
       if (this.activeTrack) this.activeTrack.volume = volume;
+      if (Math.abs((soundDoc.volume ?? 0) - volume) > 0.0005) {
+        await soundDoc.update({ volume });
+      }
+      if (persistSlot) {
+        await this._persistSlotVolume(slotId, soundDoc.id, soundDoc.path, volume);
+      }
+      clearTimeout(this._volumeAdjustTimer);
+      this._volumeAdjustTimer = setTimeout(() => {
+        this._isAdjustingVolume = false;
+      }, 300);
       this._notifyListeners();
     }
   }
@@ -797,9 +999,9 @@ class AudioController {
       }
     }
 
-    if (this.previewAudio && this.activeTrack) {
-      const fallbackVol = this.getDefaultVolume();
-      this.previewAudio.volume = Math.min(1.0, (this.activeTrack.volume ?? fallbackVol) * volume);
+    if (this.previewAudio && this.previewData) {
+      const baseVol = this.previewData.volume ?? this.getDefaultVolume();
+      this.previewAudio.volume = Math.min(1.0, baseVol * volume);
     }
     this._notifyListeners();
   }
@@ -832,7 +1034,9 @@ class AudioController {
           const slotId = this._findSlotIdForSound(snd.id, snd.path);
           if (slotId !== excludeSlotId) {
             await pl.stopSound(snd);
-            await snd.update({ pausedTime: null });
+            if (snd.pausedTime != null) {
+              await snd.update({ pausedTime: null });
+            }
           }
         }
       }
@@ -847,7 +1051,7 @@ class AudioController {
     this.stopPreview();
 
     // 2. Stop direct sounds
-    for (const [id, sound] of this.directSounds) {
+    for (const sound of this.directSounds.values()) {
       try {
         if (sound.stop) sound.stop();
         else if (sound.pause) sound.pause();
@@ -855,10 +1059,15 @@ class AudioController {
     }
     this.directSounds.clear();
 
-    // 3. Stop all Foundry playlists
+    // 3. Stop all Foundry playlists and clear any paused tracks
     for (const pl of game.playlists) {
       if (pl.playing) {
         await pl.stopAll();
+      }
+      for (const snd of pl.sounds) {
+        if (snd.pausedTime != null) {
+          await snd.update({ pausedTime: null });
+        }
       }
     }
 

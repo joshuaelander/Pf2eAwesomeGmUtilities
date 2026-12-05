@@ -2,7 +2,7 @@
  * ============================================================================
  * PF2e Awesome GM Utilities — Centralized Theme Palette
  * ============================================================================
- * Loaded FIRST in module.json so all 8 utility stylesheets, floating HUDs,
+ * Loaded FIRST in module.json so all 10 utility stylesheets, floating HUDs,
  * character-sheet strips, and SVG/chat elements share a single source of truth.
  *
  * Edit the CSS variables in `:root` below to restyle the entire module at once.
@@ -126,4 +126,77 @@
     --pf2e-gm-panic-bg-hover: linear-gradient(135deg, #b82234 0%, #7d0f1d 100%);
     --pf2e-gm-live-btn-bg: linear-gradient(135deg, var(--pf2e-gm-yellow) 0%, var(--pf2e-gm-yellow-bright) 100%);
     --pf2e-gm-metric-bar-bg: linear-gradient(90deg, var(--pf2e-gm-cyan), var(--pf2e-gm-purple), var(--pf2e-gm-yellow));
+}
+
+/* ============================================================================
+ * Shared Window Chrome, Scrollbars, Sidebar Buttons & Settings Headers
+ * Uses `:where(...)` to keep specificity minimal so per-window overrides win.
+ * ============================================================================ */
+
+.pf2e-gm-utility:where(:not(.pf2e-resource-widget-window):not(.pf2e-perf-hud-window)) {
+    background: var(--pf2e-gm-bg-window) !important;
+    color: var(--pf2e-gm-text-primary) !important;
+    border: 1px solid var(--pf2e-gm-border-window) !important;
+    box-shadow: var(--pf2e-gm-shadow-window) !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+}
+
+.pf2e-gm-utility:where(:not(.pf2e-resource-widget-window):not(.pf2e-perf-hud-window)) .window-header {
+    background: var(--pf2e-gm-header-bg) !important;
+    border-bottom: 1px solid var(--pf2e-gm-border-window) !important;
+    color: var(--pf2e-gm-text-header) !important;
+    font-weight: 700;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+:where(.pf2e-gm-utility) ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+:where(.pf2e-gm-utility) ::-webkit-scrollbar-track {
+    background: var(--pf2e-gm-scroll-track);
+}
+
+:where(.pf2e-gm-utility) ::-webkit-scrollbar-thumb {
+    background: var(--pf2e-gm-scroll-thumb);
+    border-radius: 4px;
+}
+
+:where(.pf2e-gm-utility) ::-webkit-scrollbar-thumb:hover {
+    background: var(--pf2e-gm-scroll-thumb-hover);
+}
+
+/* Shared Sidebar Directory Header Buttons (Sound Pad & Scene Switcher) */
+.pf2e-sound-pad-btn,
+.pf2e-scene-switcher-btn {
+    background: var(--pf2e-gm-crimson-btn-bg) !important;
+    color: var(--pf2e-gm-text-header) !important;
+    border: 1px solid rgba(var(--pf2e-gm-cream-rgb), 0.45) !important;
+    font-weight: bold !important;
+}
+
+.pf2e-sound-pad-btn:hover,
+.pf2e-scene-switcher-btn:hover {
+    background: var(--pf2e-gm-cta-bg) !important;
+    color: var(--pf2e-gm-text-white) !important;
+    border-color: var(--pf2e-gm-cta-border) !important;
+    box-shadow: var(--pf2e-gm-cta-shadow-hover) !important;
+}
+
+/* Module Game Settings Section Headers (Plain Text, No Icons) */
+.pf2e-gm-settings-header {
+    margin: 14px 0 6px 0;
+    padding: 4px 0 3px 0;
+    border-bottom: 1px solid var(--pf2e-gm-border-red-strong);
+    font-size: 0.95em;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text-emphatic, var(--pf2e-gm-text-cream));
+}
+
+.pf2e-gm-settings-header:first-of-type {
+    margin-top: 4px;
 }

@@ -98,11 +98,11 @@ export class ResourceWidgetApp extends HandlebarsApplicationMixin(ApplicationV2)
 
     try {
       const saved = game.settings.get(MODULE_ID, "resourceWidgetPosition");
-      // Sanity check: Ensure not stuck off-screen or far right past chat
-      const maxLeft = typeof window !== "undefined" ? (window.innerWidth - 300) : 1000;
-      if (saved && typeof saved.left === "number" && typeof saved.top === "number" && saved.left >= 0 && saved.left < maxLeft) {
-        this._currentPosition.left = saved.left;
-        this._currentPosition.top = saved.top;
+      if (saved && typeof saved.left === "number" && typeof saved.top === "number") {
+        const maxLeft = typeof window !== "undefined" ? Math.max(0, window.innerWidth - 60) : 1000;
+        const maxTop = typeof window !== "undefined" ? Math.max(0, window.innerHeight - 40) : 800;
+        this._currentPosition.left = Math.max(0, Math.min(maxLeft, saved.left));
+        this._currentPosition.top = Math.max(0, Math.min(maxTop, saved.top));
       } else {
         this._currentPosition.left = 18;
         this._currentPosition.top = 320;
@@ -137,17 +137,26 @@ export class ResourceWidgetApp extends HandlebarsApplicationMixin(ApplicationV2)
   }
 
   _cleanupDrag() {
-    if (!this._isDragging) return;
     this._isDragging = false;
-    if (this._onPointerMoveBound) window.removeEventListener("pointermove", this._onPointerMoveBound);
-    if (this._onPointerUpBound) window.removeEventListener("pointerup", this._onPointerUpBound);
+    if (this._onPointerMoveBound) {
+      window.removeEventListener("pointermove", this._onPointerMoveBound);
+      this._onPointerMoveBound = null;
+    }
+    if (this._onPointerUpBound) {
+      window.removeEventListener("pointerup", this._onPointerUpBound);
+      window.removeEventListener("pointercancel", this._onPointerUpBound);
+      this._onPointerUpBound = null;
+    }
+    this.element?.classList?.remove("dragging");
   }
 
   /**
    * Safely closes the widget and ensures any active drag listeners are removed.
    */
   async close(options = {}) {
-    this._userClosed = true;
+    if (options?.userInitiated !== false) {
+      this._userClosed = true;
+    }
     this._cleanupDrag();
     return super.close(options);
   }
@@ -444,6 +453,7 @@ export class ResourceWidgetApp extends HandlebarsApplicationMixin(ApplicationV2)
    * @param {PointerEvent} e
    */
   _startDrag(e) {
+    this._cleanupDrag();
     this._isDragging = true;
     this._dragStartX = e.clientX;
     this._dragStartY = e.clientY;
@@ -475,16 +485,13 @@ export class ResourceWidgetApp extends HandlebarsApplicationMixin(ApplicationV2)
 
     this._onPointerUpBound = async (_evt) => {
       if (!this._isDragging) return;
-      this._isDragging = false;
-      this.element.classList.remove("dragging");
+      const rectEl = this.element?.getBoundingClientRect?.();
+      this._cleanupDrag();
+      if (!rectEl) return;
 
-      window.removeEventListener("pointermove", this._onPointerMoveBound);
-      window.removeEventListener("pointerup", this._onPointerUpBound);
-
-      const rect = this.element.getBoundingClientRect();
       const pos = {
-        left: Math.round(rect.left),
-        top: Math.round(rect.top)
+        left: Math.round(rectEl.left),
+        top: Math.round(rectEl.top)
       };
 
       try {
@@ -496,6 +503,7 @@ export class ResourceWidgetApp extends HandlebarsApplicationMixin(ApplicationV2)
 
     window.addEventListener("pointermove", this._onPointerMoveBound);
     window.addEventListener("pointerup", this._onPointerUpBound);
+    window.addEventListener("pointercancel", this._onPointerUpBound);
   }
 
   _onClose(options) {

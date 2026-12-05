@@ -42,7 +42,7 @@
                 <div class="widget-item-info">
                   <div class="widget-item-icon-box" style="border-color: {{theme.border}};">
                     {{#if isImageIcon}}
-                      <img src="{{icon}}" alt="{{name}}" class="widget-img-icon" />
+                      <img src="{{icon}}" alt="{{name}}" class="widget-img-icon" loading="lazy" decoding="async" />
                     {{else}}
                       <i class="{{icon}} widget-fa-icon" style="color: {{theme.border}};"></i>
                     {{/if}}
@@ -58,7 +58,7 @@
                     
                     {{#if linkedActor}}
                       <span class="widget-actor-badge" title="{{linkedActor.name}}">
-                        <img src="{{linkedActor.img}}" class="widget-actor-thumb" alt="{{linkedActor.name}}" />
+                        <img src="{{linkedActor.img}}" class="widget-actor-thumb" alt="{{linkedActor.name}}" loading="lazy" decoding="async" />
                         <span>{{linkedActor.name}}</span>
                       </span>
                     {{/if}}
@@ -137,8 +137,8 @@
                     </div>
                     {{#if @root.isGM}}
                       <div class="widget-mini-steppers">
-                        <button type="button" class="widget-mini-btn" data-action="adjust-value" data-id="{{id}}" data-delta="-1" title="Worse">-</button>
-                        <button type="button" class="widget-mini-btn" data-action="adjust-value" data-id="{{id}}" data-delta="1" title="Better">+</button>
+                        <button type="button" class="widget-mini-btn" data-action="adjust-value" data-id="{{id}}" data-delta="-1" title="{{localize "PF2E_AWESOME_GM.ResourceTracker.Attitude.Worse"}}">-</button>
+                        <button type="button" class="widget-mini-btn" data-action="adjust-value" data-id="{{id}}" data-delta="1" title="{{localize "PF2E_AWESOME_GM.ResourceTracker.Attitude.Better"}}">+</button>
                       </div>
                     {{/if}}
                   {{/if}}

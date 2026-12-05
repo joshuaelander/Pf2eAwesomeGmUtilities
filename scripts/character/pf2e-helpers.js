@@ -56,6 +56,74 @@ export const SKILL_RANK_LABELS = ["Untrained", "Trained", "Expert", "Master", "L
 export const SKILL_RANK_SHORT = ["U", "T", "E", "M", "L"];
 export const SKILL_RANK_WORD_MAP = { trained: 1, expert: 2, master: 3, legendary: 4 };
 
+/** FeatGroup IDs on `actor.feats` that represent non-slotted / auto-granted feature buckets. */
+export const NON_SLOTTED_FEAT_GROUPS = new Set([
+  "classfeature",
+  "ancestryfeature",
+  "pfsboon",
+  "deityboon",
+  "curse",
+  "bonus",
+  "mythic",
+  "calling"
+]);
+
+/** Item types that represent combat/inventory churn and never affect character build completeness or level plans. */
+export const NON_BUILD_ITEM_TYPES = new Set([
+  "effect",
+  "condition",
+  "consumable",
+  "ammo",
+  "treasure",
+  "backpack",
+  "action",
+  "melee",
+  "kit",
+  "shield",
+  "affliction",
+  "equipment"
+]);
+
+/**
+ * Returns true if an `updateActor` diff touches ONLY transient combat/token fields
+ * (HP, temp HP, stamina, hero points, focus pool spend, prototype token) and cannot affect build state.
+ * @param {object} changes
+ * @returns {boolean}
+ */
+export function isCombatOnlyActorUpdate(changes) {
+  if (!changes || typeof changes !== "object") return false;
+  const topKeys = Object.keys(changes).filter(k => k !== "_id");
+  if (topKeys.length === 0) return true;
+  for (const k of topKeys) {
+    if (k === "prototypeToken") continue;
+    if (k === "system") {
+      const sys = changes.system;
+      if (!sys || typeof sys !== "object") continue;
+      const sysKeys = Object.keys(sys);
+      for (const sk of sysKeys) {
+        if (sk === "attributes") {
+          const attrKeys = Object.keys(sys.attributes || {});
+          if (attrKeys.some(ak => ak !== "hp" && ak !== "shield" && ak !== "stamina")) return false;
+        } else if (sk === "resources") {
+          const resKeys = Object.keys(sys.resources || {});
+          for (const rk of resKeys) {
+            if (rk === "heroPoints" || rk === "mythicPoints") continue;
+            if (rk === "focus" && typeof sys.resources.focus === "object" && sys.resources.focus && !("max" in sys.resources.focus)) {
+              continue;
+            }
+            return false;
+          }
+        } else {
+          return false;
+        }
+      }
+      continue;
+    }
+    return false;
+  }
+  return true;
+}
+
 /* ------------------------------------------------------------------------- */
 /* 1. STRING, SLUG & DESCRIPTION HELPERS                                     */
 /* ------------------------------------------------------------------------- */

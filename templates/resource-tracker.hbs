@@ -73,7 +73,7 @@
                 <!-- Icon or Image -->
                 <div class="tracker-icon-box" style="border-color: {{theme.border}};">
                   {{#if isImageIcon}}
-                    <img src="{{icon}}" alt="{{name}}" class="tracker-img-icon" />
+                    <img src="{{icon}}" alt="{{name}}" class="tracker-img-icon" loading="lazy" decoding="async" />
                   {{else}}
                     <i class="{{icon}} tracker-fa-icon" style="color: {{theme.border}};"></i>
                   {{/if}}
@@ -105,7 +105,7 @@
 
                     {{#if linkedActor}}
                       <span class="actor-link-badge" title="{{localize "PF2E_AWESOME_GM.ResourceTracker.LinkedTo"}} {{linkedActor.name}}">
-                        <img src="{{linkedActor.img}}" class="actor-mini-avatar" alt="{{linkedActor.name}}" />
+                        <img src="{{linkedActor.img}}" class="actor-mini-avatar" alt="{{linkedActor.name}}" loading="lazy" decoding="async" />
                         <span>{{linkedActor.name}}</span>
                       </span>
                     {{/if}}

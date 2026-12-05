@@ -5,6 +5,7 @@
  */
 
 import { MODULE_ID, MAP_PIN_ICONS } from "../constants.js";
+import { escapeHtml, resolveHtmlRoot } from "../utils.js";
 import { getSceneThumbnail } from "./scene-switcher.js";
 import { PartyPlacement } from "./party-placement.js";
 
@@ -16,6 +17,7 @@ export class SceneLinks {
    * Initializes scene link interceptors, drag-and-drop hooks, and note double-click patches.
    */
   static initialize() {
+    if (!game.user?.isGM) return;
     if (this._initialized) return;
     this._initialized = true;
 
@@ -36,7 +38,6 @@ export class SceneLinks {
 
     // 6. Direct Note lifecycle hooks to ensure notes remain interactive across all tools & layers
     Hooks.on("drawNote", (note) => SceneLinks.setupNoteInteractivity(note));
-    Hooks.on("refreshNote", (note) => SceneLinks.setupNoteInteractivity(note));
     Hooks.on("canvasReady", () => SceneLinks.refreshAllNotes());
 
     // Run immediate refresh in case canvas is already ready
@@ -56,7 +57,7 @@ export class SceneLinks {
   static _registerContentLinkInterceptor() {
     document.addEventListener("click", async (event) => {
       // Find content link or entity link
-      const link = event.target.closest("a.content-link, a.entity-link");
+      const link = event.target?.closest?.("a.content-link, a.entity-link");
       if (!link) return;
 
       const uuid = link.dataset.uuid || "";
@@ -253,8 +254,8 @@ export class SceneLinks {
    * @param {Note} note
    */
   static setupNoteInteractivity(note) {
-    if (!note?.document?.getFlag(MODULE_ID, "isSceneLink")) return;
     if (!game.user?.isGM) return;
+    if (!note?.document?.getFlag(MODULE_ID, "isSceneLink")) return;
 
     // Ensure PIXI receives pointer events
     note.eventMode = "static";
@@ -263,9 +264,8 @@ export class SceneLinks {
     // Update MouseInteractionManager permissions directly if initialized
     if (note.mouseInteractionManager) {
       note.mouseInteractionManager.permissions.clickLeft2 = () => game.user?.isGM ?? false;
-      if (game.settings.get(MODULE_ID, "sceneLinkSingleClick")) {
-        note.mouseInteractionManager.permissions.clickLeft = () => game.user?.isGM ?? false;
-      }
+      note.mouseInteractionManager.permissions.clickLeft = () =>
+        Boolean(game.user?.isGM && game.settings.get(MODULE_ID, "sceneLinkSingleClick"));
     }
 
     // Attach direct PIXI pointerdown listener to guarantee responsiveness across all layers & tools
@@ -423,7 +423,7 @@ export class SceneLinks {
    */
   static async showTransitionMenu(scene, options = {}) {
     const isViewing = canvas.scene?.id === scene.id;
-    const isActive = scene.isActive;
+    const isActive = Boolean(scene.active);
     const darkness = scene.environment?.darknessLevel ?? scene.darkness ?? 0;
     const darknessPct = Math.round(darkness * 100);
 
@@ -496,33 +496,33 @@ export class SceneLinks {
 
   /**
    * Hook for canvas drops. Catches dragged Scenes and creates Scene Link Pins.
+   * Must remain synchronous so returning `false` cancels Foundry's default drop handler.
    */
-  static async _onDropCanvasData(canvasObj, data) {
-    if (!game.user.isGM) return true;
+  static _onDropCanvasData(_canvasObj, data) {
+    if (!game.user?.isGM) return true;
 
     const isScene = data?.type === "Scene" || (typeof data?.uuid === "string" && data.uuid.startsWith("Scene."));
     if (!isScene) return true;
 
-    let scene = null;
-    if (data.uuid) {
-      scene = await fromUuid(data.uuid).catch(() => null);
-    }
-    if (!scene && data.id) {
-      scene = game.scenes.get(data.id);
-    }
+    const coords = (data.x !== undefined && data.y !== undefined)
+      ? { x: data.x, y: data.y }
+      : (canvas?.mousePosition ? { x: canvas.mousePosition.x, y: canvas.mousePosition.y } : { x: 0, y: 0 });
 
-    if (!scene) return true;
+    (async () => {
+      let scene = null;
+      if (data.uuid) {
+        scene = await fromUuid(data.uuid).catch(() => null);
+      }
+      if (!scene && data.id) {
+        scene = game.scenes.get(data.id);
+      }
+      if (!scene) return;
 
-    // Determine canvas world coordinates
-    let coords = { x: data.x, y: data.y };
-    if (coords.x === undefined || coords.y === undefined) {
-      coords = canvas?.mousePosition || { x: 0, y: 0 };
-    }
-
-    const defaultIcon = game.settings.get(MODULE_ID, "sceneLinkDefaultIcon") || "icons/svg/castle.svg";
-    await SceneLinks.createSceneLinkNote(coords, scene, {
-      icon: defaultIcon === "scene-thumb" ? getSceneThumbnail(scene) : defaultIcon
-    });
+      const defaultIcon = game.settings.get(MODULE_ID, "sceneLinkDefaultIcon") || "icons/svg/castle.svg";
+      await SceneLinks.createSceneLinkNote(coords, scene, {
+        icon: defaultIcon === "scene-thumb" ? getSceneThumbnail(scene) : defaultIcon
+      });
+    })();
 
     return false;
   }
@@ -565,7 +565,7 @@ export class SceneLinks {
    */
   static _onRenderNoteConfig(app, html, data) {
     if (!game.user.isGM) return;
-    const root = html instanceof HTMLElement ? html : html[0];
+    const root = resolveHtmlRoot(html);
     if (!root) return;
 
     if (root.querySelector(".pf2e-scene-link-fieldset")) return;
@@ -574,6 +574,7 @@ export class SceneLinks {
     const isSceneLink = noteDoc?.getFlag(MODULE_ID, "isSceneLink") || false;
     const currentSceneId = noteDoc?.getFlag(MODULE_ID, "sceneId") || "";
     const currentClickAction = noteDoc?.getFlag(MODULE_ID, "clickAction") || "prompt";
+    const currentSceneUuid = noteDoc?.getFlag(MODULE_ID, "sceneUuid") || "";
 
     const scenes = game.scenes.contents.map(s => ({
       id: s.id,
@@ -590,7 +591,7 @@ export class SceneLinks {
         <div class="form-fields">
           <select name="flags.${MODULE_ID}.sceneId" class="pf2e-scene-select">
             <option value="">${game.i18n.localize("PF2E_AWESOME_GM.SceneLinks.NoLinkedScene")}</option>
-            ${scenes.map(s => `<option value="${s.id}" ${s.selected ? "selected" : ""}>${s.name}</option>`).join("")}
+            ${scenes.map(s => `<option value="${escapeHtml(s.id)}" ${s.selected ? "selected" : ""}>${escapeHtml(s.name)}</option>`).join("")}
           </select>
         </div>
         <p class="notes">${game.i18n.localize("PF2E_AWESOME_GM.SceneLinks.LinkHint")}</p>
@@ -606,7 +607,7 @@ export class SceneLinks {
         </div>
       </div>
       <input type="hidden" name="flags.${MODULE_ID}.isSceneLink" value="${isSceneLink ? "true" : "false"}" />
-      <input type="hidden" name="flags.${MODULE_ID}.sceneUuid" value="${noteDoc?.getFlag(MODULE_ID, "sceneUuid") || ""}" />
+      <input type="hidden" name="flags.${MODULE_ID}.sceneUuid" value="${escapeHtml(currentSceneUuid)}" />
     `;
 
     const select = fieldset.querySelector(".pf2e-scene-select");
@@ -661,7 +662,7 @@ export class SceneLinks {
       name: s.name,
       thumb: getSceneThumbnail(s),
       folderName: s.folder?.name || "",
-      isActive: s.isActive,
+      isActive: Boolean(s.active),
       isSelected: s.id === initialSceneId
     }));
 
@@ -739,6 +740,12 @@ export class SceneLinks {
         const cards = root.querySelectorAll(".scene-picker-card");
         const hiddenInput = root.querySelector('input[name="selectedSceneId"]');
         const labelInput = root.querySelector('input[name="pinLabel"]');
+        if (labelInput) {
+          labelInput.dataset.autoFilled = "true";
+          labelInput.addEventListener("input", () => {
+            delete labelInput.dataset.autoFilled;
+          });
+        }
 
         filterInput?.addEventListener("input", (e) => {
           const val = e.target.value.toLowerCase().trim();
@@ -946,6 +953,11 @@ class SceneLinkPlacementSession {
     if (event.button === 2) {
       event.preventDefault();
       event.stopPropagation();
+      // Suppress the browser contextmenu event that fires immediately after right-click mouseup
+      window.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }, { capture: true, once: true });
       this.cancel();
       return;
     }
@@ -953,7 +965,7 @@ class SceneLinkPlacementSession {
     if (event.button !== 0) return;
 
     // Check if clicked inside Foundry UI elements (sidebar, menus, dialogs)
-    const uiTarget = event.target.closest("#interface, .window-app, #sidebar, #controls, #navigation, #hotbar, .pf2e-resource-widget-window");
+    const uiTarget = event.target?.closest?.("#interface, .application, .window-app, #sidebar, #controls, #navigation, #hotbar, .pf2e-resource-widget-window");
     if (uiTarget) {
       return;
     }

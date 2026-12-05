@@ -78,7 +78,7 @@
       <!-- Hero Bar -->
       <header class="pf2e-lp-hero">
         <div class="pf2e-lp-hero-left">
-          <img src="{{roadmap.actorImg}}" alt="" class="pf2e-lp-hero-img" />
+          <img src="{{roadmap.actorImg}}" alt="" class="pf2e-lp-hero-img" decoding="async" />
           <div class="pf2e-lp-hero-meta">
             <div class="pf2e-lp-hero-title-row">
               <h2>{{roadmap.actorName}}</h2>
@@ -231,7 +231,7 @@
                       data-uuid="{{this.uuid}}"
                       title="Inspect {{this.name}} ({{this.sourceName}})"
                     >
-                      <img src="{{this.img}}" alt="" />
+                      <img src="{{this.img}}" alt="" loading="lazy" decoding="async" />
                       <span>{{this.name}}</span>
                       <em class="pf2e-lp-chip-src">{{this.sourceName}}</em>
                     </button>
@@ -373,7 +373,7 @@
 
                       {{#if this.filled}}
                         <div class="pf2e-lp-slot-chosen">
-                          <img src="{{this.feat.img}}" alt="" class="pf2e-lp-slot-img" />
+                          <img src="{{this.feat.img}}" alt="" class="pf2e-lp-slot-img" loading="lazy" decoding="async" />
                           <div class="pf2e-lp-slot-chosen-info">
                             <a class="pf2e-lp-slot-name" data-lp-action="inspect-uuid" data-uuid="{{this.feat.uuid}}" title="Open feat sheet">{{this.feat.name}}</a>
                             <span class="pf2e-lp-slot-sub">Feat Lv {{this.feat.level}}</span>
@@ -390,7 +390,7 @@
                                 {{#if this.isFeatQuery}}
                                   {{#if this.filled}}
                                     <div class="pf2e-lp-subchoice-chosen">
-                                      <img src="{{this.selection.img}}" alt="" />
+                                      <img src="{{this.selection.img}}" alt="" loading="lazy" decoding="async" />
                                       <a class="pf2e-lp-subchoice-name" data-lp-action="inspect-uuid" data-uuid="{{this.selection.uuid}}" title="Open granted feat sheet">{{this.selection.name}}</a>
                                       {{#if ../../focusedLevel.canEditThisLevel}}
                                         <button type="button" class="pf2e-lp-subchoice-btn" data-lp-action="pick-feat-choice" data-level="{{../../focusedLevel.level}}" data-slot-key="{{../slotKey}}" data-choice-flag="{{this.flag}}" title="Change planned granted feat">
@@ -574,7 +574,7 @@
                     <div class="pf2e-lp-planned-spells">
                       {{#each focusedLevel.autoGrantedSpells}}
                         <div class="pf2e-lp-spell-chip is-auto-chip" title="{{this.sourceLabel}}">
-                          <img src="{{this.img}}" alt="" />
+                          <img src="{{this.img}}" alt="" loading="lazy" decoding="async" />
                           {{#if this.uuid}}
                             <a data-lp-action="inspect-uuid" data-uuid="{{this.uuid}}" title="Open spell sheet ({{this.sourceLabel}})">{{this.name}}</a>
                           {{else}}
@@ -611,17 +611,18 @@
                                 data-img="{{this.img}}"
                                 data-rank="{{this.rank}}"
                                 data-is-cantrip="{{#if this.isCantrip}}1{{else}}0{{/if}}"
+                                data-is-focus="{{#if ../isFocus}}1{{else}}0{{/if}}"
                                 data-entry-key="{{../targetSourceKey}}"
                                 data-tradition="{{../tradition}}"
                                 data-is-curriculum="{{#if ../isCurriculum}}1{{else}}0{{/if}}"
                                 title="{{#if this.isPlanned}}Remove {{this.name}} from Level {{../../focusedLevel.level}} plan{{else}}Plan {{this.name}} for Level {{../../focusedLevel.level}}{{/if}}"
                               >
-                                <img src="{{this.img}}" alt="" />
+                                <img src="{{this.img}}" alt="" loading="lazy" decoding="async" />
                                 <span>{{#if this.isPlanned}}✓ {{else}}+ {{/if}}{{this.name}}{{#if this.qualifier}} ({{this.qualifier}}){{/if}}</span>
                               </button>
                             {{else}}
                               <span class="pf2e-lp-choice-readonly {{#if this.isKnown}}is-chosen{{/if}}">
-                                <img src="{{this.img}}" alt="" />
+                                <img src="{{this.img}}" alt="" loading="lazy" decoding="async" />
                                 <a data-lp-action="inspect-uuid" data-uuid="{{this.uuid}}">{{this.name}}{{#if this.qualifier}} ({{this.qualifier}}){{/if}}</a>
                                 {{#if this.isKnown}}<em>Known</em>{{/if}}
                               </span>
@@ -637,7 +638,7 @@
                   <div class="pf2e-lp-planned-spells">
                     {{#each focusedLevel.plannedSpellsDisplay}}
                       <div class="pf2e-lp-spell-chip">
-                        <img src="{{this.img}}" alt="" />
+                        <img src="{{this.img}}" alt="" loading="lazy" decoding="async" />
                         <a data-lp-action="inspect-uuid" data-uuid="{{this.uuid}}" title="Open spell sheet">{{this.name}}</a>
                         <span class="pf2e-lp-spell-rank">{{this.rankLabel}}</span>
                         {{#if this.isCurriculumPick}}<span class="pf2e-lp-spell-curr-tag">Curriculum</span>{{/if}}
@@ -722,7 +723,7 @@
                   <div class="pf2e-lp-planned-spells">
                     {{#each focusedLevel.plannedFormulas}}
                       <div class="pf2e-lp-spell-chip is-formula-chip">
-                        <img src="{{this.img}}" alt="" />
+                        <img src="{{this.img}}" alt="" loading="lazy" decoding="async" />
                         <a data-lp-action="inspect-uuid" data-uuid="{{this.uuid}}" title="Open item sheet">{{this.name}}</a>
                         <span class="pf2e-lp-formula-lvl">Lv {{this.level}}</span>
                         {{#if ../focusedLevel.canEditThisLevel}}
@@ -869,7 +870,7 @@
                   <div class="pf2e-lp-summary-feat-row {{#if this.isFuture}}is-planned{{/if}} {{#if this.hasWarnings}}has-warn{{/if}}">
                     <span class="pf2e-lp-sf-lvl">Lv {{this.level}}</span>
                     <span class="pf2e-lp-sf-slot">{{this.groupLabel}}</span>
-                    <img src="{{this.img}}" alt="" />
+                    <img src="{{this.img}}" alt="" loading="lazy" decoding="async" />
                     <a data-lp-action="inspect-uuid" data-uuid="{{this.uuid}}">{{this.name}}</a>
                     {{#if this.isFuture}}
                       <span class="pf2e-lp-mini-tag is-future">Planned</span>

@@ -77,6 +77,7 @@ export class PartyPlacement {
    * @returns {Promise<void>}
    */
   static async placeAt(coords) {
+    if (!game.user?.isGM) return;
     const actors = this.getPartyActors();
     if (!actors.length) {
       ui.notifications.warn(game.i18n.localize("PF2E_AWESOME_GM.PartyPlacement.NoActors"));
@@ -155,6 +156,11 @@ class PartyPlacementSession {
     if (event.button === 2) {
       event.preventDefault();
       event.stopPropagation();
+      // Suppress the browser contextmenu event that fires immediately after right-click mouseup
+      window.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }, { capture: true, once: true });
       this.cancel();
       return;
     }
@@ -163,7 +169,7 @@ class PartyPlacementSession {
     if (event.button !== 0) return;
 
     // Check if clicked inside Foundry UI elements (sidebar, menus, dialogs)
-    const uiTarget = event.target.closest("#interface, .window-app, #sidebar, #controls, #navigation, #hotbar, .pf2e-resource-widget-window");
+    const uiTarget = event.target?.closest?.("#interface, .application, .window-app, #sidebar, #controls, #navigation, #hotbar, .pf2e-resource-widget-window");
     if (uiTarget) {
       return; // Let normal UI interaction happen
     }

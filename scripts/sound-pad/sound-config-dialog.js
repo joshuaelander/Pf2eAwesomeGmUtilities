@@ -3,6 +3,7 @@
  */
 
 import { MODULE_ID, COLOR_THEMES } from "../constants.js";
+import { escapeHtml } from "../utils.js";
 import { audioController, volumeToSlider, sliderToVolume } from "./audio-controller.js";
 
 export class SoundConfigDialog {
@@ -150,7 +151,7 @@ export class SoundConfigDialog {
         }
       }, {
         width: 500,
-        classes: ["pf2e-sound-config-dialog"]
+        classes: ["pf2e-gm-utility", "pf2e-sound-config-dialog"]
       });
 
       dialog.render(true);
@@ -163,13 +164,18 @@ export class SoundConfigDialog {
     const type = $html.find("#slot-source-type").val() || "playlist-sound";
     const playlistId = $html.find("#slot-playlist").val() || "";
     const soundId = $html.find("#slot-sound").val() || "";
-    const src = $html.find("#slot-file-path").val()?.trim() || "";
+    const rawSrc = $html.find("#slot-file-path").val()?.trim() || "";
+    const selectedSoundPath = (playlistId && soundId)
+      ? (game.playlists?.get(playlistId)?.sounds?.get(soundId)?.path || "")
+      : "";
+    const src = type === "file" ? rawSrc : (type === "playlist-sound" ? selectedSoundPath : "");
     const color = $html.find("input[name='slot-color']:checked").val() || "crimson";
     const icon = $html.find("#slot-icon").val()?.trim() || "fa-solid fa-music";
     const mode = $html.find("#slot-mode").val() || "loop";
     const rawSlider = parseFloat($html.find("#slot-volume").val());
     const volume = isNaN(rawSlider) ? audioController.getDefaultVolume() : sliderToVolume(rawSlider);
-    const fadeDuration = parseFloat($html.find("#slot-fade").val()) || 1.5;
+    const rawFade = parseFloat($html.find("#slot-fade").val());
+    const fadeDuration = Number.isNaN(rawFade) ? 1.5 : rawFade;
 
     return {
       id: slotId,
@@ -223,7 +229,7 @@ export class SoundConfigDialog {
 
       if (pl && pl.sounds.length > 0) {
         for (const s of pl.sounds) {
-          soundSelect.append(`<option value="${s.id}" data-path="${s.path}">${s.name}</option>`);
+          soundSelect.append(`<option value="${escapeHtml(s.id)}" data-path="${escapeHtml(s.path)}">${escapeHtml(s.name)}</option>`);
         }
         // Auto-fill name if default or empty
         if (!slotNameInput.val() || slotNameInput.val() === "Sound Slot") {

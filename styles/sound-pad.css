@@ -7,22 +7,6 @@
 /* Window & Main Container                                                   */
 /* ------------------------------------------------------------------------- */
 
-.pf2e-sound-pad-window {
-  background: var(--pf2e-gm-bg-window) !important;
-  color: var(--pf2e-gm-text-primary) !important;
-  border: 1px solid var(--pf2e-gm-border-window) !important;
-  box-shadow: var(--pf2e-gm-shadow-window) !important;
-  border-radius: 8px !important;
-  overflow: hidden;
-}
-
-.pf2e-sound-pad-window .window-header {
-  background: var(--pf2e-gm-header-bg) !important;
-  border-bottom: 1px solid var(--pf2e-gm-border-window) !important;
-  color: var(--pf2e-gm-text-header) !important;
-  font-weight: 700;
-}
-
 .pf2e-sound-pad-container {
   display: flex;
   flex-direction: column;
@@ -667,20 +651,6 @@
 /* Slot Config Dialog & Color Swatches                                       */
 /* ------------------------------------------------------------------------- */
 
-.pf2e-sound-config-dialog {
-  border: 1px solid var(--pf2e-gm-border-window) !important;
-  box-shadow: var(--pf2e-gm-shadow-window) !important;
-  border-radius: 8px !important;
-  overflow: hidden !important;
-}
-
-.pf2e-sound-config-dialog .window-header {
-  background: var(--pf2e-gm-header-bg) !important;
-  border-bottom: 1px solid var(--pf2e-gm-border-window) !important;
-  color: var(--pf2e-gm-text-header) !important;
-  font-weight: 700;
-}
-
 .pf2e-sound-config-dialog .window-content,
 .pf2e-sound-config-form {
   background: var(--pf2e-gm-bg-window) !important;
@@ -783,19 +753,4 @@
   border-color: var(--pf2e-gm-yellow);
   transform: scale(1.15);
   box-shadow: 0 0 10px rgba(var(--pf2e-gm-yellow-rgb), 0.7);
-}
-
-/* Sidebar Header Button */
-.pf2e-sound-pad-btn {
-  background: var(--pf2e-gm-crimson-btn-bg) !important;
-  color: var(--pf2e-gm-text-header) !important;
-  border: 1px solid rgba(var(--pf2e-gm-cream-rgb), 0.45) !important;
-  font-weight: bold !important;
-}
-
-.pf2e-sound-pad-btn:hover {
-  background: var(--pf2e-gm-cta-bg) !important;
-  color: var(--pf2e-gm-text-white) !important;
-  border-color: var(--pf2e-gm-cta-border) !important;
-  box-shadow: var(--pf2e-gm-cta-shadow-hover) !important;
 }

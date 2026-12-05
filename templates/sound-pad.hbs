@@ -27,7 +27,7 @@
     {{!-- Master Controls Toolbar --}}
     <div class="master-toolbar">
       {{!-- Master Panic Button --}}
-      <button type="button" class="panic-btn" id="panic-stop-btn" title="Stop All Playing Sounds (Panic)">
+      <button type="button" class="panic-btn" id="panic-stop-btn" title="{{localize "PF2E_AWESOME_GM.SoundPad.Panic"}}">
         <i class="fa-solid fa-ban"></i>
         <span>Stop All</span>
       </button>
@@ -58,7 +58,7 @@
         <button type="button" 
                 class="tool-btn {{#if isCompactMode}}active{{/if}}" 
                 id="toggle-compact-mode" 
-                title="Toggle Compact Mode">
+                title="{{localize "PF2E_AWESOME_GM.SoundPad.ToggleCompact"}}">
           <i class="fa-solid {{#if isCompactMode}}fa-expand{{else}}fa-compress{{/if}}"></i>
         </button>
       </div>

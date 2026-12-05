@@ -82,10 +82,18 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
     super(options);
 
     this._isCompact = false;
+    this._thumbAttempted = new Set();
 
     // Hook listeners setup (bound lazily on render and cleanly unbound on close)
     this._hooksRegistered = false;
     this._boundOnHookUpdate = foundry.utils.debounce(this._onHookUpdate.bind(this), 150);
+    this._boundOnUpdateScene = (sceneDoc) => {
+      if (!this.rendered) return;
+      const savedIds = game.settings.get(MODULE_ID, "sessionScenes") || [];
+      if (sceneDoc?.active || canvas?.scene?.id === sceneDoc?.id || savedIds.includes(sceneDoc?.id)) {
+        this._boundOnHookUpdate();
+      }
+    };
   }
 
   static DEFAULT_OPTIONS = {
@@ -101,7 +109,7 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
       controls: [
         {
           icon: "fa-solid fa-table-cells",
-          label: "PF2E_AWESOME_GM.SoundPad.ToggleCompact",
+          label: "PF2E_AWESOME_GM.SceneSwitcher.ToggleCompact",
           action: "toggleCompact"
         }
       ]
@@ -144,7 +152,7 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
     if (this._hooksRegistered) return;
     this._hooksRegistered = true;
     Hooks.on("canvasReady", this._boundOnHookUpdate);
-    Hooks.on("updateScene", this._boundOnHookUpdate);
+    Hooks.on("updateScene", this._boundOnUpdateScene);
     Hooks.on("deleteScene", this._boundOnHookUpdate);
   }
 
@@ -162,7 +170,7 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
     // Unhook when window is closed to save cycles; re-registered in _onRender on reopen
     if (this._hooksRegistered) {
       Hooks.off("canvasReady", this._boundOnHookUpdate);
-      Hooks.off("updateScene", this._boundOnHookUpdate);
+      Hooks.off("updateScene", this._boundOnUpdateScene);
       Hooks.off("deleteScene", this._boundOnHookUpdate);
       this._hooksRegistered = false;
     }
@@ -181,16 +189,21 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
     const viewedSceneId = canvas.scene?.id || null;
     const activeWorldScene = game.scenes.active || null;
 
-    // Build the curated session scenes list
-    const sessionScenes = [];
+    // Filter valid scenes first so move up/down bounds stay accurate even if stale IDs existed
+    const validScenes = [];
     const validSavedIds = [];
-
-    for (let index = 0; index < savedIds.length; index++) {
-      const id = savedIds[index];
+    for (const id of savedIds) {
       const scene = game.scenes.get(id);
       if (!scene) continue;
-
       validSavedIds.push(id);
+      validScenes.push(scene);
+    }
+
+    // Build the curated session scenes list
+    const sessionScenes = [];
+
+    for (let index = 0; index < validScenes.length; index++) {
+      const scene = validScenes[index];
 
       const darkness = scene.environment?.darknessLevel ?? scene.darkness ?? 0;
       const darknessPct = Math.round(darkness * 100);
@@ -220,8 +233,9 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
       // Robust thumbnail resolution
       const thumb = getSceneThumbnail(scene);
 
-      // Trigger asynchronous background thumbnail generation if missing
-      if (!scene.thumb && typeof scene.createThumbnail === "function" && game.user.isGM) {
+      // Trigger asynchronous background thumbnail generation at most once per scene ID
+      if (!scene.thumb && !this._thumbAttempted.has(scene.id) && typeof scene.createThumbnail === "function" && game.user?.isGM) {
+        this._thumbAttempted.add(scene.id);
         scene.createThumbnail().then(t => {
           if (t?.thumb && t.thumb !== scene.thumb) {
             scene.update({ thumb: t.thumb }, { diff: false });
@@ -246,12 +260,12 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
         gridDistance: scene.grid?.distance ?? 5,
         gridUnits: scene.grid?.units || "ft",
         canMoveUp: index > 0,
-        canMoveDown: index < savedIds.length - 1
+        canMoveDown: index < validScenes.length - 1
       });
     }
 
-    // Auto-clean any stale deleted scene IDs from settings if changed
-    if (validSavedIds.length !== savedIds.length) {
+    // Auto-clean any stale deleted scene IDs from settings if changed (GM only)
+    if (game.user?.isGM && validSavedIds.length !== savedIds.length) {
       game.settings.set(MODULE_ID, "sessionScenes", validSavedIds);
     }
 
@@ -688,11 +702,10 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
     const scene = game.scenes.get(sceneId);
     if (!scene) return;
 
-    const savedIds = game.settings.get(MODULE_ID, "sessionScenes") || [];
+    const savedIds = [...(game.settings.get(MODULE_ID, "sessionScenes") || [])];
     if (!savedIds.includes(sceneId)) {
       savedIds.push(sceneId);
       await game.settings.set(MODULE_ID, "sessionScenes", savedIds);
-      this.render({ force: true });
     }
   }
 
@@ -704,7 +717,6 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
     const savedIds = game.settings.get(MODULE_ID, "sessionScenes") || [];
     const updated = savedIds.filter(id => id !== sceneId);
     await game.settings.set(MODULE_ID, "sessionScenes", updated);
-    this.render({ force: true });
   }
 
   /**
@@ -726,14 +738,13 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
     savedIds[newIndex] = temp;
 
     await game.settings.set(MODULE_ID, "sessionScenes", savedIds);
-    this.render({ force: true });
   }
 
   /**
    * Import all scenes currently marked as visible in the top navigation bar.
    */
   async addNavigatedScenes() {
-    const savedIds = game.settings.get(MODULE_ID, "sessionScenes") || [];
+    const savedIds = [...(game.settings.get(MODULE_ID, "sessionScenes") || [])];
     const navScenes = game.scenes.filter(s => s.navigation).map(s => s.id);
 
     let changed = false;
@@ -746,7 +757,6 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
 
     if (changed) {
       await game.settings.set(MODULE_ID, "sessionScenes", savedIds);
-      this.render({ force: true });
     }
   }
 
@@ -763,7 +773,6 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
 
     if (proceed) {
       await game.settings.set(MODULE_ID, "sessionScenes", []);
-      this.render({ force: true });
     }
   }
 

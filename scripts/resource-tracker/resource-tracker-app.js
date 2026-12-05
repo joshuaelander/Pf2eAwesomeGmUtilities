@@ -7,7 +7,6 @@
 
 import {
   MODULE_ID,
-  SOCKET_EVENT,
   COLOR_THEMES,
   DEFAULT_RESOURCE_PRESETS,
   DEFAULT_RESOURCE_TRACKERS,
@@ -16,6 +15,7 @@ import {
   NPC_ATTITUDES,
   getAttitudeInfo
 } from "../constants.js";
+import { escapeHtml } from "../utils.js";
 import { ResourceConfigDialog } from "./resource-config-dialog.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -104,7 +104,7 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
    * @param {string} color Hex or theme color for filled slices
    * @returns {Array<object>} Slice objects with path data
    */
-  static _generateClockSlices(totalSegments, filledSegments, color = "#38e8ff") {
+  static _generateClockSlices(totalSegments, filledSegments, color = "var(--pf2e-gm-cyan)") {
     const slices = [];
     const cx = 50;
     const cy = 50;
@@ -159,9 +159,9 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
    */
   async _prepareContext(options = {}) {
     let rawTrackers = game.settings.get(MODULE_ID, "resourceTrackers");
-    if (!Array.isArray(rawTrackers) || rawTrackers.length === 0) {
+    if (!Array.isArray(rawTrackers)) {
       rawTrackers = foundry.utils.deepClone(DEFAULT_RESOURCE_TRACKERS);
-      if (game.user.isGM) {
+      if (game.user?.isGM) {
         await game.settings.set(MODULE_ID, "resourceTrackers", rawTrackers);
       }
     }
@@ -769,17 +769,18 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
    * @param {string} id
    */
   async openEditDialog(id) {
-    const trackers = game.settings.get(MODULE_ID, "resourceTrackers") || [];
-    const tracker = trackers.find(t => t.id === id);
+    const initialTrackers = game.settings.get(MODULE_ID, "resourceTrackers") || [];
+    const tracker = initialTrackers.find(t => t.id === id);
     if (!tracker) return;
 
     await ResourceConfigDialog.open(
       tracker,
       async (updatedTracker) => {
-        const idx = trackers.findIndex(t => t.id === id);
+        const freshTrackers = foundry.utils.deepClone(game.settings.get(MODULE_ID, "resourceTrackers") || []);
+        const idx = freshTrackers.findIndex(t => t.id === id);
         if (idx >= 0) {
-          trackers[idx] = updatedTracker;
-          await this.saveTrackers(trackers);
+          freshTrackers[idx] = updatedTracker;
+          await this.saveTrackers(freshTrackers);
           ui.notifications.info(
             game.i18n.format("PF2E_AWESOME_GM.ResourceTracker.Notifications.Saved", { name: updatedTracker.name })
           );
@@ -800,7 +801,7 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
     const tracker = trackers.find(t => t.id === id);
     if (!tracker) return;
 
-    const confirmMsg = `<p>${game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.DeleteConfirm")}</p><p><strong>${tracker.name}</strong></p>`;
+    const confirmMsg = `<p>${game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.DeleteConfirm")}</p><p><strong>${escapeHtml(tracker.name)}</strong></p>`;
     const confirmed = await foundry.applications.api.DialogV2.confirm({
       window: { title: game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.DeleteTracker"), icon: "fa-solid fa-trash" },
       content: confirmMsg,
@@ -809,7 +810,8 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
 
     if (!confirmed) return;
 
-    const remaining = trackers.filter(t => t.id !== id);
+    const freshTrackers = game.settings.get(MODULE_ID, "resourceTrackers") || [];
+    const remaining = freshTrackers.filter(t => t.id !== id);
     await this.saveTrackers(remaining);
     ui.notifications.info(
       game.i18n.format("PF2E_AWESOME_GM.ResourceTracker.Notifications.Deleted", { name: tracker.name })
@@ -822,7 +824,7 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
    * @param {number} delta -1 for up, 1 for down
    */
   async reorderTracker(id, delta) {
-    const trackers = game.settings.get(MODULE_ID, "resourceTrackers") || [];
+    const trackers = foundry.utils.deepClone(game.settings.get(MODULE_ID, "resourceTrackers") || []);
     const idx = trackers.findIndex(t => t.id === id);
     if (idx < 0) return;
 
@@ -853,11 +855,6 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
     if (this._renderCount === renderCountBefore && this.rendered) {
       this.render({ force: false });
     }
-
-    // Emit socket event to all connected player clients for instant live HUD sync
-    if (game.socket) {
-      game.socket.emit(SOCKET_EVENT, { action: "syncWidget" });
-    }
   }
 
   /* ------------------------------------------------------------------------- */
@@ -881,9 +878,9 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
     let iconHtml = "";
     if (tracker.icon) {
       if (tracker.icon.includes("/") || tracker.icon.includes(".")) {
-        iconHtml = `<img src="${tracker.icon}" alt="${tracker.name}" class="chat-card-icon-img" />`;
+        iconHtml = `<img src="${escapeHtml(tracker.icon)}" alt="${escapeHtml(tracker.name)}" class="chat-card-icon-img" />`;
       } else {
-        iconHtml = `<i class="${tracker.icon} chat-card-icon-fa" style="color: ${theme.border};"></i>`;
+        iconHtml = `<i class="${escapeHtml(tracker.icon)} chat-card-icon-fa" style="color: ${theme.border};"></i>`;
       }
     }
 
@@ -934,11 +931,12 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
         </div>
       `;
     } else if (tracker.type === "stage") {
-      const val = Math.min(5, Math.max(1, tracker.value || 1));
       const stages = tracker.stages || [];
+      const maxStages = Math.max(1, stages.length || 5);
+      const val = Math.min(maxStages, Math.max(1, tracker.value || 1));
       const currentStage = stages.find(s => s.stage === val) || { name: `Stage ${val}`, effect: "" };
       let stagePills = "";
-      for (let s = 1; s <= 5; s++) {
+      for (let s = 1; s <= maxStages; s++) {
         const isCurrent = s === val;
         stagePills += `<span class="stage-pip ${isCurrent ? 'active' : ''}" style="display: inline-block; padding: 2px 7px; border-radius: 3px; margin: 0 2px; font-size: 0.8em; ${isCurrent ? `background: ${theme.color}; color: #fff; font-weight: bold; border: 1px solid ${theme.border};` : 'background: rgba(0,0,0,0.3); color: #888;'}">S${s}</span>`;
       }
@@ -947,8 +945,8 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
         <div class="pf2e-resource-stage-stat">
           <div class="stages-indicator" style="text-align: center; margin-bottom: 6px;">${stagePills}</div>
           <div class="stage-active-box" style="background: rgba(0,0,0,0.3); border-left: 3px solid ${theme.border}; padding: 6px 8px; border-radius: 2px;">
-            <div style="font-weight: bold; color: ${theme.border};">${currentStage.name}</div>
-            ${currentStage.effect ? `<div style="font-size: 0.88em; color: #ddd; margin-top: 3px;">${currentStage.effect}</div>` : ""}
+            <div style="font-weight: bold; color: ${theme.border};">${escapeHtml(currentStage.name)}</div>
+            ${currentStage.effect ? `<div style="font-size: 0.88em; color: #ddd; margin-top: 3px;">${escapeHtml(currentStage.effect)}</div>` : ""}
           </div>
         </div>
       `;
@@ -991,7 +989,7 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
     // Notes
     let notesHtml = "";
     if (tracker.notes) {
-      notesHtml = `<div class="chat-card-notes" style="font-size: 0.82em; color: var(--pf2e-gm-text-muted); margin-top: 6px; font-style: italic; border-top: 1px dotted var(--pf2e-gm-border-card); padding-top: 4px;">${tracker.notes}</div>`;
+      notesHtml = `<div class="chat-card-notes" style="font-size: 0.82em; color: var(--pf2e-gm-text-muted); margin-top: 6px; font-style: italic; border-top: 1px dotted var(--pf2e-gm-border-card); padding-top: 4px;">${escapeHtml(tracker.notes)}</div>`;
     }
 
     // Linked Actor Badge
@@ -999,8 +997,8 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
     if (actor) {
       actorBadgeHtml = `
         <div class="chat-card-actor" style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px; background: rgba(var(--pf2e-gm-yellow-rgb), 0.1); border: 1px solid rgba(var(--pf2e-gm-yellow-rgb), 0.38); padding: 3px 6px; border-radius: 4px;">
-          <img src="${actorImg}" style="width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--pf2e-gm-yellow); object-fit: cover;" />
-          <span style="font-size: 0.85em; font-weight: bold; color: var(--pf2e-gm-yellow-bright);">${actor.name}</span>
+          <img src="${escapeHtml(actorImg)}" style="width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--pf2e-gm-yellow); object-fit: cover;" />
+          <span style="font-size: 0.85em; font-weight: bold; color: var(--pf2e-gm-yellow-bright);">${escapeHtml(actor.name)}</span>
         </div>
       `;
     }
@@ -1010,8 +1008,8 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
         <header class="card-header" style="background: linear-gradient(135deg, ${theme.color} 0%, var(--pf2e-gm-bg-inset) 100%); padding: 8px 10px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid ${theme.border};">
           ${iconHtml}
           <div style="flex: 1;">
-            <h3 style="margin: 0; font-size: 1.05em; color: var(--pf2e-gm-text-white); font-family: 'Signika', sans-serif;">${tracker.name}</h3>
-            <span style="font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.5px; color: var(--pf2e-gm-text-cream);">${tracker.category} &bull; ${tracker.type}</span>
+            <h3 style="margin: 0; font-size: 1.05em; color: var(--pf2e-gm-text-white); font-family: 'Signika', sans-serif;">${escapeHtml(tracker.name)}</h3>
+            <span style="font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.5px; color: var(--pf2e-gm-text-cream);">${escapeHtml(tracker.category)} &bull; ${escapeHtml(tracker.type)}</span>
           </div>
         </header>
         <div class="card-content" style="padding: 10px;">

@@ -1,7 +1,7 @@
 {
   "id": "pf2e-awesome-gm-utilities",
   "title": "PF2e Awesome GM Utilities",
-  "version": "1.9.1",
+  "version": "1.9.2",
   "compatibility": {
     "minimum": "14",
     "verified": "14"
@@ -38,7 +38,7 @@
       "name": "Aeneas"
     }
   ],
-  "description": "Essential widgets, utilities, and UI improvements for Pathfinder 2e Game Masters. Features a fast Music Sound Pad with sampling scrubbers, a Session Scene Switcher with player pull tools, and a customizable Resource & Subsystem Tracker for party supplies, clocks, and affliction stages.",
+  "description": "Essential widgets, utilities, and UI improvements for Pathfinder 2e Game Masters. Features a Music & SFX Sound Pad, Session Scene Switcher & Map Pins, Party Placement, Resource & Subsystem Tracker with floating HUD, Quick-Reference GM Screen, Character Completeness Checker, opt-in Level 1-20 Build Planner, AP Journal Styler, Quick File Browser & Batch Uploader, and an opt-in Performance Profiler.",
   "relationships": {
     "systems": [
       {

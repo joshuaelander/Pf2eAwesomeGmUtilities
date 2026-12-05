@@ -9,6 +9,7 @@
  */
 
 import { MODULE_ID } from "../constants.js";
+import { copyToClipboard, isUserGM } from "../utils.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -130,19 +131,7 @@ class PerformanceMonitorEngine {
    * @returns {boolean}
    */
   isUserGM() {
-    if (game?.user) return Boolean(game.user.isGM);
-    try {
-      const uid = game?.userId;
-      const users = game?.data?.users;
-      if (uid && Array.isArray(users)) {
-        const u = users.find(x => x._id === uid);
-        const minGmRole = CONST?.USER_ROLES?.ASSISTANT ?? 3;
-        return Boolean(u && (u.role ?? 0) >= minGmRole);
-      }
-    } catch {
-      // Ignore early access errors
-    }
-    return false;
+    return isUserGM();
   }
 
   /**
@@ -390,12 +379,15 @@ class PerformanceMonitorEngine {
           }
         }
         if (src.includes("pf2e") || src.includes("PF2e") || src.includes("PF2E")) {
-          return `system:${game?.system?.id || "pf2e"}`;
+          const sysOwner = `system:${game?.system?.id || "pf2e"}`;
+          this._hookOwners.set(entry.id, { moduleId: sysOwner, hook: entry.hook });
+          return sysOwner;
         }
       } catch {
         // Native/bound function cannot be inspected
       }
     }
+    this._hookOwners.set(entry.id, { moduleId: "unknown", hook: entry.hook });
     return "unknown";
   }
 
@@ -490,6 +482,10 @@ class PerformanceMonitorEngine {
           if (gainMB >= 4) {
             self._recordModuleMemSpike(ownerId, gainMB, `Hook: ${hookName}`, t1);
           }
+        }
+        if (entry.once) {
+          self._wrappedEntries.delete(entry.id);
+          self._hookOwners.delete(entry.id);
         }
       }
     };
@@ -600,7 +596,7 @@ class PerformanceMonitorEngine {
       if (this._burstRemaining <= 0) {
         this.stopBurstProfile();
         this.stopHookProfiling();
-        ui.notifications?.info("Performance Checker: 10s Hook Profile capture complete!");
+        ui.notifications?.info(`Performance Checker: ${seconds}s Hook Profile capture complete!`);
         this._notify(true);
       } else {
         this._notify(false);
@@ -689,11 +685,12 @@ class PerformanceMonitorEngine {
 
   _recordError(moduleId, source, message, stack) {
     const cleanMod = moduleId || "unknown";
+    const cleanMsg = String(message || "Unknown Error").slice(0, 300);
     const now = Date.now();
     this._errorCountByModule.set(cleanMod, (this._errorCountByModule.get(cleanMod) || 0) + 1);
 
     // Deduplicate consecutive identical errors from same module/message
-    const existing = this._errors.find(e => e.moduleId === cleanMod && e.message === message && e.source === source);
+    const existing = this._errors.find(e => e.moduleId === cleanMod && e.message === cleanMsg && e.source === source);
     if (existing) {
       existing.count++;
       existing.timestamp = now;
@@ -706,7 +703,7 @@ class PerformanceMonitorEngine {
         moduleId: cleanMod,
         moduleTitle: this.getPackageTitle(cleanMod),
         source,
-        message: String(message || "Unknown Error").slice(0, 300),
+        message: cleanMsg,
         stack: String(stack || "").slice(0, 1500),
         count: 1
       });
@@ -1362,7 +1359,7 @@ class PerformanceMonitorEngine {
   /**
    * Returns current live FPS, memory, DOM, canvas, and spike stats.
    */
-  getLiveMetrics() {
+  getLiveMetrics({ includeDom = true } = {}) {
     const mem = this.getMemorySnapshot();
     const pixiFps = Math.round(canvas?.app?.ticker?.FPS || 0);
     const fps = this._currentFps || pixiFps || 0;
@@ -1373,8 +1370,10 @@ class PerformanceMonitorEngine {
       ? this._history.reduce((m, h) => Math.min(m, h.fps), 999)
       : fps;
 
-    const domNodes = document.getElementsByTagName("*").length;
-    const openWindows = (foundry?.applications?.instances?.size || 0) + Object.keys(ui?.windows || {}).length;
+    const domNodes = includeDom ? document.getElementsByTagName("*").length : 0;
+    const openWindows = includeDom
+      ? ((foundry?.applications?.instances?.size || 0) + Object.keys(ui?.windows || {}).length)
+      : 0;
     const totalErrors = this._errors.reduce((s, e) => s + e.count, 0);
 
     let fpsClass = "good";
@@ -1387,7 +1386,7 @@ class PerformanceMonitorEngine {
       else if (mem.pct >= 55 || mem.usedMB >= 1100 || mem.trendMBPerMin > 20) memClass = "warning";
     }
 
-    const spikeThresholdMs = this.getSpikeThresholdMs();
+    const spikeThresholdMs = this._spikeThresholdMs || 100;
     const severeThresholdMs = this.getSevereSpikeThresholdMs();
 
     let spikeClass = "good";
@@ -1889,8 +1888,8 @@ class PerformanceMonitorEngine {
    * Builds the unified per-module impact leaderboard combining:
    * errors, hook CPU timings, registered hook count, resource assets, and stored data bloat.
    */
-  getModuleBreakdown() {
-    const resourceStats = this.getResourceStats();
+  getModuleBreakdown(precomputedResourceStats = null) {
+    const resourceStats = precomputedResourceStats || this.getResourceStats();
     const storageMap = this._auditData?.storageByModule || new Map();
 
     // Count currently registered hooks per module (excluding profiler's own internal hooks)
@@ -2457,11 +2456,13 @@ export class PerformanceMonitorApp extends HandlebarsApplicationMixin(Applicatio
   }
 
   async _prepareContext(_options) {
-    const live = performanceMonitor.getLiveMetrics();
-    const sparkline = performanceMonitor.buildSparklineSVG(360, 56);
-    const allModules = performanceMonitor.getModuleBreakdown();
-    const health = performanceMonitor.getHealthDiagnostics(live, allModules);
+    const live = performanceMonitor.getLiveMetrics({ includeDom: this._activeTab === "overview" });
+    const sparkline = this._activeTab === "overview"
+      ? performanceMonitor.buildSparklineSVG(360, 56)
+      : { hasData: false, linePoints: "", areaPoints: "" };
     const resourceStats = performanceMonitor.getResourceStats();
+    const allModules = performanceMonitor.getModuleBreakdown(resourceStats);
+    const health = performanceMonitor.getHealthDiagnostics(live, allModules);
     const hotHooks = performanceMonitor.getHotHooks(this._hookSort);
 
     // Filter & sort modules table
@@ -2589,13 +2590,22 @@ export class PerformanceMonitorApp extends HandlebarsApplicationMixin(Applicatio
       });
     }
 
-    // Escape key to close
+    // Escape key to close (only when focused or topmost open window)
     if (!this._onKeyDownBound) {
       this._onKeyDownBound = (e) => {
-        if (e.key === "Escape" && this.rendered) {
-          e.preventDefault();
-          this.close();
+        if (e.key !== "Escape" || !this.rendered || this.minimized) return;
+        const winEl = this.element;
+        if (!winEl) return;
+        const activeEl = winEl.ownerDocument?.activeElement;
+        const hasInternalFocus = Boolean(activeEl && winEl.contains(activeEl));
+        if (!hasInternalFocus) {
+          const myZ = Number(getComputedStyle(winEl).zIndex) || 0;
+          const higherOpen = Array.from(winEl.ownerDocument?.querySelectorAll?.(".application, .window-app") || [])
+            .some(other => other !== winEl && !other.classList.contains("minimized") && (Number(getComputedStyle(other).zIndex) || 0) > myZ);
+          if (higherOpen) return;
         }
+        e.preventDefault();
+        this.close();
       };
       window.addEventListener("keydown", this._onKeyDownBound);
     }
@@ -2725,10 +2735,10 @@ export class PerformanceMonitorApp extends HandlebarsApplicationMixin(Applicatio
 
       case "copy-report": {
         const text = performanceMonitor.generateReportText();
-        try {
-          await navigator.clipboard.writeText(text);
+        const copied = await copyToClipboard(text);
+        if (copied) {
           ui.notifications?.info("Performance Checker: Diagnostic report copied to clipboard!");
-        } catch {
+        } else {
           console.log(text);
           ui.notifications?.warn("Could not write to clipboard; diagnostic report printed to JS Console (F12).");
         }
@@ -2762,44 +2772,64 @@ export class PerformanceMonitorApp extends HandlebarsApplicationMixin(Applicatio
   _updateLiveDOM() {
     const root = this.element;
     if (!root) return;
-    const live = performanceMonitor.getLiveMetrics();
+    const isOverview = this._activeTab === "overview";
+    const live = performanceMonitor.getLiveMetrics({ includeDom: isOverview });
 
     const setText = (sel, text) => {
       const el = root.querySelector(sel);
       if (el) el.textContent = text;
     };
 
-    setText("[data-live='fps']", String(live.fps));
-    setText("[data-live='frame-ms']", `${live.avgFrameMs} ms avg`);
-    setText("[data-live='fps-range']", `Avg ${live.avgFps} · Min ${live.minFps}`);
-
-    if (live.memory.available) {
-      setText("[data-live='heap-used']", `${live.memory.usedMB} MB`);
-      setText("[data-live='heap-sub']", `${live.memory.pct}% of ${live.memory.limitMB} MB · ${live.memory.trendLabel}`);
-      const bar = root.querySelector("[data-live='heap-bar']");
-      if (bar) bar.style.width = `${Math.min(100, live.memory.pct)}%`;
-    }
-
-    setText("[data-live='spikes']", String(live.longTaskCount));
-    setText("[data-live='spikes-sub']", `Severe: ${live.severeSpikeCount} · Peak ${live.maxFrameMs} ms`);
-    setText("[data-live='dom-nodes']", live.domNodes.toLocaleString());
-    setText("[data-live='open-windows']", `${live.openWindows} open windows`);
     setText("[data-live='error-badge']", String(live.totalErrors));
 
-    // Update burst button text if running
-    const burstBtn = root.querySelector("[data-perf-action='burst-profile']");
-    if (burstBtn) {
-      if (live.burstRemaining > 0) {
-        burstBtn.innerHTML = `<i class="fa-solid fa-circle-dot fa-fade"></i> Recording (${live.burstRemaining}s)...`;
-        burstBtn.classList.add("is-recording");
-      } else {
-        burstBtn.innerHTML = `<i class="fa-solid fa-stopwatch"></i> 10s Burst Profile`;
-        burstBtn.classList.remove("is-recording");
+    if (isOverview) {
+      setText("[data-live='fps']", String(live.fps));
+      setText("[data-live='frame-ms']", `${live.avgFrameMs} ms avg`);
+      setText("[data-live='fps-range']", `Avg ${live.avgFps} · Min ${live.minFps}`);
+
+      if (live.memory.available) {
+        setText("[data-live='heap-used']", `${live.memory.usedMB} MB`);
+        setText("[data-live='heap-sub']", `${live.memory.pct}% of ${live.memory.limitMB} MB · ${live.memory.trendLabel}`);
+        const bar = root.querySelector("[data-live='heap-bar']");
+        if (bar) bar.style.width = `${Math.min(100, live.memory.pct)}%`;
+      }
+
+      setText("[data-live='spikes']", String(live.longTaskCount));
+      setText("[data-live='spikes-sub']", `Severe: ${live.severeSpikeCount} · Peak ${live.maxFrameMs} ms`);
+      setText("[data-live='dom-nodes']", live.domNodes.toLocaleString());
+      setText("[data-live='open-windows']", `${live.openWindows} open windows`);
+
+      // Update sparkline SVG polyline smoothly
+      const spark = performanceMonitor.buildSparklineSVG(360, 56);
+      if (spark.hasData) {
+        const poly = root.querySelector("#perf-sparkline-line");
+        const area = root.querySelector("#perf-sparkline-area");
+        if (poly) poly.setAttribute("points", spark.linePoints);
+        if (area) area.setAttribute("points", spark.areaPoints);
       }
     }
 
-    // Update Deep Audit button(s) with live background scan progress
+    // Only patch burst button DOM when recording state or countdown changes
+    const burstBtn = root.querySelector("[data-perf-action='burst-profile']");
+    if (burstBtn) {
+      const burstKey = live.burstRemaining > 0 ? `rec:${live.burstRemaining}` : "idle";
+      if (burstBtn.dataset.lastState !== burstKey) {
+        burstBtn.dataset.lastState = burstKey;
+        if (live.burstRemaining > 0) {
+          burstBtn.innerHTML = `<i class="fa-solid fa-circle-dot fa-fade"></i> Recording (${live.burstRemaining}s)...`;
+          burstBtn.classList.add("is-recording");
+        } else {
+          burstBtn.innerHTML = `<i class="fa-solid fa-stopwatch"></i> 10s Burst Profile`;
+          burstBtn.classList.remove("is-recording");
+        }
+      }
+    }
+
+    // Only patch Deep Audit button(s) when audit progress/state changes
+    const auditKey = live.auditInProgress ? `scan:${live.auditProgress}` : "idle";
     root.querySelectorAll("[data-perf-action='run-audit']").forEach(btn => {
+      if (btn.dataset.lastState === auditKey) return;
+      btn.dataset.lastState = auditKey;
       if (live.auditInProgress) {
         btn.disabled = true;
         btn.classList.add("is-scanning");
@@ -2812,15 +2842,6 @@ export class PerformanceMonitorApp extends HandlebarsApplicationMixin(Applicatio
         btn.innerHTML = `<i class="${icon}"></i> ${label}`;
       }
     });
-
-    // Update sparkline SVG polyline smoothly
-    const spark = performanceMonitor.buildSparklineSVG(360, 56);
-    if (spark.hasData) {
-      const poly = root.querySelector("#perf-sparkline-line");
-      const area = root.querySelector("#perf-sparkline-area");
-      if (poly) poly.setAttribute("points", spark.linePoints);
-      if (area) area.setAttribute("points", spark.areaPoints);
-    }
   }
 
   _onClose(options) {
@@ -2973,6 +2994,7 @@ export class PerformanceHudApp extends HandlebarsApplicationMixin(ApplicationV2)
       handle.addEventListener("pointerdown", (e) => {
         if (e.button !== 0) return;
         e.preventDefault();
+        this._cleanupDragListeners();
         this._isDragging = true;
         this._dragStartX = e.clientX;
         this._dragStartY = e.clientY;
@@ -2992,9 +3014,7 @@ export class PerformanceHudApp extends HandlebarsApplicationMixin(ApplicationV2)
         };
 
         this._onPointerUpBound = async () => {
-          this._isDragging = false;
-          window.removeEventListener("pointermove", this._onPointerMoveBound);
-          window.removeEventListener("pointerup", this._onPointerUpBound);
+          this._cleanupDragListeners();
           try {
             await game.settings.set(MODULE_ID, "perfHudPosition", { ...this._currentPosition });
           } catch {
@@ -3004,14 +3024,28 @@ export class PerformanceHudApp extends HandlebarsApplicationMixin(ApplicationV2)
 
         window.addEventListener("pointermove", this._onPointerMoveBound);
         window.addEventListener("pointerup", this._onPointerUpBound);
+        window.addEventListener("pointercancel", this._onPointerUpBound);
       });
+    }
+  }
+
+  _cleanupDragListeners() {
+    this._isDragging = false;
+    if (this._onPointerMoveBound) {
+      window.removeEventListener("pointermove", this._onPointerMoveBound);
+      this._onPointerMoveBound = null;
+    }
+    if (this._onPointerUpBound) {
+      window.removeEventListener("pointerup", this._onPointerUpBound);
+      window.removeEventListener("pointercancel", this._onPointerUpBound);
+      this._onPointerUpBound = null;
     }
   }
 
   _updateLiveDOM() {
     const root = this.element;
     if (!root) return;
-    const live = performanceMonitor.getLiveMetrics();
+    const live = performanceMonitor.getLiveMetrics({ includeDom: false });
 
     const setText = (sel, text) => {
       const el = root.querySelector(sel);
@@ -3054,11 +3088,7 @@ export class PerformanceHudApp extends HandlebarsApplicationMixin(ApplicationV2)
       this._unsubscribe();
       this._unsubscribe = null;
     }
-    if (this._isDragging) {
-      this._isDragging = false;
-      if (this._onPointerMoveBound) window.removeEventListener("pointermove", this._onPointerMoveBound);
-      if (this._onPointerUpBound) window.removeEventListener("pointerup", this._onPointerUpBound);
-    }
+    this._cleanupDragListeners();
     super._onClose?.(options);
   }
 }

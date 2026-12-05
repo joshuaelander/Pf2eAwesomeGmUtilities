@@ -116,7 +116,7 @@
 }
 
 /* Callout Variants */
-/* Treasure - Neon Yellow */
+/* Treasure - Antique Gold */
 .pf2e-callout-treasure {
   border-left-color: var(--pf2e-gm-yellow);
   background: linear-gradient(135deg, rgba(var(--pf2e-gm-yellow-rgb), 0.1) 0%, var(--pf2e-gm-bg-btn) 42%);
@@ -127,7 +127,7 @@
   border-bottom-color: rgba(var(--pf2e-gm-yellow-rgb), 0.28);
 }
 
-/* Tactics / Combat - Electric Hot Pink */
+/* Tactics / Combat - Ruby-Crimson */
 .pf2e-callout-tactics {
   border-left-color: var(--pf2e-gm-pink);
   background: linear-gradient(135deg, rgba(var(--pf2e-gm-pink-rgb), 0.12) 0%, var(--pf2e-gm-bg-btn) 42%);
@@ -138,7 +138,7 @@
   border-bottom-color: rgba(var(--pf2e-gm-pink-rgb), 0.3);
 }
 
-/* Hazard - Laser Rose */
+/* Hazard - Deep Rose */
 .pf2e-callout-hazard {
   border-left-color: var(--pf2e-gm-rose);
   background: linear-gradient(135deg, rgba(var(--pf2e-gm-rose-rgb), 0.14) 0%, var(--pf2e-gm-bg-btn) 42%);
@@ -149,7 +149,7 @@
   border-bottom-color: rgba(var(--pf2e-gm-rose-rgb), 0.32);
 }
 
-/* Investigation - Electric Baby Blue */
+/* Investigation - Royal Blue */
 .pf2e-callout-investigation {
   border-left-color: var(--pf2e-gm-cyan);
   background: linear-gradient(135deg, rgba(var(--pf2e-gm-cyan-rgb), 0.12) 0%, var(--pf2e-gm-bg-btn) 42%);
@@ -160,7 +160,7 @@
   border-bottom-color: rgba(var(--pf2e-gm-cyan-rgb), 0.3);
 }
 
-/* XP Award - Electric Baby Blue */
+/* XP Award - Royal Blue */
 .pf2e-callout-xp {
   border-left-color: var(--pf2e-gm-cyan-mid);
   background: linear-gradient(135deg, rgba(var(--pf2e-gm-cyan-rgb), 0.12) 0%, var(--pf2e-gm-bg-btn) 42%);
@@ -171,7 +171,7 @@
   border-bottom-color: rgba(var(--pf2e-gm-cyan-rgb), 0.3);
 }
 
-/* Secret - Electric Purple */
+/* Secret - Expert Purple */
 .pf2e-callout-secret {
   border-left-color: var(--pf2e-gm-purple);
   background: linear-gradient(135deg, rgba(var(--pf2e-gm-purple-rgb), 0.14) 0%, var(--pf2e-gm-bg-btn) 42%);
@@ -554,21 +554,7 @@ body.is-player .pf2e-gm-block {
 
 .pf2e-journal-dialog {
   min-width: 680px;
-  background: var(--pf2e-gm-bg-window) !important;
-  color: var(--pf2e-gm-text-primary) !important;
-  border: 1px solid var(--pf2e-gm-border-window) !important;
-  box-shadow: var(--pf2e-gm-shadow-window) !important;
-  border-radius: 8px !important;
   margin: 0 !important;
-  overflow: hidden !important;
-}
-
-.pf2e-journal-dialog .window-header {
-  background: var(--pf2e-gm-header-bg) !important;
-  border-bottom: 1px solid var(--pf2e-gm-border-window) !important;
-  color: var(--pf2e-gm-text-header) !important;
-  font-weight: 700;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
 }
 
 .pf2e-journal-dialog .window-content {

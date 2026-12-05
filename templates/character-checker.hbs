@@ -21,7 +21,7 @@
       {{#each roster}}
       <button type="button" class="pf2e-cc-roster-item {{#if this.isSelected}}is-selected{{/if}}"
         data-cc-action="select-actor" data-actor-id="{{this.id}}">
-        <img src="{{this.img}}" alt="" class="pf2e-cc-roster-img" />
+        <img src="{{this.img}}" alt="" class="pf2e-cc-roster-img" loading="lazy" decoding="async" />
         <div class="pf2e-cc-roster-info">
           <div class="pf2e-cc-roster-name">{{this.name}}</div>
           <div class="pf2e-cc-roster-sub">Lv {{this.level}} · {{this.classDisplay}}</div>
@@ -44,7 +44,7 @@
     <!-- Character Hero Header -->
     <header class="pf2e-cc-hero">
       <div class="pf2e-cc-hero-left">
-        <img src="{{report.actorImg}}" alt="" class="pf2e-cc-hero-img" />
+        <img src="{{report.actorImg}}" alt="" class="pf2e-cc-hero-img" decoding="async" />
         <div class="pf2e-cc-hero-meta">
           <div class="pf2e-cc-hero-title-row">
             <h2>{{report.actorName}}</h2>
@@ -222,7 +222,7 @@
               <div class="pf2e-cc-auto-chips">
                 {{#each this.missingAutoSpellsDisplay}}
                 <span class="pf2e-cc-auto-chip" title="{{this.sourceLabel}}">
-                  <img src="{{this.img}}" alt="" />
+                  <img src="{{this.img}}" alt="" loading="lazy" decoding="async" />
                   <span>{{this.name}}</span>
                   <em>{{this.rankTag}}</em>
                 </span>

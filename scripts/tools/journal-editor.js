@@ -5,6 +5,7 @@
  */
 
 import { MODULE_ID, JOURNAL_AP_TEMPLATES } from "../constants.js";
+import { copyToClipboard, escapeHtml } from "../utils.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -56,6 +57,9 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
       format: "table",
       traits: ""
     };
+
+    this._pendingListScrollTop = null;
+    this._restoreSearchFocus = null;
   }
 
   /**
@@ -80,6 +84,11 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
   /*  Data Preparation                                                         */
   /* ------------------------------------------------------------------------- */
 
+  render(options = {}, _legacyOptions = {}) {
+    if (typeof options === "boolean") options = { force: options };
+    return super.render(options, _legacyOptions);
+  }
+
   async _prepareContext(options = {}) {
     // 1. Templates Filter
     let filteredTemplates = JOURNAL_AP_TEMPLATES;
@@ -87,23 +96,27 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
       filteredTemplates = JOURNAL_AP_TEMPLATES.filter(t => t.category === this.templateCategory);
     }
 
-    // 2. Entities Search
-    const entities = this._searchEntities();
-    if (!this.selectedEntityUuid && entities.length > 0) {
-      this.selectedEntityUuid = entities[0].uuid;
-    }
-    const selectedEntity = this.selectedEntityUuid ? this._resolveEntity(this.selectedEntityUuid) : null;
+    // 2. Entities Search (only scan world collections when on the Entities tab)
+    let entities = [];
+    let selectedEntity = null;
+    if (this.activeTab === "entities") {
+      entities = this._searchEntities();
+      if (!this.selectedEntityUuid && entities.length > 0) {
+        this.selectedEntityUuid = entities[0].uuid;
+      }
+      selectedEntity = this.selectedEntityUuid ? this._resolveEntity(this.selectedEntityUuid) : null;
 
-    // Adjust default format if entity type changes
-    if (selectedEntity) {
-      if (selectedEntity.type === "Scene" && this.entityFormat !== "inline") this.entityFormat = "scene-card";
-      else if (selectedEntity.type === "Actor" && this.entityFormat !== "inline") this.entityFormat = "creature-card";
-      else if (selectedEntity.type === "Item" && this.entityFormat !== "inline") this.entityFormat = "item-card";
-      else if (selectedEntity.type === "JournalEntry") this.entityFormat = "inline";
+      // Adjust default format if entity type changes
+      if (selectedEntity) {
+        if (selectedEntity.type === "Scene" && this.entityFormat !== "inline") this.entityFormat = "scene-card";
+        else if (selectedEntity.type === "Actor" && this.entityFormat !== "inline") this.entityFormat = "creature-card";
+        else if (selectedEntity.type === "Item" && this.entityFormat !== "inline") this.entityFormat = "item-card";
+        else if (selectedEntity.type === "JournalEntry") this.entityFormat = "inline";
+      }
     }
 
     // 3. Live Preview HTML Generation
-    const renderedPreviewHtml = await this._generatePreviewHtml(selectedEntity);
+    const renderedPreviewHtml = this._generatePreviewHtml(selectedEntity);
 
     return {
       activeTab: this.activeTab,
@@ -243,7 +256,7 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
     return "";
   }
 
-  async _generatePreviewHtml(selectedEntity) {
+  _generatePreviewHtml(selectedEntity) {
     const html = this._resolveCurrentTabHtml({ stripSelection: true, resolvedEntity: selectedEntity });
     if (html) return html;
     if (this.activeTab === "templates") return "<p>Select a template on the left.</p>";
@@ -254,8 +267,8 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
   }
 
   _generateEntityHtml(doc, format) {
-    const uuid = doc.uuid;
-    const name = doc.name;
+    const uuid = escapeHtml(doc.uuid);
+    const name = escapeHtml(doc.name);
 
     // 1. Simple Inline Link
     if (format === "inline") {
@@ -264,12 +277,12 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
 
     // 2. Scene / Battle Map Card
     if (doc.documentName === "Scene") {
-      const thumb = doc.thumb || doc.background?.src || "icons/svg/castle.svg";
-      const navName = doc.navName || doc.name;
+      const thumb = escapeHtml(doc.thumb || doc.background?.src || "icons/svg/castle.svg");
+      const navName = escapeHtml(doc.navName || doc.name);
       const darkness = doc.environment?.darknessLevel ?? doc.darkness ?? 0;
       const lightingText = darkness > 0.5 ? "Dark / Night" : "Bright / Day";
 
-      return `<section class="pf2e-ap-card pf2e-scene-card" data-scene-id="${doc.id}" data-scene-uuid="${uuid}">
+      return `<section class="pf2e-ap-card pf2e-scene-card" data-scene-id="${escapeHtml(doc.id)}" data-scene-uuid="${uuid}">
   <div class="pf2e-scene-card-header">
     <div class="pf2e-scene-card-thumb" style="background-image: url('${thumb}');"></div>
     <div class="pf2e-scene-card-info">
@@ -282,10 +295,10 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
 
     // 3. Creature / Actor Roster Card
     if (doc.documentName === "Actor") {
-      const portrait = doc.img || "icons/svg/mystery-man.svg";
+      const portrait = escapeHtml(doc.img || "icons/svg/mystery-man.svg");
       const level = doc.level ?? doc.system?.details?.level?.value ?? 0;
       const traits = doc.system?.traits?.value || [];
-      const traitsHtml = traits.slice(0, 4).map(t => `<span class="pf2e-trait-pill">${t}</span>`).join(" ");
+      const traitsHtml = traits.slice(0, 4).map(t => `<span class="pf2e-trait-pill">${escapeHtml(t)}</span>`).join(" ");
       const ac = doc.attributes?.ac?.value ?? doc.system?.attributes?.ac?.value ?? 10;
       const hp = doc.system?.attributes?.hp?.max ?? doc.system?.attributes?.hp?.value ?? 10;
       const per = doc.system?.perception?.mod !== undefined ? (doc.system.perception.mod >= 0 ? `+${doc.system.perception.mod}` : doc.system.perception.mod) : "+0";
@@ -309,12 +322,12 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
 
     // 4. Item / Loot Card
     if (doc.documentName === "Item") {
-      const img = doc.img || "icons/svg/item-bag.svg";
+      const img = escapeHtml(doc.img || "icons/svg/item-bag.svg");
       const level = doc.system?.level?.value ?? 0;
-      const rarity = doc.system?.traits?.rarity || "common";
+      const rarity = escapeHtml(doc.system?.traits?.rarity || "common");
       const price = doc.system?.price?.value ? `${doc.system.price.value.gp || 0} gp` : "Special";
       const rawDesc = doc.system?.description?.value || "";
-      const textSummary = rawDesc.replace(/<[^>]*>/g, "").slice(0, 140).trim();
+      const textSummary = escapeHtml(rawDesc.replace(/<[^>]*>/g, "").slice(0, 140).trim());
 
       return `<section class="pf2e-ap-card pf2e-item-card" data-item-uuid="${uuid}">
   <img class="pf2e-item-card-img" src="${img}" alt="${name}">
@@ -324,7 +337,7 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
       <span class="pf2e-item-level-badge">Item ${level}</span>
     </div>
     <div class="pf2e-item-meta">
-      <span class="pf2e-item-price">${price}</span>
+      <span class="pf2e-item-price">${escapeHtml(price)}</span>
       <span class="pf2e-trait-pill">${rarity}</span>
     </div>
     ${textSummary ? `<div class="pf2e-item-desc">${textSummary}...</div>` : ""}
@@ -338,9 +351,12 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
 
   _generateCheckHtml(checkData) {
     const { skill, dc, purpose, format, traits } = checkData;
-    const traitPart = traits ? `|traits:${traits.toLowerCase().replace(/\s+/g, "")}` : "";
-    const purposeText = purpose ? ` ${purpose}` : "";
-    const checkTag = `@Check[${skill}|dc:${dc}${traitPart}]`;
+    const safeSkill = escapeHtml(skill || "perception");
+    const safeDc = Number.isFinite(Number(dc)) ? Number(dc) : 20;
+    const cleanTraits = String(traits || "").toLowerCase().replace(/\s+/g, "");
+    const traitPart = cleanTraits ? `|traits:${escapeHtml(cleanTraits)}` : "";
+    const purposeText = purpose ? ` ${escapeHtml(purpose)}` : "";
+    const checkTag = `@Check[${safeSkill}|dc:${safeDc}${traitPart}]`;
 
     if (format === "inline") {
       return `<p><strong>Check:</strong> ${checkTag}${purposeText}</p>`;
@@ -415,11 +431,11 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
     }
 
     // 3. Fallback: Copy to clipboard if no editor view is currently active
-    try {
-      const cleanHtml = htmlToInsert.replace(/<\/?selection>/gi, "");
-      await navigator.clipboard.writeText(cleanHtml);
+    const cleanHtml = htmlToInsert.replace(/<\/?selection>/gi, "");
+    const copied = await copyToClipboard(cleanHtml);
+    if (copied) {
       ui.notifications.info("No active journal editor window detected. Template HTML copied to clipboard!");
-    } catch (err) {
+    } else {
       ui.notifications.warn("Could not find an active ProseMirror editor window.");
     }
 
@@ -440,11 +456,12 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
       return JournalEditor.lastActiveView;
     }
 
-    // 3. Check any tracked active views
+    // 3. Check any tracked active views (pruning disconnected ones)
     for (const view of JournalEditor.activeViews) {
       if (view?.dom?.isConnected) {
         return view;
       }
+      JournalEditor.unregisterEditorView(view);
     }
 
     // 4. Query DOM for ProseMirror elements with __pmView attached
@@ -454,13 +471,6 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
         JournalEditor.registerEditorView(el.__pmView);
         return el.__pmView;
       }
-    }
-
-    // 5. Look for active journal sheet
-    const activeJournal = document.querySelector(".journal-entry-page.active prose-mirror, .journal-sheet.active prose-mirror, prose-mirror");
-    if (activeJournal) {
-      const el = activeJournal.querySelector(".editor-content.ProseMirror") || activeJournal.querySelector(".ProseMirror");
-      if (el?.__pmView) return el.__pmView;
     }
 
     return null;
@@ -514,12 +524,37 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
     const root = this.element;
     if (!root) return;
 
+    // Restore left list scroll position after re-render so picking items near the bottom never jumps to top
+    if (this._pendingListScrollTop !== null) {
+      const saved = this._pendingListScrollTop;
+      this._pendingListScrollTop = null;
+      const activeList = root.querySelector(".pf2e-jd-tab-view.active .pf2e-jd-item-list");
+      if (activeList) activeList.scrollTop = saved;
+    }
+
+    // Restore entity search input focus/caret if re-rendered while typing
+    if (this._restoreSearchFocus) {
+      const searchEl = root.querySelector(".pf2e-jd-search-input");
+      if (searchEl) {
+        searchEl.focus();
+        const pos = Math.min(this._restoreSearchFocus.pos, searchEl.value.length);
+        searchEl.setSelectionRange?.(pos, pos);
+      }
+      this._restoreSearchFocus = null;
+    }
+
+    const captureActiveListScroll = () => {
+      const list = root.querySelector(".pf2e-jd-tab-view.active .pf2e-jd-item-list");
+      this._pendingListScrollTop = list ? list.scrollTop : null;
+    };
+
     // Tab Navigation
     root.querySelectorAll(".pf2e-jd-tab-btn").forEach(btn => {
       btn.addEventListener("click", (e) => {
         e.preventDefault();
         this.activeTab = btn.dataset.tab;
-        this.render({ force: true });
+        this._pendingListScrollTop = null;
+        this.render({ force: false });
       });
     });
 
@@ -528,16 +563,26 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
       pill.addEventListener("click", (e) => {
         e.preventDefault();
         this.templateCategory = pill.dataset.category;
-        this.render({ force: true });
+        this._pendingListScrollTop = null;
+        this.render({ force: false });
       });
     });
 
-    // Template Select
+    // Template Select (update active row & live preview in-place so list scroll never moves)
     root.querySelectorAll("[data-action='select-template']").forEach(item => {
       item.addEventListener("click", (e) => {
         e.preventDefault();
         this.selectedTemplateId = item.dataset.templateId;
-        this.render({ force: true });
+        root.querySelectorAll("[data-action='select-template']").forEach(el => {
+          el.classList.toggle("active", el === item);
+        });
+        const previewEl = root.querySelector(".pf2e-jd-preview-scroll");
+        if (previewEl) {
+          previewEl.innerHTML = this._generatePreviewHtml(null);
+        } else {
+          captureActiveListScroll();
+          this.render({ force: false });
+        }
       });
     });
 
@@ -546,7 +591,12 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
     if (searchInput) {
       searchInput.addEventListener("input", foundry.utils.debounce((e) => {
         this.entityQuery = e.target.value;
-        this.render({ force: true });
+        this._pendingListScrollTop = null;
+        if (document.activeElement === e.target) {
+          this._restoreSearchFocus = { pos: e.target.selectionStart ?? e.target.value.length };
+        }
+        if (!this.rendered) return;
+        this.render({ force: false });
       }, 150));
     }
 
@@ -555,16 +605,18 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
       pill.addEventListener("click", (e) => {
         e.preventDefault();
         this.entityType = pill.dataset.entityType;
-        this.render({ force: true });
+        this._pendingListScrollTop = null;
+        this.render({ force: false });
       });
     });
 
-    // Entity Select
+    // Entity Select (preserve list scroll position across re-render)
     root.querySelectorAll("[data-action='select-entity']").forEach(item => {
       item.addEventListener("click", (e) => {
         e.preventDefault();
+        captureActiveListScroll();
         this.selectedEntityUuid = item.dataset.entityUuid;
-        this.render({ force: true });
+        this.render({ force: false });
       });
     });
 
@@ -572,23 +624,30 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
     const formatSelect = root.querySelector(".pf2e-jd-entity-format");
     if (formatSelect) {
       formatSelect.addEventListener("change", (e) => {
+        captureActiveListScroll();
         this.entityFormat = e.target.value;
-        this.render({ force: true });
+        this.render({ force: false });
       });
     }
 
-    // Check Inputs Update
+    // Check Inputs Update (patch live preview in-place so typing never drops focus)
     root.querySelectorAll("[data-action='update-check']").forEach(input => {
       const eventType = input.tagName === "SELECT" ? "change" : "input";
       input.addEventListener(eventType, () => {
+        const parsedDc = parseInt(root.querySelector(".pf2e-jd-check-dc")?.value, 10);
         this.checkData = {
           skill: root.querySelector(".pf2e-jd-check-skill")?.value || "perception",
-          dc: parseInt(root.querySelector(".pf2e-jd-check-dc")?.value, 10) || 20,
+          dc: Number.isNaN(parsedDc) ? 20 : parsedDc,
           purpose: root.querySelector(".pf2e-jd-check-purpose")?.value || "",
           format: root.querySelector(".pf2e-jd-check-format")?.value || "table",
           traits: root.querySelector(".pf2e-jd-check-traits")?.value || ""
         };
-        this.render({ force: true });
+        const previewEl = root.querySelector(".pf2e-jd-preview-scroll");
+        if (previewEl) {
+          previewEl.innerHTML = this._generatePreviewHtml(null);
+        } else {
+          this.render({ force: false });
+        }
       });
     });
 
@@ -670,10 +729,14 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
 /* ------------------------------------------------------------------------- */
 
 export class JournalEditor {
+  static _initialized = false;
   static activeViews = new Set();
   static lastActiveView = null;
 
   static initialize() {
+    if (this._initialized) return;
+    this._initialized = true;
+
     // 1. Register Native ProseMirror Inserts
     this._registerProseMirrorInserts();
 
@@ -689,15 +752,23 @@ export class JournalEditor {
    */
   static registerEditorView(view) {
     if (!view?.dom) return;
+
+    // Prune any previously tracked views whose DOM is no longer connected
+    for (const existing of this.activeViews) {
+      if (!existing?.dom?.isConnected) {
+        this.unregisterEditorView(existing);
+      }
+    }
+
     view.dom.__pmView = view;
     this.activeViews.add(view);
     this.lastActiveView = view;
 
-    if (!view.dom.__pf2eAwesomeGmTracked) {
-      view.dom.__pf2eAwesomeGmTracked = true;
+    if (!view.dom.__pf2eAwesomeGmOnFocus) {
       const onFocus = () => {
         JournalEditor.lastActiveView = view;
       };
+      view.dom.__pf2eAwesomeGmOnFocus = onFocus;
       view.dom.addEventListener("focus", onFocus, { passive: true });
       view.dom.addEventListener("pointerdown", onFocus, { passive: true });
     }
@@ -711,6 +782,17 @@ export class JournalEditor {
     this.activeViews.delete(view);
     if (this.lastActiveView === view) {
       this.lastActiveView = null;
+    }
+    if (view?.dom) {
+      const onFocus = view.dom.__pf2eAwesomeGmOnFocus;
+      if (onFocus) {
+        view.dom.removeEventListener("focus", onFocus, { passive: true });
+        view.dom.removeEventListener("pointerdown", onFocus, { passive: true });
+        delete view.dom.__pf2eAwesomeGmOnFocus;
+      }
+      if (view.dom.__pmView === view) {
+        delete view.dom.__pmView;
+      }
     }
   }
 
@@ -780,20 +862,5 @@ export class JournalEditor {
         JournalEditor.registerEditorView(menu.view);
       }
     });
-
-    // 3. Global listener for editor focus
-    document.addEventListener("focusin", (event) => {
-      const pmDom = event.target.closest(".editor-content.ProseMirror") || event.target.closest(".ProseMirror");
-      if (pmDom?.__pmView) {
-        JournalEditor.registerEditorView(pmDom.__pmView);
-      }
-    }, { capture: true, passive: true });
-
-    document.addEventListener("pointerdown", (event) => {
-      const pmDom = event.target.closest(".editor-content.ProseMirror") || event.target.closest(".ProseMirror");
-      if (pmDom?.__pmView) {
-        JournalEditor.registerEditorView(pmDom.__pmView);
-      }
-    }, { capture: true, passive: true });
   }
 }

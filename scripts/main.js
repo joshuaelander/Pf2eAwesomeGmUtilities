@@ -4,7 +4,6 @@
 
 import {
   MODULE_ID,
-  SOCKET_EVENT,
   SOUND_PAD_MACRO_NAME,
   SOUND_PAD_MACRO_ICON,
   PANIC_STOP_MACRO_NAME,
@@ -53,6 +52,7 @@ import {
 } from "./character/level-planner-engine.js";
 import { GmScreenApp } from "./gm-screen/gm-screen-app.js";
 import { FileBrowserApp } from "./tools/file-browser.js";
+import { isUserGM, resolveHtmlRoot } from "./utils.js";
 
 let soundPadInstance = null;
 let sceneSwitcherInstance = null;
@@ -205,7 +205,7 @@ function rerenderOpenCharacterSheets() {
 /* ------------------------------------------------------------------------- */
 
 function registerSettings() {
-  const isGM = performanceMonitor.isUserGM();
+  const isGM = isUserGM();
 
   // Soundboard Banks & Slots Data (World)
   game.settings.register(MODULE_ID, "soundboardData", {
@@ -547,12 +547,10 @@ function registerSettings() {
  * @param {HTMLElement|jQuery} html
  */
 function injectSettingsSectionHeaders(html) {
-  const root = html instanceof HTMLElement
-    ? html
-    : (html?.[0] instanceof HTMLElement ? html[0] : null);
+  if (!game.user?.isGM) return;
+  const root = resolveHtmlRoot(html);
   if (!root) return;
 
-  const isGM = Boolean(game.user?.isGM);
   const sections = [
     {
       id: "pf2e-gm-hdr-soundpad",
@@ -605,7 +603,6 @@ function injectSettingsSectionHeaders(html) {
   ];
 
   for (const sec of sections) {
-    if (sec.gmOnly && !isGM) continue;
     if (root.querySelector(`#${sec.id}`)) continue;
     let firstGroup = null;
     for (const key of sec.keys) {
@@ -638,7 +635,7 @@ function registerKeybindings() {
       { key: "KeyM", modifiers: ["Shift"] }
     ],
     onDown: () => {
-      if (!game.user.isGM) return;
+      if (!game.user?.isGM) return false;
       getSoundPad().toggle();
       return true;
     },
@@ -653,7 +650,7 @@ function registerKeybindings() {
       { key: "KeyS", modifiers: ["Shift"] }
     ],
     onDown: () => {
-      if (!game.user.isGM) return;
+      if (!game.user?.isGM) return false;
       const switcher = getSceneSwitcher();
       switcher.toggle();
       return true;
@@ -669,7 +666,7 @@ function registerKeybindings() {
       { key: "KeyR", modifiers: ["Shift"] }
     ],
     onDown: () => {
-      if (!game.user.isGM) return;
+      if (!game.user?.isGM) return false;
       const tracker = getResourceTracker();
       tracker.toggle();
       return true;
@@ -739,18 +736,26 @@ function registerKeybindings() {
   });
 }
 
+function countVisibleTrackers(isGM) {
+  const trackers = game.settings.get(MODULE_ID, "resourceTrackers") || [];
+  let count = 0;
+  for (const t of trackers) {
+    if (isGM ? (t.isPinned || t.visibleToPlayers) : t.visibleToPlayers) count++;
+  }
+  return count;
+}
+
 /**
  * Automatically synchronizes the floating HUD widget across GM and connected players.
  */
 function syncWidgetApp() {
-  const trackers = game.settings.get(MODULE_ID, "resourceTrackers") || [];
-  const isGM = game.user.isGM;
-  const visibleCount = trackers.filter(t => isGM ? (t.isPinned || t.visibleToPlayers) : t.visibleToPlayers).length;
+  const isGM = Boolean(game.user?.isGM);
+  const visibleCount = countVisibleTrackers(isGM);
 
   const widget = getResourceWidget();
   if (widget.rendered) {
     if (!isGM && visibleCount === 0) {
-      widget.close();
+      widget.close({ userInitiated: false });
     } else {
       widget.render({ force: false });
     }
@@ -767,6 +772,115 @@ function syncWidgetApp() {
 /* 3. SCENE CONTROLS INTEGRATION                                             */
 /* ------------------------------------------------------------------------- */
 
+let syncingTokenLayer = false;
+
+const SCENE_CONTROL_TOOLS = {
+  gmScreen: {
+    name: "pf2e-gm-screen",
+    title: "PF2e Quick-Reference GM Screen",
+    icon: "fa-solid fa-book-open-reader",
+    visible: true,
+    button: true,
+    onClick: () => getGmScreen().toggle()
+  },
+  soundPad: {
+    name: "pf2e-sound-pad-open",
+    title: "PF2e Music Sound Pad",
+    icon: "fa-solid fa-compact-disc",
+    visible: true,
+    button: true,
+    onClick: () => getSoundPad().toggle()
+  },
+  panicStop: {
+    name: "pf2e-sound-panic-stop",
+    title: "Panic: Stop All Sounds",
+    icon: "fa-solid fa-volume-xmark",
+    visible: true,
+    button: true,
+    onClick: async () => { await audioController.stopAll(); }
+  },
+  sceneSwitcher: {
+    name: "pf2e-scene-switcher-open",
+    title: "Session Scene Switcher",
+    icon: "fa-solid fa-map-location-dot",
+    visible: true,
+    button: true,
+    onClick: () => getSceneSwitcher().toggle()
+  },
+  resourceTracker: {
+    name: "pf2e-resource-tracker-open",
+    title: "PF2e Resource Tracker",
+    icon: "fa-solid fa-cubes-stacked",
+    visible: true,
+    button: true,
+    onClick: () => getResourceTracker().toggle()
+  },
+  resourceWidget: {
+    name: "pf2e-resource-widget-open",
+    title: "PF2e Trackers HUD",
+    icon: "fa-solid fa-layer-group",
+    visible: true,
+    button: true,
+    onClick: () => getResourceWidget().toggle()
+  },
+  placeParty: {
+    name: "pf2e-place-party",
+    title: "Place Party on Scene",
+    icon: "fa-solid fa-users",
+    visible: true,
+    button: true,
+    onClick: () => PartyPlacement.startPlacement()
+  },
+  placeSceneLink: {
+    name: "pf2e-place-scene-link",
+    title: "Place Scene Link Pin",
+    icon: "fa-solid fa-location-dot",
+    visible: true,
+    button: true,
+    onClick: () => SceneLinks.openPlacementPicker()
+  },
+  journalStyler: {
+    name: "pf2e-journal-styler",
+    title: "AP Journal Editor & Styler",
+    icon: "fa-solid fa-feather-pointed",
+    visible: true,
+    button: true,
+    onClick: () => JournalTemplateDialog.open()
+  },
+  fileBrowser: {
+    name: "pf2e-file-browser",
+    title: "Quick File Browser & Uploader",
+    icon: "fa-solid fa-folder-tree",
+    visible: true,
+    button: true,
+    onClick: () => getFileBrowser().toggle()
+  },
+  characterChecker: {
+    name: "pf2e-character-checker",
+    title: "PF2e Character Completeness Checker",
+    icon: "fa-solid fa-clipboard-check",
+    visible: true,
+    button: true,
+    onClick: () => toggleCharacterCheckerForSelection()
+  },
+  levelPlanner: {
+    name: "pf2e-level-planner",
+    title: "PF2e Level 1-20 Build Planner",
+    icon: "fa-solid fa-stairs",
+    visible: true,
+    button: true,
+    onClick: () => toggleLevelPlannerForSelection()
+  },
+  performanceMonitor: {
+    name: "pf2e-performance-monitor",
+    title: "Performance Checker & Profiler",
+    icon: "fa-solid fa-gauge-high",
+    visible: true,
+    button: true,
+    onClick: () => getPerformanceMonitor().toggle()
+  }
+};
+
 function registerSceneControls(controls) {
   const isGM = Boolean(game.user?.isGM);
 
@@ -778,10 +892,7 @@ function registerSceneControls(controls) {
     return null;
   };
 
-  const scenesControl = findControl("scenes");
-  const tokenControl = Array.isArray(controls)
-    ? controls.find(c => c?.name === "token" || c?.name === "tokens")
-    : (controls.get?.("token") || controls.get?.("tokens") || controls?.token || controls?.tokens);
+  const tokenControl = findControl("token") || findControl("tokens");
   const tokenLayerName = tokenControl?.layer || "tokens";
 
   const insertTool = (ctrl, tool) => {
@@ -797,159 +908,13 @@ function registerSceneControls(controls) {
     }
   };
 
-  const openSoundPadTool = {
-    name: "pf2e-sound-pad-open",
-    title: "PF2e Music Sound Pad",
-    icon: "fa-solid fa-compact-disc",
-    visible: true,
-    button: true,
-    onClick: () => {
-      getSoundPad().toggle();
-    }
-  };
-
-  const panicToolData = {
-    name: "pf2e-sound-panic-stop",
-    title: "Panic: Stop All Sounds",
-    icon: "fa-solid fa-volume-xmark",
-    visible: true,
-    button: true,
-    onClick: async () => {
-      await audioController.stopAll();
-    }
-  };
-
-  const openSceneSwitcherTool = {
-    name: "pf2e-scene-switcher-open",
-    title: "Session Scene Switcher",
-    icon: "fa-solid fa-map-location-dot",
-    visible: true,
-    button: true,
-    onClick: () => {
-      const switcher = getSceneSwitcher();
-      switcher.toggle();
-    }
-  };
-
-  const openResourceTrackerTool = {
-    name: "pf2e-resource-tracker-open",
-    title: "PF2e Resource Tracker",
-    icon: "fa-solid fa-cubes-stacked",
-    visible: true,
-    button: true,
-    onClick: () => {
-      const tracker = getResourceTracker();
-      tracker.toggle();
-    }
-  };
-
-  const openResourceWidgetTool = {
-    name: "pf2e-resource-widget-open",
-    title: "PF2e Trackers HUD",
-    icon: "fa-solid fa-layer-group",
-    visible: true,
-    button: true,
-    onClick: () => {
-      const widget = getResourceWidget();
-      widget.toggle();
-    }
-  };
-
-  const placePartyTool = {
-    name: "pf2e-place-party",
-    title: "Place Party on Scene",
-    icon: "fa-solid fa-users",
-    visible: true,
-    button: true,
-    onClick: () => {
-      PartyPlacement.startPlacement();
-    }
-  };
-
-  const placeSceneLinkTool = {
-    name: "pf2e-place-scene-link",
-    title: "Place Scene Link Pin",
-    icon: "fa-solid fa-location-dot",
-    visible: true,
-    button: true,
-    onClick: () => {
-      SceneLinks.openPlacementPicker();
-    }
-  };
-
-  const openJournalStylerTool = {
-    name: "pf2e-journal-styler",
-    title: "AP Journal Editor & Styler",
-    icon: "fa-solid fa-feather-pointed",
-    visible: true,
-    button: true,
-    onClick: () => {
-      JournalTemplateDialog.open();
-    }
-  };
-
-  const openPerformanceMonitorTool = {
-    name: "pf2e-performance-monitor",
-    title: "Performance Checker & Profiler",
-    icon: "fa-solid fa-gauge-high",
-    visible: true,
-    button: true,
-    onClick: () => {
-      getPerformanceMonitor().toggle();
-    }
-  };
-
-  const openCharacterCheckerTool = {
-    name: "pf2e-character-checker",
-    title: "PF2e Character Completeness Checker",
-    icon: "fa-solid fa-clipboard-check",
-    visible: true,
-    button: true,
-    onClick: () => {
-      toggleCharacterCheckerForSelection();
-    }
-  };
-
-  const openLevelPlannerTool = {
-    name: "pf2e-level-planner",
-    title: "PF2e Level 1-20 Build Planner",
-    icon: "fa-solid fa-stairs",
-    visible: true,
-    button: true,
-    onClick: () => {
-      toggleLevelPlannerForSelection();
-    }
-  };
-
-  const openGmScreenTool = {
-    name: "pf2e-gm-screen",
-    title: "PF2e Quick-Reference GM Screen",
-    icon: "fa-solid fa-book-open-reader",
-    visible: true,
-    button: true,
-    onClick: () => {
-      getGmScreen().toggle();
-    }
-  };
-
-  const openFileBrowserTool = {
-    name: "pf2e-file-browser",
-    title: "Quick File Browser & Uploader",
-    icon: "fa-solid fa-folder-tree",
-    visible: true,
-    button: true,
-    onClick: () => {
-      getFileBrowser().toggle();
-    }
-  };
-
   // Native Token Select tool (Foundry v14 requires `interaction: true` and `control: true`
   // on the select tool so Token._canControl allows clicking & drag-selecting tokens)
   const nativeSelectTool = Array.isArray(tokenControl?.tools)
     ? tokenControl.tools.find(t => t?.name === "select")
     : (tokenControl?.tools?.get?.("select") || tokenControl?.tools?.select || null);
   const selectTokensTool = {
-    ...(nativeSelectTool ? foundry.utils.deepClone(nativeSelectTool) : {}),
+    ...(nativeSelectTool ? { ...nativeSelectTool } : {}),
     name: "select",
     title: nativeSelectTool?.title || (game.i18n?.has?.("CONTROLS.BasicSelect")
       ? game.i18n.localize("CONTROLS.BasicSelect")
@@ -963,18 +928,20 @@ function registerSceneControls(controls) {
 
   // GM-only tools added to Foundry built-in control groups
   if (isGM) {
+    const scenesControl = findControl("scenes");
     if (scenesControl) {
-      insertTool(scenesControl, openSceneSwitcherTool);
-      insertTool(scenesControl, placeSceneLinkTool);
+      insertTool(scenesControl, SCENE_CONTROL_TOOLS.sceneSwitcher);
+      insertTool(scenesControl, SCENE_CONTROL_TOOLS.placeSceneLink);
     }
   }
 
   // Primary Utilities control group (Performance Checker is strictly GM-only; Level Planner is opt-in)
   const perfEnabled = isGM && performanceMonitor.isEnabled();
   const plannerEnabled = isLevelPlannerEnabled();
+  const T = SCENE_CONTROL_TOOLS;
   const activeTools = (isGM
-    ? [selectTokensTool, openGmScreenTool, openSoundPadTool, openSceneSwitcherTool, placePartyTool, placeSceneLinkTool, openJournalStylerTool, openFileBrowserTool, openResourceTrackerTool, openResourceWidgetTool, openCharacterCheckerTool, ...(plannerEnabled ? [openLevelPlannerTool] : []), ...(perfEnabled ? [openPerformanceMonitorTool] : []), panicToolData]
-    : [selectTokensTool, openResourceWidgetTool, ...(plannerEnabled ? [openLevelPlannerTool] : [])]
+    ? [selectTokensTool, T.gmScreen, T.soundPad, T.sceneSwitcher, T.placeParty, T.placeSceneLink, T.journalStyler, T.fileBrowser, T.resourceTracker, T.resourceWidget, T.characterChecker, ...(plannerEnabled ? [T.levelPlanner] : []), ...(perfEnabled ? [T.performanceMonitor] : []), T.panicStop]
+    : [selectTokensTool, T.resourceWidget, ...(plannerEnabled ? [T.levelPlanner] : [])]
   ).map((tool, index) => ({ ...tool, order: index }));
 
   const activeToolsObj = {};
@@ -982,7 +949,6 @@ function registerSceneControls(controls) {
     activeToolsObj[t.name] = t;
   }
 
-  let syncingTokenLayer = false;
   const gmUtilitiesControls = {
     name: "pf2e-gm-utilities",
     title: isGM ? "PF2e GM Utilities" : "PF2e Trackers HUD",
@@ -1026,12 +992,9 @@ function registerSceneControls(controls) {
 /* ------------------------------------------------------------------------- */
 
 function injectSidebarHeaderButton(html, { className, title, icon, label, onClick }) {
-  if (!game.user.isGM) return;
+  if (!game.user?.isGM) return;
 
-  // In Foundry v14, html can be a native HTMLElement, DocumentFragment, or jQuery object
-  const root = html instanceof HTMLElement
-    ? html
-    : (html?.[0] instanceof HTMLElement ? html[0] : (typeof $ !== "undefined" ? $(html)[0] : null));
+  const root = resolveHtmlRoot(html);
   if (!root) return;
 
   const headerActions = root.querySelector?.(".header-actions");
@@ -1107,7 +1070,7 @@ const DESIRED_MACROS = [
 ];
 
 async function getOrCreateFolder(name, type) {
-  let folder = game.folders.getName(name);
+  let folder = game.folders.find(f => f.name === name && f.type === type);
   const gmOnlyOwnership = { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.NONE };
   if (!folder) {
     try {
@@ -1132,7 +1095,7 @@ async function getOrCreateFolder(name, type) {
 }
 
 async function syncMacros() {
-  if (!game.user.isGM) return;
+  if (!game.user?.isGM) return;
   const shouldSync = game.settings.get(MODULE_ID, "autoSyncMacros");
   if (!shouldSync) return;
 
@@ -1140,6 +1103,8 @@ async function syncMacros() {
   if (!folder) return;
 
   const gmOnlyOwnership = { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.NONE };
+  const toUpdate = [];
+  const toCreate = [];
 
   for (const desired of DESIRED_MACROS) {
     const existing = game.macros.find(m =>
@@ -1158,7 +1123,8 @@ async function syncMacros() {
         !existing.flags?.[MODULE_ID]?.isModuleMacro;
 
       if (needsUpdate) {
-        await existing.update({
+        toUpdate.push({
+          _id: existing.id,
           command: desired.command,
           img: desired.icon,
           folder: folder.id,
@@ -1167,7 +1133,7 @@ async function syncMacros() {
         });
       }
     } else {
-      const macroData = {
+      toCreate.push({
         name: desired.name,
         type: "script",
         img: desired.icon,
@@ -1175,9 +1141,15 @@ async function syncMacros() {
         folder: folder.id,
         ownership: gmOnlyOwnership,
         flags: { [MODULE_ID]: { isModuleMacro: true } }
-      };
-      await Macro.create(macroData, { renderSheet: false });
+      });
     }
+  }
+
+  if (toUpdate.length > 0) {
+    await Macro.updateDocuments(toUpdate);
+  }
+  if (toCreate.length > 0) {
+    await Macro.createDocuments(toCreate, { renderSheet: false });
   }
 }
 
@@ -1372,30 +1344,18 @@ Hooks.once("ready", async () => {
 
   // Auto-render floating widget if there are visible trackers for this user
   try {
-    const initialTrackers = game.settings.get(MODULE_ID, "resourceTrackers") || [];
-    const initialVisible = initialTrackers.filter(t => game.user.isGM ? (t.isPinned || t.visibleToPlayers) : t.visibleToPlayers).length;
-    if (initialVisible > 0) {
+    if (countVisibleTrackers(Boolean(game.user?.isGM)) > 0) {
       getResourceWidget().render({ force: true });
     }
   } catch (err) {
     console.warn("PF2e Awesome GM Utilities | Failed to auto-render resource widget:", err);
   }
 
-  // Socket listener for live widget synchronization across clients
-  if (game.socket) {
-    try {
-      game.socket.on(SOCKET_EVENT, (payload) => {
-        if (payload?.action === "syncWidget") {
-          syncWidgetApp();
-        }
-      });
-    } catch (err) {
-      console.warn("PF2e Awesome GM Utilities | Failed to attach socket listener:", err);
-    }
-  }
-
-  // Run macro sync for GM (ensures icons and GM-only ownership are up to date)
-  if (game.user.isGM) {
+  // Run macro sync on active GM only (prevents multi-GM duplicate creation races)
+  const isActiveGM = typeof game.user?.isActiveGM === "boolean"
+    ? game.user.isActiveGM
+    : Boolean(game.user?.isGM);
+  if (isActiveGM) {
     try {
       await syncMacros();
     } catch (err) {
@@ -1403,5 +1363,5 @@ Hooks.once("ready", async () => {
     }
   }
 
-  console.log("PF2e Awesome GM Utilities | Ready! Sound Pad, Scene Switcher, and Resource Tracker initialized.");
+  console.log("PF2e Awesome GM Utilities | Ready.");
 });

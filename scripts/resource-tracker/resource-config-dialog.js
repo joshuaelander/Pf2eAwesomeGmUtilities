@@ -4,6 +4,7 @@
  */
 
 import { MODULE_ID, COLOR_THEMES, DEFAULT_RESOURCE_PRESETS } from "../constants.js";
+import { escapeHtml } from "../utils.js";
 
 export class ResourceConfigDialog {
   /**
@@ -496,7 +497,13 @@ export class ResourceConfigDialog {
       ],
       render: (event, dialogEl) => {
         const root = ResourceConfigDialog._resolveRoot(event, dialogEl);
-        if (root) ResourceConfigDialog._setupEventListeners(root);
+        if (root) {
+          ResourceConfigDialog._setupEventListeners(root);
+          const attSelect = root.querySelector('[name="attitudeSelect"]');
+          if (attSelect && currentTracker.type === "attitude") {
+            attSelect.value = String(Math.min(5, Math.max(1, Number(currentTracker.value) || 3)));
+          }
+        }
       }
     });
 
@@ -791,6 +798,21 @@ export class ResourceConfigDialog {
     if (colorSelect && trackerData.color) colorSelect.value = trackerData.color;
     if (notesInput && trackerData.notes) notesInput.value = trackerData.notes;
 
+    const minInput = root.querySelector('[name="min"]');
+    const maxInput = root.querySelector('[name="max"]');
+    const valInput = root.querySelector('[name="value"]');
+    const clockSelect = root.querySelector('[name="clockSegments"]');
+    const dirSelect = root.querySelector('[name="direction"]');
+    const attSelect = root.querySelector('[name="attitudeSelect"]');
+    if (minInput && trackerData.min !== undefined) minInput.value = String(trackerData.min);
+    if (maxInput && trackerData.max !== undefined) maxInput.value = String(trackerData.max);
+    if (valInput && trackerData.value !== undefined) valInput.value = String(trackerData.value);
+    if (clockSelect && trackerData.clockSegments !== undefined) clockSelect.value = String(trackerData.clockSegments);
+    if (dirSelect && trackerData.direction) dirSelect.value = trackerData.direction;
+    if (attSelect && trackerData.type === "attitude" && trackerData.value !== undefined) {
+      attSelect.value = String(Math.min(5, Math.max(1, Number(trackerData.value) || 3)));
+    }
+
     const pinInput = root.querySelector('[name="isPinned"]');
     if (pinInput && typeof trackerData.isPinned === "boolean") pinInput.checked = trackerData.isPinned;
 
@@ -819,7 +841,7 @@ export class ResourceConfigDialog {
       row.dataset.stage = String(stageNum);
       row.innerHTML = `
         <span class="stage-badge">Stage ${stageNum}</span>
-        <input type="text" name="stage_effect_${stageNum}" class="stage-effect-input" value="${st.effect || ""}" placeholder="e.g. Carrier (1 day) / Clumsy 1, Sickened 1 / Lethal..." />
+        <input type="text" name="stage_effect_${stageNum}" class="stage-effect-input" value="${escapeHtml(st.effect || "")}" placeholder="e.g. Carrier (1 day) / Clumsy 1, Sickened 1 / Lethal..." />
         <button type="button" class="btn-remove-stage" data-stage="${stageNum}" title="Remove this stage">
           <i class="fa-solid fa-xmark"></i>
         </button>
@@ -875,14 +897,14 @@ export class ResourceConfigDialog {
 
     const val = (iconValue || "").trim();
     if (!val) {
-      previewContainer.innerHTML = `<i class="fa-solid fa-box" style="font-size: 22px; color: #64748b;"></i>`;
+      previewContainer.innerHTML = `<i class="fa-solid fa-box" style="font-size: 22px; color: var(--pf2e-gm-text-muted);"></i>`;
       return;
     }
 
-    if (val.startsWith("fa-") || val.includes("fa-solid") || val.includes("fa-regular") || val.includes("fa-")) {
-      previewContainer.innerHTML = `<i class="${val}" style="font-size: 22px; color: #d4af37;"></i>`;
+    if (!val.includes("/") && !val.includes(".") && val.includes("fa-")) {
+      previewContainer.innerHTML = `<i class="${escapeHtml(val)}" style="font-size: 22px; color: var(--pf2e-gm-yellow);"></i>`;
     } else {
-      previewContainer.innerHTML = `<img src="${val}" alt="Icon" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.onerror=null; this.src='icons/svg/mystery-man.svg';" />`;
+      previewContainer.innerHTML = `<img src="${escapeHtml(val)}" alt="Icon" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.onerror=null; this.src='icons/svg/mystery-man.svg';" />`;
     }
   }
 
@@ -910,10 +932,16 @@ export class ResourceConfigDialog {
     const isReputation = type === "reputation";
     const isAttitude = type === "attitude";
 
-    const min = isReputation ? (Number(getVal("min")) || -50) : (isAttitude ? 1 : (Number(getVal("min")) || 0));
-    const max = isReputation ? (Number(getVal("max")) || 50) : (isAttitude ? 5 : (Number(getVal("max")) || 20));
-    const rawVal = isAttitude ? (Number(getVal("attitudeSelect") || getVal("value")) || 3) : (Number(getVal("value")) || 0);
-    const clockSegments = Number(getVal("clockSegments")) || 6;
+    const parseNum = (raw, fallback) => {
+      if (raw === "" || raw == null) return fallback;
+      const n = Number(raw);
+      return Number.isNaN(n) ? fallback : n;
+    };
+
+    const min = isReputation ? parseNum(getVal("min"), -50) : (isAttitude ? 1 : parseNum(getVal("min"), 0));
+    const max = isReputation ? parseNum(getVal("max"), 50) : (isAttitude ? 5 : parseNum(getVal("max"), 20));
+    const rawVal = isAttitude ? parseNum(getVal("attitudeSelect") || getVal("value"), 3) : parseNum(getVal("value"), 0);
+    const clockSegments = parseNum(getVal("clockSegments"), 6);
     const rawName = getVal("name").trim();
 
     // Build dynamic stages from DOM rows if stage type

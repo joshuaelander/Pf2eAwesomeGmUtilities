@@ -21,6 +21,7 @@ import {
   ABILITY_LABELS,
   CASTING_TYPE_LABELS,
   CORE_SKILL_SLUGS,
+  NON_SLOTTED_FEAT_GROUPS,
   SKILL_RANK_LABELS,
   SKILL_RANK_WORD_MAP,
   TRADITION_LABELS,
@@ -56,9 +57,7 @@ import {
 export {
   ABILITY_LABELS,
   CASTING_TYPE_LABELS,
-  CORE_SKILL_SLUGS,
   TRADITION_LABELS,
-  VARIANT_RULES_MODULE_ID,
   capitalize,
   collectActorGrantedSpellsProgression,
   formatSlotsSummary,
@@ -1733,12 +1732,11 @@ function analyzeFeats(actor, level, dualInfo) {
 
   // Inspect every slotted FeatGroup natively prepared on `actor.feats`
   // Covers Ancestry, Ancestry Paragon, Class, Dual Class, Free Archetype, Skill, General!
-  const skipGroupIds = new Set(["classfeature", "ancestryfeature", "pfsboon", "deityboon", "curse", "bonus", "mythic", "calling"]);
   const featsCol = actor.feats;
 
   if (featsCol && typeof featsCol.values === "function") {
     for (const group of featsCol.values()) {
-      if (!group || skipGroupIds.has(group.id)) continue;
+      if (!group || NON_SLOTTED_FEAT_GROUPS.has(group.id)) continue;
       const slots = extractGroupSlots(group);
       if (slots.length === 0) continue;
 
@@ -2513,7 +2511,7 @@ async function syncAutoGrantedSpellsForEntry(actor, entryId, spec) {
  * stale lower-rank prepared slots after a level-up).
  */
 async function prepareDivineFontSlots(actor, entryId, spec) {
-  if (!actor || !entryId || !spec?.isDivineFont) return null;
+  if (!actor || !entryId || !spec?.isDivineFont || spec.isBattleFont) return null;
   const entry = actor.items?.get(entryId);
   if (!entry || entry.type !== "spellcastingEntry") return null;
   if (entry.system?.prepared?.value !== "prepared") return null;
@@ -3340,12 +3338,23 @@ export function collectCandidateActors(showAllWorldPCs = false) {
     if (m?.type === "character") byId.set(m.id, m);
   }
 
+  const nonGmUsers = (game.users?.contents || []).filter(u => !u.isGM);
+  const allWorldPCs = [];
   for (const actor of game.actors?.contents || []) {
     if (actor.type !== "character") continue;
-    const hasPlayerOwner = (game.users?.contents || []).some(u => !u.isGM && actor.testUserPermission(u, "OWNER"));
-    if (showAllWorldPCs || hasPlayerOwner || byId.size === 0) {
+    allWorldPCs.push(actor);
+    if (showAllWorldPCs) {
+      byId.set(actor.id, actor);
+      continue;
+    }
+    if (nonGmUsers.some(u => actor.testUserPermission(u, "OWNER"))) {
       byId.set(actor.id, actor);
     }
+  }
+
+  // Fallback when no party and no player-owned PCs exist yet: show all world PCs
+  if (byId.size === 0) {
+    for (const actor of allWorldPCs) byId.set(actor.id, actor);
   }
 
   return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name));

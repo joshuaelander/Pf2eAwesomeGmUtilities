@@ -50,7 +50,8 @@
       "CycleWeatherTooltip": "Cycle weather: Clear, Rain, Snow, Fog, Clouds, Cinders (Right-click to reset)",
       "NotificationPulled": "Pulled all players to scene: {name}",
       "NotificationActivated": "Activated scene: {name}",
-      "NotificationViewing": "Now viewing scene: {name}"
+      "NotificationViewing": "Now viewing scene: {name}",
+      "ToggleCompact": "Toggle Compact Mode"
     },
     "PartyPlacement": {
       "Button": "Place Party",
@@ -259,7 +260,7 @@
       },
       "SoundPadHotbarMacro": {
         "Name": "Auto-Sync GM Utilities Macros",
-        "Hint": "Automatically creates handy Sound Pad, Scene Switcher, and Resource Tracker macros in the Macro Directory."
+        "Hint": "Automatically creates handy macros in the Macro Directory for GM Utilities (Sound Pad, Scene Switcher, Resource Tracker, GM Screen, Character Checker, File Browser, and enabled optional tools)."
       },
       "SceneLinkDefaultAction": {
         "Name": "Scene Link Default Action",

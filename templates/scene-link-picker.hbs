@@ -16,8 +16,8 @@
     <!-- Scrollable Scene Card Selector -->
     <div class="scene-picker-grid">
       {{#each scenes}}
-        <div class="scene-picker-card {{#if isSelected}}selected{{/if}}" data-scene-id="{{id}}" data-scene-name="{{name}}" data-scene-thumb="{{thumb}}">
-          <img src="{{thumb}}" alt="{{name}}" class="picker-thumb" onerror="this.onerror=null; this.src='icons/svg/castle.svg';" />
+        <div class="scene-picker-card {{#if isSelected}}selected{{/if}}" data-scene-id="{{id}}" data-scene-name="{{name}}">
+          <img src="{{thumb}}" alt="{{name}}" class="picker-thumb" loading="lazy" decoding="async" onerror="this.onerror=null; this.src='icons/svg/castle.svg';" />
           <div class="picker-info">
             <span class="picker-name" title="{{name}}">{{name}}</span>
             {{#if folderName}}
@@ -52,7 +52,7 @@
       <div class="pin-icon-grid">
         {{#each pinIcons}}
           <button type="button" class="btn-pin-icon {{#if isSelected}}selected{{/if}}" data-icon-path="{{id}}" title="{{label}}">
-            <img src="{{icon}}" alt="{{label}}" />
+            <img src="{{icon}}" alt="{{label}}" loading="lazy" decoding="async" />
             <span>{{label}}</span>
           </button>
         {{/each}}
@@ -88,9 +88,9 @@
     <div class="form-group-compact">
       <label>{{localize "PF2E_AWESOME_GM.SceneLinks.DefaultAction"}}</label>
       <select name="clickAction">
-        <option value="prompt" {{#if (eq clickAction "prompt")}}selected{{/if}}>Show Transition Menu</option>
-        <option value="view" {{#if (eq clickAction "view")}}selected{{/if}}>Directly View Scene (Private)</option>
-        <option value="activate" {{#if (eq clickAction "activate")}}selected{{/if}}>Directly Activate Scene (Global)</option>
+        <option value="prompt" {{#if (eq clickAction "prompt")}}selected{{/if}}>{{localize "PF2E_AWESOME_GM.SceneLinks.ActionPrompt"}}</option>
+        <option value="view" {{#if (eq clickAction "view")}}selected{{/if}}>{{localize "PF2E_AWESOME_GM.SceneLinks.ActionDirectView"}}</option>
+        <option value="activate" {{#if (eq clickAction "activate")}}selected{{/if}}>{{localize "PF2E_AWESOME_GM.SceneLinks.ActionDirectActivate"}}</option>
       </select>
     </div>
 

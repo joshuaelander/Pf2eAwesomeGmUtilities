@@ -14,6 +14,7 @@
  */
 
 import { MODULE_ID } from "../constants.js";
+import { copyToClipboard, escapeHtml } from "../utils.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
@@ -21,7 +22,7 @@ const FILE_BROWSER_TEMPLATE = `modules/${MODULE_ID}/templates/file-browser.hbs`;
 const BOOKMARKS_SETTING = "fileBrowserBookmarks";
 const LAST_STATE_SETTING = "fileBrowserLastState";
 
-export const BOOKMARK_CATEGORIES = [
+const BOOKMARK_CATEGORIES = [
   { id: "folder", label: "Folder", icon: "fa-solid fa-folder" },
   { id: "images", label: "Images", icon: "fa-solid fa-image" },
   { id: "maps", label: "Maps", icon: "fa-solid fa-map" },
@@ -119,17 +120,6 @@ function formatDuration(seconds) {
   return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
 }
 
-function escapeHtml(str) {
-  const text = String(str ?? "");
-  if (foundry?.utils?.escapeHTML) return foundry.utils.escapeHTML(text);
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 function detectAvailableSources() {
   const sources = [];
   const storages = Array.isArray(game.data?.files?.storages) ? game.data.files.storages : null;
@@ -203,12 +193,13 @@ function loadLastState() {
 
 function saveLastState(state) {
   try {
-    game.settings?.set?.(MODULE_ID, LAST_STATE_SETTING, {
+    const p = game.settings?.set?.(MODULE_ID, LAST_STATE_SETTING, {
       source: state.source,
       target: normalizePath(state.target),
       bucket: state.bucket || "",
       viewMode: state.viewMode === "grid" ? "grid" : "list"
     });
+    if (p && typeof p.catch === "function") p.catch(() => {});
   } catch {
     // Non-critical client preference
   }
@@ -242,34 +233,6 @@ function guessCategoryForFolder(targetPath, files = []) {
   return "folder";
 }
 
-async function copyToClipboard(text) {
-  try {
-    if (game.clipboard?.copyPlainText) {
-      await game.clipboard.copyPlainText(text);
-      return true;
-    }
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // Fallback below
-  }
-  try {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand("copy");
-    ta.remove();
-    return ok;
-  } catch {
-    return false;
-  }
-}
-
 /* ------------------------------------------------------------------------- */
 /* FileBrowserApp (ApplicationV2)                                            */
 /* ------------------------------------------------------------------------- */
@@ -296,6 +259,7 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._searchQuery = "";
     this._typeFilter = "all"; // "all" | "image" | "audio" | "video" | "other"
     this._pathEditMode = false;
+    this._pathBlurTimer = null;
 
     // Batch upload state (transient, zero cost when idle)
     this._uploading = false;
@@ -308,6 +272,7 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._audioSrc = "";
     this._audioLabel = "";
     this._audioPlaying = false;
+    this._audioPlaySeq = 0;
 
     // On-demand subfolder media scanner (session-only, cleared on close)
     this._scanSeq = 0;
@@ -393,6 +358,10 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   _onClose(options) {
+    if (this._pathBlurTimer) {
+      clearTimeout(this._pathBlurTimer);
+      this._pathBlurTimer = null;
+    }
     this._stopAudioPreview(true);
     this._uploadCancelRequested = true;
     this._scanCancelRequested = true;
@@ -611,7 +580,6 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const next = bookmarks.filter(b => b.id !== existing.id);
       await saveBookmarks(next);
       ui.notifications?.info(`Removed bookmark "${existing.label}".`);
-      this.render({ force: false });
       return;
     }
 
@@ -636,7 +604,6 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
         await saveBookmarks(bookmarks);
         ui.notifications?.info(`Bookmarked "${cleanLabel}".`);
       }
-      this.render({ force: false });
     }
   }
 
@@ -890,6 +857,7 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this._syncPlayingRowHighlight();
     });
     el.addEventListener("error", () => {
+      if (!this._audioSrc || !this.rendered) return;
       this._audioPlaying = false;
       this._syncAudioPlayerDom();
       this._syncPlayingRowHighlight();
@@ -901,9 +869,11 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   _toggleAudioPreview(rawPath, name) {
     const audio = this._ensureAudioElement();
+    const seq = ++this._audioPlaySeq;
     if (this._audioSrc === rawPath) {
       if (audio.paused) {
         audio.play().then(() => {
+          if (seq !== this._audioPlaySeq || this._audioSrc !== rawPath) return;
           this._audioPlaying = true;
           this._syncAudioPlayerDom();
           this._syncPlayingRowHighlight();
@@ -923,10 +893,12 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._audioLabel = name || getBasename(rawPath);
     audio.currentTime = 0;
     audio.play().then(() => {
+      if (seq !== this._audioPlaySeq || this._audioSrc !== rawPath) return;
       this._audioPlaying = true;
       this._syncAudioPlayerDom();
       this._syncPlayingRowHighlight();
     }).catch(() => {
+      if (seq !== this._audioPlaySeq) return;
       this._audioPlaying = false;
       this._syncAudioPlayerDom();
       this._syncPlayingRowHighlight();
@@ -934,6 +906,10 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   _stopAudioPreview(releaseElement = false) {
+    this._audioPlaySeq++;
+    this._audioSrc = "";
+    this._audioLabel = "";
+    this._audioPlaying = false;
     if (this._audioEl) {
       try {
         this._audioEl.pause();
@@ -946,9 +922,6 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
         this._audioEl = null;
       }
     }
-    this._audioSrc = "";
-    this._audioLabel = "";
-    this._audioPlaying = false;
     this._syncAudioPlayerDom();
     this._syncPlayingRowHighlight();
   }
@@ -1229,7 +1202,7 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
       };
     });
 
-    const activeBookmark = this._findBookmarkForLocation(this._source, this._target, this._bucket);
+    const isCurrentBookmarked = bookmarks.some(b => b.isActive);
     const bookmarkedDirSet = new Set(
       bookmarksRaw
         .filter(b => b.source === this._source && (b.source !== "s3" || b.bucket === this._bucket))
@@ -1264,10 +1237,7 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const counts = {
       folders: dirs.length,
-      files: files.length,
-      images: files.filter(f => f.isImage).length,
-      audio: files.filter(f => f.isAudio).length,
-      video: files.filter(f => f.isVideo).length
+      files: files.length
     };
 
     const currentLocationLabel = this._target
@@ -1345,13 +1315,11 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
       pathEditMode: this._pathEditMode,
       bookmarks,
       hasBookmarks: bookmarks.length > 0,
-      isCurrentBookmarked: Boolean(activeBookmark),
+      isCurrentBookmarked,
       isWritable,
-      viewMode: this._viewMode,
       isListView: this._viewMode === "list",
       isGridView: this._viewMode === "grid",
       searchQuery: this._searchQuery,
-      typeFilter: this._typeFilter,
       typePills,
       isLoading: this._isLoading,
       browseError: this._browseError,
@@ -1361,7 +1329,6 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
       counts,
       scan,
       uploading: this._uploading,
-      uploadProgress: this._uploadProgress,
       hasAudioPreview: Boolean(this._audioSrc),
       audioLabel: this._audioLabel,
       audioPlaying: this._audioPlaying
@@ -1448,7 +1415,8 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /* DOM Event Listeners (Strictly Scoped Inside .pf2e-fb-root)              */
   /* ----------------------------------------------------------------------- */
 
-  _onRender(_context, _options) {
+  _onRender(context, options) {
+    super._onRender?.(context, options);
     const root = this.element?.querySelector?.(".pf2e-fb-root");
     if (!root) return;
 
@@ -1504,7 +1472,9 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
         }
       });
       pathInput.addEventListener("blur", () => {
-        setTimeout(() => {
+        if (this._pathBlurTimer) clearTimeout(this._pathBlurTimer);
+        this._pathBlurTimer = setTimeout(() => {
+          this._pathBlurTimer = null;
           if (this._pathEditMode && this.rendered) {
             this._pathEditMode = false;
             this.render({ force: false });

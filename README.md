@@ -2,7 +2,7 @@
 
 A comprehensive suite of widgets, utilities, and UI enhancements designed to make running Pathfinder 2e games on Foundry VTT (v14) faster, smoother, and more intuitive for Game Masters.
 
-For detailed walkthroughs, configuration options, and technical guides, see the [Full Wiki & Utilities Reference Guide](file:///c:/Users/joshu/source/repos/Pf2eAwesomeGmUtilities/WIKI.md).
+For detailed walkthroughs, configuration options, and technical guides, see the [Full Wiki & Utilities Reference Guide](WIKI.md).
 
 ---
 
@@ -54,7 +54,7 @@ A publishing and styling toolkit integrated into Foundry's ProseMirror journal e
 
 ### 7. Performance Checker & Module Profiler (GM Only, Opt-In)
 An opt-in, strictly GM-only diagnostic suite (disabled by default for zero overhead, and never active on player clients) to help GMs pinpoint slow, memory-heavy, or error-prone modules in Foundry v14 + PF2e.
-- **Live Telemetry & Mini HUD:** Tracks real-time canvas FPS, frame times, 60-second FPS timeline, JS heap memory with leak trend monitoring, and main-thread freezes (>50ms) with LoAF script/layout/paint/hook/GC root-cause attribution, plus an optional compact floating HUD pill.
+- **Live Telemetry & Mini HUD:** Tracks real-time canvas FPS, frame times, 60-second FPS timeline, JS heap memory with leak trend monitoring, and main-thread freezes (configurable threshold, default 100ms) with LoAF script/layout/paint/hook/GC root-cause attribution, plus an optional compact floating HUD pill.
 - **Module Impact Leaderboard:** Ranks all active modules by runtime errors, hook CPU timings, LoAF freeze spikes, browser asset download weight/load time, and stored Settings/Document Flags size, with a quick button to open Manage Modules.
 - **Live & 10-Second Burst Hook Profiler:** Time Foundry hook callbacks on demand to catch exactly which hook and module spikes during token movement, sheet opens, or combat.
 - **PF2e World & Canvas Deep Audit:** Non-blocking background audit detecting PF2e chat log bloat, heavy scenes (walls/lights/tokens/dimensions), bloated PF2e actors (high item/rule element counts), WebGL texture cache, and oversized assets.
@@ -73,6 +73,12 @@ A lightweight, opt-in character roadmap planner and guided level-up assistant (d
 - **Guided 1-Click Level-Up & Sheet Auto-Prompt:** Reviews all planned choices for the next level (calling out any unplanned slots, boosts, skills, or formulas) and applies them natively—updating level, attribute boosts, INT bonus skill/language, skill increases, formulas, feats, and spells—and automatically prompts to apply saved planner choices if a player raises their level directly on the Character Sheet.
 - **Safe De-Level / Revert to Earlier Level:** Revert a character back to any lower level (e.g. Level 5 → Level 4, or multi-level respecs) while automatically snapshotting their applied boosts, slotted feats (including custom/homebrew items), tracked/over-cap skill increases, over-rank spells, and formulas into the Build Plan so they can tweak choices and re-apply cleanly later.
 
+### 10. PF2e Quick-Reference GM Screen
+An instant-access 7-tab PF2e Remaster GM Screen with live cross-tab search, customizable cards, Focus Level synchronization, Quick DC & Counteract calculators, Encounter XP budget builder, Condition popouts, and GM Core treasure/scaling tables.
+
+### 11. Quick File Browser & Batch Uploader (GM Only)
+A lightweight standalone GM file browser for inspecting, bookmarking, and uploading assets without opening a document sheet—featuring labeled folder bookmarks, drag-and-drop sequential batch uploading, subfolder creation, instant client-side filtering, lazy image thumbnails, inline audio/video preview, and an on-demand paced Subfolder Media Scanner to locate images, audio, and video inside deep folder trees.
+
 ---
 
 ## Quick Access & Keybindings
@@ -88,13 +94,15 @@ A lightweight, opt-in character roadmap planner and guided level-up assistant (d
 | AP Journal Editor & Styler | GM Utilities Layer | ProseMirror Editor Toolbar | Feather Icon on Toolbar |
 | PF2e Character Completeness Checker | GM Utilities Layer | Character Sheet Guides & Checklist Button | Macro / Control Button |
 | PF2e Level 1-20 Build Planner (Opt-In) | GM Utilities Layer (GM & Players, when enabled) | Character Sheet & Checker Button | Utilities Menu / Sheet Button |
+| PF2e Quick-Reference GM Screen | GM Utilities Layer | GM Utilities Palette | Shift + G |
+| Quick File Browser & Batch Uploader (GM Only) | GM Utilities Layer | GM Utilities Palette | Shift + F |
 | Performance Checker (GM Only, Opt-In) | GM Utilities Layer (GM only, when enabled) | None (Enable in Module Settings) | Shift + P (GM only, when enabled) |
 
 ---
 
 ## Documentation & Wiki
 
-For comprehensive usage guides, configuration settings, drag-and-drop workflows, macro setup, and developer API references, read the [Full Wiki & Reference Guide](file:///c:/Users/joshu/source/repos/Pf2eAwesomeGmUtilities/WIKI.md).
+For comprehensive usage guides, configuration settings, drag-and-drop workflows, macro setup, and developer API references, read the [Full Wiki & Reference Guide](WIKI.md).
 
 ---
 

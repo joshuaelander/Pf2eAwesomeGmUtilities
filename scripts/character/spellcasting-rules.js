@@ -12,7 +12,6 @@
  */
 
 import {
-  ABILITY_LABELS,
   CASTING_TYPE_LABELS,
   TRADITION_LABELS,
   VARIANT_RULES_MODULE_ID,
@@ -25,16 +24,6 @@ import {
   stripFeatDescriptionBody,
   unwrapStringValue
 } from "./pf2e-helpers.js";
-
-export {
-  ABILITY_LABELS,
-  CASTING_TYPE_LABELS,
-  TRADITION_LABELS,
-  VARIANT_RULES_MODULE_ID,
-  capitalize,
-  getItemSlug,
-  normalizeSlug
-};
 
 export const SPELLBOOK_CLASS_SLUGS = new Set(["wizard", "witch", "magus"]);
 export const SPELLBOOK_ARCHETYPE_SLUGS = new Set(["wizard", "witch", "magus", "hedge-mage"]);
@@ -237,7 +226,11 @@ function hasElementalistArchetype(feats, featSlugs, actor = null) {
       if (elemSelectionRe.test(str)) return true;
       if (str.startsWith("Compendium.") || str.startsWith("Item.")) {
         const idxHit = lookupCompendiumIndexEntrySync(str);
-        const resolved = String(idxHit?.entry?.name || (typeof fromUuidSync === "function" ? fromUuidSync(str)?.name : "") || "");
+        let syncedName = "";
+        if (!idxHit?.entry?.name && typeof fromUuidSync === "function") {
+          try { syncedName = fromUuidSync(str)?.name || ""; } catch { /* ignore malformed UUID */ }
+        }
+        const resolved = String(idxHit?.entry?.name || syncedName || "");
         if (resolved && elemSelectionRe.test(normalizeSlug(resolved))) return true;
       }
     }
@@ -1351,7 +1344,10 @@ function detectDynamicTradition(actor, hintKeywords = []) {
     if (directWord) return directWord[1];
     if (str.startsWith("Compendium.") || str.startsWith("Item.")) {
       const idxHit = lookupCompendiumIndexEntrySync(str);
-      const doc = typeof fromUuidSync === "function" ? fromUuidSync(str) : null;
+      let doc = null;
+      if (typeof fromUuidSync === "function") {
+        try { doc = fromUuidSync(str); } catch { /* ignore malformed UUID */ }
+      }
       const metaName = String(doc?.name || idxHit?.entry?.name || doc?.slug || "").toLowerCase();
       const nm = metaName.match(/\b(arcane|divine|occult|primal)\b/);
       if (nm) return nm[1];
@@ -1601,6 +1597,13 @@ export function detectExpectedSpellcastingSources(actor, level, dualInfo) {
   const sources = [];
   const feats = actor.itemTypes?.feat || [];
   const featSlugs = new Set(feats.map(getItemSlug));
+  const hasAnyFeatSlug = (slugList) => {
+    if (!Array.isArray(slugList) || slugList.length === 0) return false;
+    for (const s of slugList) {
+      if (featSlugs.has(normalizeSlug(s))) return true;
+    }
+    return false;
+  };
 
   const hasFlexibleCaster = featSlugs.has("flexible-spellcaster-dedication") || featSlugs.has("flexible-spellcaster");
   const hasWellspringMage = featSlugs.has("wellspring-mage-dedication") || featSlugs.has("wellspring-magic");
@@ -1636,7 +1639,7 @@ export function detectExpectedSpellcastingSources(actor, level, dualInfo) {
       ability = detectPsychicAbility(actor);
     }
 
-    const hasTenthFeat = actorHasFeatSlug(actor, def.extraTenthFeats || []);
+    const hasTenthFeat = hasAnyFeatSlug(def.extraTenthFeats);
 
     // Special case: Animist has TWO distinct spellcasting entries (Prepared Divine + Spontaneous Apparition)
     if (def.mode === "animist") {
@@ -2124,17 +2127,17 @@ export function detectExpectedSpellcastingSources(actor, level, dualInfo) {
   const hasExistingNonFocusCaster = sources.some(s => !s.isFocus && !s.isDivineFont);
 
   for (const [archKey, def] of Object.entries(ARCHETYPE_SPELLCASTING_DEFS)) {
-    const hasDedication = actorHasFeatSlug(actor, def.dedicationSlugs);
+    const hasDedication = hasAnyFeatSlug(def.dedicationSlugs);
     // Legacy `*-bounded-spellcasting` slugs are shared by Magus & Summoner archetypes: only count them when
     // that archetype's own dedication is present so a Magus Archetype never spawns a phantom Summoner entry.
     const isBoundedSibling = archKey === "magus" || archKey === "summoner";
     const ownBasicSlugs = isBoundedSibling ? def.basicSlugs.filter(s => !s.includes("-bounded-")) : def.basicSlugs;
     const ownExpertSlugs = isBoundedSibling ? def.expertSlugs.filter(s => !s.includes("-bounded-")) : def.expertSlugs;
     const ownMasterSlugs = isBoundedSibling ? def.masterSlugs.filter(s => !s.includes("-bounded-")) : def.masterSlugs;
-    const hasBasic = actorHasFeatSlug(actor, hasDedication ? def.basicSlugs : ownBasicSlugs);
-    const hasExpert = actorHasFeatSlug(actor, hasDedication ? def.expertSlugs : ownExpertSlugs);
-    const hasMaster = actorHasFeatSlug(actor, hasDedication ? def.masterSlugs : ownMasterSlugs);
-    const hasBreadth = actorHasFeatSlug(actor, def.breadthSlugs);
+    const hasBasic = hasAnyFeatSlug(hasDedication ? def.basicSlugs : ownBasicSlugs);
+    const hasExpert = hasAnyFeatSlug(hasDedication ? def.expertSlugs : ownExpertSlugs);
+    const hasMaster = hasAnyFeatSlug(hasDedication ? def.masterSlugs : ownMasterSlugs);
+    const hasBreadth = hasAnyFeatSlug(def.breadthSlugs);
 
     if (!hasDedication && !hasBasic && !hasExpert && !hasMaster) continue;
     detectedArchetypeKeys.add(archKey);
@@ -2205,8 +2208,8 @@ export function detectExpectedSpellcastingSources(actor, level, dualInfo) {
     }
 
     const isLegacyBounded = (archKey === "magus" || archKey === "summoner")
-      && actorHasFeatSlug(actor, ["basic-bounded-spellcasting", "expert-bounded-spellcasting", "master-bounded-spellcasting"])
-      && !actorHasFeatSlug(actor, [
+      && hasAnyFeatSlug(["basic-bounded-spellcasting", "expert-bounded-spellcasting", "master-bounded-spellcasting"])
+      && !hasAnyFeatSlug([
         `basic-${archKey}-spellcasting`,
         `expert-${archKey}-spellcasting`,
         `master-${archKey}-spellcasting`
@@ -2563,8 +2566,10 @@ function detectFocusSpellcastingSources(actor, level, dualInfo, primarySlug, fea
   // 5. Druid: Order Spells (Order Explorer does NOT grant an extra order spell until Order Magic is taken)
   matchFeats([
     "order-spells", "druidic-order", "order-explorer", "storm-born", "primal-focus", "primal-wellspring",
-    "order-magic", "advanced-elemental-spell", "untamed-form", "wild-shape",
-    "wind-caller", "storm-lord", "primal-summons", "impaling-briars", "healing-sprout"
+    "untamed-form", "wild-shape"
+  ]);
+  const druidExtraOrderMatches = matchFeats([
+    "order-magic", "advanced-elemental-spell", "wind-caller", "storm-lord", "primal-summons", "impaling-briars", "healing-sprout"
   ]);
   for (const f of feats) {
     const s = getItemSlug(f);
@@ -2574,9 +2579,7 @@ function detectFocusSpellcastingSources(actor, level, dualInfo, primarySlug, fea
     }
   }
   if (hasClassOrDual("druid") || featSlugs.has("order-spells")) {
-    const extraOrder = matchFeats([
-      "order-magic", "advanced-elemental-spell", "wind-caller", "storm-lord", "primal-summons", "impaling-briars", "healing-sprout"
-    ]).length;
+    const extraOrder = druidExtraOrderMatches.length;
     // Untamed Form / Wild Shape grants an extra focus spell if taken via Order Explorer by a non-Untamed/Wild primary Druid
     const orderExplorerIds = new Set(feats.filter(f => getItemSlug(f) === "order-explorer").map(f => f.id));
     const hasPrimaryUntamed = feats.some(f => {
@@ -3966,15 +3969,17 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
 
   const actorQualifiers = extractActorQualifiers(actor);
   const autoKeySet = new Set();
+  const autoUuidSet = new Set();
 
   const pushAutoSpell = (rec) => {
     if (!rec || !rec.targetSourceKey) return;
-    const idPart = rec.uuid
-      ? rec.uuid.toLowerCase()
-      : (rec.domainSlug ? `domain:${rec.domainSlug}:${rec.domainTier}` : normalizeSlug(rec.name));
+    const lowerUuid = rec.uuid ? rec.uuid.toLowerCase() : "";
+    const idPart = lowerUuid
+      || (rec.domainSlug ? `domain:${rec.domainSlug}:${rec.domainTier}` : normalizeSlug(rec.name));
     const key = `${rec.targetSourceKey}|${idPart}`;
     if (autoKeySet.has(key)) return;
     autoKeySet.add(key);
+    if (lowerUuid) autoUuidSet.add(lowerUuid);
     autoSpells.push(rec);
   };
 
@@ -5411,7 +5416,7 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
           resolvedViaOrderMagic++;
           continue;
         }
-        const omQuals = extractActorQualifiers(actor, om);
+        const omQuals = extractActorQualifiers(null, om);
         const targetOrder = exploredOrders.find(eo => {
           if (matchedExploredIds.has(eo.id)) return false;
           const eoSlug = getItemSlug(eo);
@@ -5561,7 +5566,7 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
     if (GENERIC_FOCUS_NEGATION_RE.test(desc)) continue;
     const fRefs = parseDirectFeatSpells(f, extractActorQualifiers(actor, f));
     if (fRefs.auto.length === 0 && !fRefs.choice) continue;
-    const alreadyCovered = fRefs.auto.some(r => Array.from(autoKeySet).some(k => k.endsWith(`|${r.uuid.toLowerCase()}`)));
+    const alreadyCovered = fRefs.auto.some(r => autoUuidSet.has(r.uuid.toLowerCase()));
     if (alreadyCovered) continue;
 
     const targetKey = `focus:feat:${slug}`;
@@ -5580,7 +5585,7 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
         });
       }
     } else if (fRefs.choice?.length > 0) {
-      const choiceAlreadyInAuto = fRefs.choice.some(opt => Array.from(autoKeySet).some(k => k.endsWith(`|${opt.uuid.toLowerCase()}`)));
+      const choiceAlreadyInAuto = fRefs.choice.some(opt => autoUuidSet.has(opt.uuid.toLowerCase()));
       const genericId = `${targetKey}:choice`;
       const choiceAlreadyInGroup = choiceGroups.some(g =>
         g.isFocus

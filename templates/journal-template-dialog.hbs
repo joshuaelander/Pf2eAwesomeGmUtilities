@@ -19,7 +19,7 @@
     <div class="pf2e-jd-left-pane">
       
       <!-- TAB 1: TEMPLATES LIST -->
-      <div class="pf2e-jd-tab-view {{#if (eq activeTab 'templates')}}active{{else}}hidden{{/if}}" data-view="templates">
+      <div class="pf2e-jd-tab-view {{#if (eq activeTab 'templates')}}active{{else}}hidden{{/if}}">
         <div class="pf2e-jd-filter-bar">
           <div class="pf2e-jd-pill-group">
             <button type="button" class="pf2e-jd-pill {{#if (eq templateCategory 'all')}}active{{/if}}" data-category="all">All</button>
@@ -44,7 +44,7 @@
       </div>
 
       <!-- TAB 2: ENTITIES LIST -->
-      <div class="pf2e-jd-tab-view {{#if (eq activeTab 'entities')}}active{{else}}hidden{{/if}}" data-view="entities">
+      <div class="pf2e-jd-tab-view {{#if (eq activeTab 'entities')}}active{{else}}hidden{{/if}}">
         <div class="pf2e-jd-filter-bar">
           <input type="text" class="pf2e-jd-search-input" placeholder="Search Actors, Scenes, Items..." value="{{entityQuery}}">
           <div class="pf2e-jd-pill-group">
@@ -77,7 +77,7 @@
       </div>
 
       <!-- TAB 3: SKILL CHECKS FORM -->
-      <div class="pf2e-jd-tab-view {{#if (eq activeTab 'checks')}}active{{else}}hidden{{/if}}" data-view="checks">
+      <div class="pf2e-jd-tab-view {{#if (eq activeTab 'checks')}}active{{else}}hidden{{/if}}">
         <div style="padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto;">
           <div class="pf2e-jd-field">
             <label>Check Type / Skill</label>

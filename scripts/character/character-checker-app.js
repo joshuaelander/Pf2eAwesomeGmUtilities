@@ -11,6 +11,7 @@
  */
 
 import { MODULE_ID } from "../constants.js";
+import { NON_BUILD_ITEM_TYPES, isCombatOnlyActorUpdate } from "./pf2e-helpers.js";
 import {
   ABILITY_LABELS,
   CASTING_TYPE_LABELS,
@@ -392,8 +393,6 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
           canEditActor
           && !g.complete
           && (g.emptyLevels?.length || 0) > 0
-          && g.id !== "classfeature"
-          && g.id !== "ancestryfeature"
         );
         return {
           ...g,
@@ -437,11 +436,18 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
 
   _bindReactiveHooks() {
     if (this._hookIds.length > 0) return;
-    const onActorChange = (actor) => {
-      if (actor?.type === "character") this._scheduleRefresh();
+    const onActorChange = (actor, changes) => {
+      if (actor?.type !== "character") return;
+      if (!game.user?.isGM && !actor.isOwner) return;
+      if (isCombatOnlyActorUpdate(changes)) return;
+      this._scheduleRefresh();
     };
     const onItemChange = (item) => {
-      if (item?.parent?.type === "character") this._scheduleRefresh();
+      const parent = item?.parent;
+      if (parent?.type !== "character") return;
+      if (!game.user?.isGM && !parent.isOwner) return;
+      if (NON_BUILD_ITEM_TYPES.has(item.type)) return;
+      this._scheduleRefresh();
     };
     this._hookIds.push(
       { hook: "updateActor", id: Hooks.on("updateActor", onActorChange) },
@@ -466,6 +472,10 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
 
   _onRender(context, options) {
     super._onRender?.(context, options);
+    if (this._refreshTimer) {
+      clearTimeout(this._refreshTimer);
+      this._refreshTimer = null;
+    }
     const root = this.element;
     if (!root) return;
 
@@ -917,7 +927,11 @@ const expandedFormulaGuideActors = new Set();
  * @param {(actor: Actor) => void} onOpenCheckerForActor
  * @param {(actor: Actor) => void} [onOpenLevelPlannerForActor]
  */
+let _sheetCheckerRegistered = false;
+
 export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, onOpenLevelPlannerForActor = null) {
+  if (_sheetCheckerRegistered) return;
+  _sheetCheckerRegistered = true;
   Hooks.on("renderCharacterSheetPF2e", (sheet, html) => {
     const guidesEnabled = isSheetGuidesEnabled();
     const plannerEnabled = isLevelPlannerEnabled() && typeof onOpenLevelPlannerForActor === "function";
