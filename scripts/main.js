@@ -64,7 +64,8 @@ import {
   COMBAT_DOCK_ENABLE_SETTING,
   COMBAT_DOCK_NEAR_DEATH_SETTING,
   COMBAT_DOCK_ACTIVE_SCALE_SETTING,
-  COMBAT_DOCK_ACTIVE_POS_SETTING
+  COMBAT_DOCK_ACTIVE_POS_SETTING,
+  COMBAT_DOCK_ACTIVE_BORDER_SETTING
 } from "./tools/combat-dock.js";
 import { isUserGM, resolveHtmlRoot } from "./utils.js";
 
@@ -619,6 +620,19 @@ function registerSettings() {
     }
   });
 
+  // Combat Tracker Dock: Optional Active Turn Yellow Border Highlight (Default OFF -> clean TURN badge only)
+  game.settings.register(MODULE_ID, COMBAT_DOCK_ACTIVE_BORDER_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActiveBorder.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActiveBorder.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: false,
+    onChange: () => {
+      if (combatDockController.isEnabled()) combatDockController.sync();
+    }
+  });
+
   // Level 1-20 Build Planner & Guided Level-Up (Opt-In World Setting, Default OFF)
   game.settings.register(MODULE_ID, "enableLevelPlanner", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Name"),
@@ -696,6 +710,7 @@ function injectSettingsSectionHeaders(html) {
         COMBAT_DOCK_ENABLE_SETTING,
         COMBAT_DOCK_ACTIVE_SCALE_SETTING,
         COMBAT_DOCK_ACTIVE_POS_SETTING,
+        COMBAT_DOCK_ACTIVE_BORDER_SETTING,
         COMBAT_DOCK_NEAR_DEATH_SETTING
       ]
     },

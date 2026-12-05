@@ -1,6 +1,6 @@
 {{#if hasCombat}}
 <div class="pf2e-cd-shell">
-  <div class="pf2e-cd-dock {{#if collapsed}}is-collapsed{{/if}} {{#if isDense}}is-dense{{/if}} {{activeScaleClass}} {{activePosClass}}">
+  <div class="pf2e-cd-dock {{#if collapsed}}is-collapsed{{/if}} {{#if isDense}}is-dense{{/if}} {{#if hasActiveBorder}}has-active-border{{/if}} {{activeScaleClass}} {{activePosClass}}">
 
     {{#if collapsed}}
       {{!-- Ultra-Compact Collapsed Pill --}}
@@ -111,6 +111,8 @@
                 {{#if this.isActive}}
                   <span class="pf2e-cd-turn-pill">{{localize "PF2E_AWESOME_GM.CombatDock.ActiveTurnBadge"}}</span>
                 {{/if}}
+
+                <span class="pf2e-cd-target-pill">{{localize "PF2E_AWESOME_GM.CombatDock.TargetBadge"}}</span>
 
                 {{#if this.isDelayed}}
                   <span class="pf2e-cd-delayed-badge" title="{{localize "PF2E_AWESOME_GM.CombatDock.DelayingLabel"}}">

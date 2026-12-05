@@ -447,6 +447,11 @@
 
 /* Active Turn Highlight — Scale Presets (normal / large / xlarge) */
 .pf2e-cd-card.is-active {
+  border-color: var(--pf2e-gm-border-bright);
+  box-shadow: var(--pf2e-gm-shadow-card);
+}
+
+.pf2e-cd-dock.has-active-border .pf2e-cd-card.is-active {
   border: 2px solid var(--pf2e-gm-yellow-bright);
   box-shadow: 0 0 14px rgba(var(--pf2e-gm-yellow-rgb), 0.65);
 }
@@ -489,10 +494,6 @@
 
 .pf2e-cd-card:hover {
   border-color: var(--pf2e-gm-border-bright);
-}
-
-.pf2e-cd-card.is-targeted {
-  box-shadow: inset 0 0 0 2px var(--pf2e-gm-purple-bright), 0 0 8px rgba(var(--pf2e-gm-purple-rgb), 0.5);
 }
 
 .pf2e-cd-card.is-hidden-combatant {
@@ -538,6 +539,36 @@
   z-index: 4;
   pointer-events: none;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+/* Red TARGET Pill Badge (replaces purple card glow) */
+.pf2e-cd-target-pill {
+  display: none;
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--pf2e-gm-danger-btn-bg);
+  border: 1px solid rgba(var(--pf2e-gm-cream-rgb), 0.45);
+  color: var(--pf2e-gm-text-white);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  z-index: 4;
+  pointer-events: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+.pf2e-cd-card.is-targeted .pf2e-cd-target-pill {
+  display: inline-block;
+}
+
+.pf2e-cd-card.is-active.is-targeted .pf2e-cd-target-pill {
+  top: 17px;
 }
 
 /* Delayed Badge on Card */

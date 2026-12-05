@@ -274,6 +274,7 @@
       "NoActiveTurn": "No active turn",
       "CombatNotStarted": "Combat not started",
       "ActiveTurnBadge": "Turn",
+      "TargetBadge": "Target",
       "DelayTooltip": "Delay current turn until later in the round",
       "DelayingLabel": "Delaying Turn",
       "DelayedTrayLabel": "Delayed:",
@@ -373,6 +374,10 @@
         "Hint": "Choose whether the active combatant appears on the left side (leading into upcoming turns) or centered in the carousel with previous turns on the left and upcoming turns on the right.",
         "Left": "Left Side (Active Turn First)",
         "Center": "Centered (Carousel Style)"
+      },
+      "CombatDockActiveBorder": {
+        "Name": "Combat Dock: Yellow Border on Active Turn",
+        "Hint": "Adds a yellow border and glow around the active combatant's card. Disable to rely cleanly on the enlarged card and TURN badge."
       }
     }
   }

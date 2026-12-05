@@ -27,6 +27,7 @@ export const COMBAT_DOCK_ENABLE_SETTING = "enableCombatDock";
 export const COMBAT_DOCK_NEAR_DEATH_SETTING = "combatDockNearDeathTint";
 export const COMBAT_DOCK_ACTIVE_SCALE_SETTING = "combatDockActiveScale";
 export const COMBAT_DOCK_ACTIVE_POS_SETTING = "combatDockActivePosition";
+export const COMBAT_DOCK_ACTIVE_BORDER_SETTING = "combatDockActiveBorder";
 
 const DELAY_FLAG_KEY = "combatDockDelayed";
 
@@ -302,6 +303,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const nearDeathTint = this.controller.isNearDeathTintEnabled();
     const activeScale = this.controller.getActiveScale();
     const activePos = this.controller.getActivePosition();
+    const hasActiveBorder = this.controller.isActiveBorderEnabled();
 
     this._cardDataById.clear();
 
@@ -501,6 +503,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       isDense: visibleCombatantCount >= 10,
       activeScaleClass: `active-scale-${activeScale}`,
       activePosClass: `active-pos-${activePos}`,
+      hasActiveBorder,
       visibleCombatantCount,
       activeName,
       playerCanEndTurn,
@@ -1119,6 +1122,15 @@ class CombatDockController {
       if (val === "left" || val === "center") return val;
     } catch { /* ignore */ }
     return "left";
+  }
+
+  isActiveBorderEnabled() {
+    try {
+      if (!game?.settings?.settings?.has?.(`${MODULE_ID}.${COMBAT_DOCK_ACTIVE_BORDER_SETTING}`)) return false;
+      return Boolean(game.settings.get(MODULE_ID, COMBAT_DOCK_ACTIVE_BORDER_SETTING));
+    } catch {
+      return false;
+    }
   }
 
   onReady() {
