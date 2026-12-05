@@ -8,6 +8,9 @@
  *    actor/item/target hooks attach ONLY while a combat encounter is active)
  *  - Pinned, never-cut-off GM/Player combat controls clamped safely between Foundry's
  *    left Scene Controls rail and right Sidebar, with a bounded auto-centering portrait strip
+ *  - Configurable Active Turn Size (`normal` | `large` | `xlarge`) and Position (`left` | `center`)
+ *  - PF2e Delay & Rejoin workflow (`Delay` marks combatant + advances turn; `Rejoin Now` or
+ *    `Slot After...` recalculates initiative cleanly right after the chosen combatant)
  *  - Surgical per-card HP/target DOM patches (avoids full re-renders on damage ticks)
  *  - Token-accurate player visibility (matches `displayBars`, `displayName`, PF2e
  *    `playersCanSeeName`, Observer permissions, and hides hidden combatants from players)
@@ -15,13 +18,17 @@
  *  - Single shared hover stat/condition tooltip card (PF2e HP, AC, Speed, Perception & Conditions)
  */
 
-import { MODULE_ID } from "../constants.js";
+import { MODULE_ID, SOCKET_EVENT } from "../constants.js";
 import { escapeHtml } from "../utils.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 export const COMBAT_DOCK_ENABLE_SETTING = "enableCombatDock";
 export const COMBAT_DOCK_NEAR_DEATH_SETTING = "combatDockNearDeathTint";
+export const COMBAT_DOCK_ACTIVE_SCALE_SETTING = "combatDockActiveScale";
+export const COMBAT_DOCK_ACTIVE_POS_SETTING = "combatDockActivePosition";
+
+const DELAY_FLAG_KEY = "combatDockDelayed";
 
 /**
  * Ensures `styles/combat-dock.css` is present in `document.head` even if the user
@@ -62,9 +69,6 @@ function canUserObserveActor(actor) {
   }
 }
 
-/**
- * Matches Foundry Token `displayBars` behavior so enemy HP bars stay hidden if their token hides them.
- */
 function canUserSeeHpBar(combatant, actor, tokenDoc, isGM, isObserver) {
   if (isGM) return true;
   if (!actor) return false;
@@ -79,9 +83,6 @@ function canUserSeeHpBar(combatant, actor, tokenDoc, isGM, isObserver) {
   return Boolean(actor.isOwner);
 }
 
-/**
- * Matches Foundry Token `displayName` + PF2e's native `playersCanSeeName` metagame setting.
- */
 function getVisibleCombatantName(combatant, actor, tokenDoc, isGM, isObserver) {
   const rawName = combatant.name || tokenDoc?.name || actor?.name || "Combatant";
   if (isGM || isObserver) return rawName;
@@ -107,6 +108,10 @@ function getDispositionClass(tokenDoc, actor) {
   return "is-neutral";
 }
 
+function isCombatantDelayed(combatant) {
+  return Boolean(combatant?.flags?.[MODULE_ID]?.[DELAY_FLAG_KEY]);
+}
+
 function readActorHp(actor) {
   const hp = actor?.system?.attributes?.hp;
   if (!hp || typeof hp.max !== "number" || hp.max <= 0) {
@@ -126,7 +131,6 @@ function readActorConditions(actor, isGM, isObserver) {
   const list = [];
   const seen = new Set();
 
-  // 1. Active PF2e Conditions
   const activeConds = Array.isArray(actor.conditions?.active)
     ? actor.conditions.active
     : (actor.itemTypes?.condition || []).filter(c => c.active !== false);
@@ -146,7 +150,6 @@ function readActorConditions(actor, isGM, isObserver) {
     });
   }
 
-  // 2. Visible PF2e Effects (respecting unidentified & tokenIcon visibility for non-GMs)
   for (const eff of actor.itemTypes?.effect || []) {
     if (!eff || eff.isExpired) continue;
     if (eff.system?.tokenIcon?.show === false) continue;
@@ -188,6 +191,42 @@ function isTokenTargetedByUser(combatant) {
   return game.user.targets.has(tokenObj);
 }
 
+/**
+ * Computes a clean numeric initiative strictly after `afterCombatant` and before the next
+ * combatant in `combat.turns` (ignoring the moving `delayedCombatant` itself).
+ */
+function computeInitiativeAfter(combat, delayedId, afterId) {
+  const turns = (combat?.turns || []).filter(c => c.id !== delayedId);
+  const idx = turns.findIndex(c => c.id === afterId);
+  if (idx < 0) return null;
+
+  const afterC = turns[idx];
+  const nextC = idx + 1 < turns.length ? turns[idx + 1] : null;
+  const afterInit = Number(afterC.initiative);
+  if (!Number.isFinite(afterInit)) return 0;
+
+  if (!nextC || nextC.initiative == null || !Number.isFinite(Number(nextC.initiative))) {
+    // Bottom of the round: pick a clean lower integer
+    const below = Math.floor(afterInit) - 1;
+    return below < afterInit ? below : Number((afterInit - 1).toFixed(2));
+  }
+
+  const nextInit = Number(nextC.initiative);
+  if (afterInit > nextInit) {
+    // Prefer a clean integer strictly between nextInit and afterInit when available
+    const candidateInt = Math.floor(afterInit - 0.0001);
+    if (candidateInt > nextInit && candidateInt < afterInit) {
+      return candidateInt;
+    }
+    const mid = Number(((afterInit + nextInit) / 2).toFixed(2));
+    if (mid > nextInit && mid < afterInit) return mid;
+    return Number((afterInit - 0.01).toFixed(2));
+  }
+
+  // Tied initiative: place right below
+  return Number((afterInit - 0.01).toFixed(2));
+}
+
 /* ------------------------------------------------------------------------- */
 /* Frameless Top-Center Combat Tracker Dock Application                      */
 /* ------------------------------------------------------------------------- */
@@ -201,6 +240,8 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._hoverTimer = null;
     this._hoveredCardId = null;
     this._hoveredToken = null;
+    this._openRejoinMenuId = null;
+    this._onOutsideRejoinClick = null;
     this._onResizeBound = foundry.utils.debounce(() => this._updateSafeBounds(), 120);
     this._resizeBound = false;
   }
@@ -243,6 +284,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async close(options = {}) {
     this._clearHoverState();
+    this._closeRejoinMenu();
     if (this._resizeBound) {
       window.removeEventListener("resize", this._onResizeBound);
       this._resizeBound = false;
@@ -258,11 +300,21 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const combat = game.combat;
     const isGM = Boolean(game.user?.isGM);
     const nearDeathTint = this.controller.isNearDeathTintEnabled();
+    const activeScale = this.controller.getActiveScale();
+    const activePos = this.controller.getActivePosition();
 
     this._cardDataById.clear();
 
     if (!combat) {
-      return { hasCombat: false, isGM, collapsed: this._collapsed, entries: [] };
+      return {
+        hasCombat: false,
+        isGM,
+        collapsed: this._collapsed,
+        activeScaleClass: `active-scale-${activeScale}`,
+        activePosClass: `active-pos-${activePos}`,
+        entries: [],
+        delayedList: []
+      };
     }
 
     const turns = Array.isArray(combat.turns) ? combat.turns : [];
@@ -271,17 +323,38 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const activeTurnIdx = started && typeof combat.turn === "number" ? combat.turn : -1;
     const activeCombatant = started ? combat.combatant : null;
 
-    // Build ordered list: when combat has started, lead with active turn -> remaining round ->
-    // Next Round divider -> wrapped earlier turns so active & upcoming turns are always first.
+    // Build ordered carousel list (each combatant appears exactly once):
+    // - "left" mode:   [Active] [Upcoming ...] | R(N+1) | [Earlier ...]
+    // - "center" mode: [Earlier ...] [Active] [Upcoming ...] with accurate Round boundary divider
     const rawOrdered = [];
     if (started && activeTurnIdx >= 0 && turns.length > 0) {
-      for (let i = activeTurnIdx; i < turns.length; i++) {
-        rawOrdered.push({ kind: "combatant", combatant: turns[i], isActive: i === activeTurnIdx });
-      }
-      if (activeTurnIdx > 0) {
-        rawOrdered.push({ kind: "divider", nextRound: round + 1 });
-        for (let i = 0; i < activeTurnIdx; i++) {
-          rawOrdered.push({ kind: "combatant", combatant: turns[i], isActive: false });
+      if (activePos === "center" && turns.length > 1) {
+        const n = turns.length;
+        const beforeCount = Math.floor((n - 1) / 2);
+        const startIdx = (activeTurnIdx - beforeCount + n) % n;
+
+        for (let offset = 0; offset < n; offset++) {
+          const idx = (startIdx + offset) % n;
+          if (offset > 0 && idx === 0) {
+            // Crossing from end of a round (n-1) to index 0 marks a round boundary
+            const dividerRound = offset <= beforeCount ? round : round + 1;
+            rawOrdered.push({ kind: "divider", nextRound: dividerRound });
+          }
+          rawOrdered.push({
+            kind: "combatant",
+            combatant: turns[idx],
+            isActive: idx === activeTurnIdx
+          });
+        }
+      } else {
+        for (let i = activeTurnIdx; i < turns.length; i++) {
+          rawOrdered.push({ kind: "combatant", combatant: turns[i], isActive: i === activeTurnIdx });
+        }
+        if (activeTurnIdx > 0) {
+          rawOrdered.push({ kind: "divider", nextRound: round + 1 });
+          for (let i = 0; i < activeTurnIdx; i++) {
+            rawOrdered.push({ kind: "combatant", combatant: turns[i], isActive: false });
+          }
         }
       }
     } else {
@@ -291,6 +364,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     const entries = [];
+    const delayedList = [];
     let visibleCombatantCount = 0;
 
     for (const item of rawOrdered) {
@@ -305,7 +379,6 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const actor = c.actor || null;
       const isHidden = Boolean(c.hidden || tokenDoc?.hidden);
 
-      // Players never see hidden combatants
       if (!isGM && isHidden) continue;
 
       visibleCombatantCount++;
@@ -317,6 +390,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const hp = readActorHp(actor);
       const isDefeated = Boolean(c.isDefeated || actor?.isDead);
       const isNearDeath = Boolean(nearDeathTint && !isDefeated && hp.isNearDeath);
+      const isDelayed = isCombatantDelayed(c);
       const dispositionClass = getDispositionClass(tokenDoc, actor);
       const allConditions = readActorConditions(actor, isGM, isObserver);
       const visibleConditions = allConditions.slice(0, 4);
@@ -338,6 +412,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
         isHidden,
         isDefeated,
         isNearDeath,
+        isDelayed,
         isOwner,
         isTargeted,
         dispositionClass,
@@ -356,7 +431,6 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
         conditions: visibleConditions,
         extraConditionCount,
         hasExtraConditions: extraConditionCount > 0,
-        // Tooltip data cached in memory (single shared tooltip element in DOM)
         _tooltip: {
           name,
           initDisplay,
@@ -365,19 +439,28 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
           hp,
           isDefeated,
           isNearDeath,
+          isDelayed,
           stats: showNumericStats ? readActorTooltipStats(actor) : null,
           conditions: allConditions
         }
       };
 
+      if (isDelayed && started && !isDefeated) {
+        delayedList.push({
+          id: c.id,
+          name,
+          img,
+          canControl: isOwner
+        });
+      }
+
       this._cardDataById.set(c.id, entry);
       entries.push(entry);
     }
 
-    // Remove trailing divider if all wrapped turns were hidden from a player
-    if (entries.length > 0 && entries[entries.length - 1].isDivider) {
-      entries.pop();
-    }
+    // Strip any leading/trailing round divider left over after filtering hidden combatants for players
+    while (entries.length > 0 && entries[0].isDivider) entries.shift();
+    while (entries.length > 0 && entries[entries.length - 1].isDivider) entries.pop();
 
     const activeTokenDoc = activeCombatant?.token || null;
     const activeActor = activeCombatant?.actor || null;
@@ -396,6 +479,13 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       && !activeCombatant.hidden
     );
 
+    const canDelayActive = Boolean(
+      started
+      && activeCombatant
+      && turns.length > 1
+      && (isGM || (activeActor?.isOwner && !activeCombatant.hidden))
+    );
+
     const hasUnrolledNpcs = isGM && turns.some(c =>
       c.initiative == null && c.actor && c.actor.type !== "character" && !c.actor.hasPlayerOwner
     );
@@ -409,9 +499,14 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       roundLabel: started ? `Rd ${round}` : "Prep",
       collapsed: this._collapsed,
       isDense: visibleCombatantCount >= 10,
+      activeScaleClass: `active-scale-${activeScale}`,
+      activePosClass: `active-pos-${activePos}`,
       visibleCombatantCount,
       activeName,
       playerCanEndTurn,
+      canDelayActive,
+      hasDelayed: delayedList.length > 0,
+      delayedList,
       hasUnrolledNpcs,
       hasUnrolledAny,
       entries
@@ -428,7 +523,6 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const vw = window.innerWidth || 1280;
 
-    // Measure Foundry left controls rail
     let safeLeft = 112;
     const controlsEl = document.querySelector("#scene-controls, #controls");
     if (controlsEl) {
@@ -438,7 +532,6 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       }
     }
 
-    // Measure Foundry right sidebar
     let safeRight = vw - 332;
     const sidebarEl = document.querySelector("#sidebar");
     if (sidebarEl) {
@@ -448,7 +541,6 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       }
     }
 
-    // Measure Foundry top scene navigation bar so we sit cleanly below it
     let safeTop = 10;
     const navEl = document.querySelector("#scene-navigation, #navigation");
     if (navEl) {
@@ -483,6 +575,20 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const overflows = track.scrollWidth > track.clientWidth + 4;
     leftBtn.classList.toggle("is-visible", overflows && track.scrollLeft > 2);
     rightBtn.classList.toggle("is-visible", overflows && (track.scrollLeft + track.clientWidth) < (track.scrollWidth - 2));
+  }
+
+  _scrollActiveIntoView() {
+    const track = this.element?.querySelector(".pf2e-cd-track");
+    const activeCard = track?.querySelector(".pf2e-cd-card.is-active");
+    if (!track || !activeCard) return;
+
+    if (this.controller.getActivePosition() === "center") {
+      const targetLeft = activeCard.offsetLeft - (track.clientWidth / 2) + (activeCard.offsetWidth / 2);
+      track.scrollLeft = Math.max(0, Math.round(targetLeft));
+    } else {
+      track.scrollLeft = Math.max(0, activeCard.offsetLeft - 8);
+    }
+    this._syncOverflowArrows();
   }
 
   /* ----------------------------------------------------------------------- */
@@ -560,6 +666,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!root) return;
 
     this._clearHoverState();
+    this._closeRejoinMenu();
     this._updateSafeBounds();
 
     if (!this._resizeBound) {
@@ -567,18 +674,12 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this._resizeBound = true;
     }
 
-    const dock = root.querySelector(".pf2e-cd-dock");
-    if (!dock) return;
+    const shell = root.querySelector(".pf2e-cd-shell");
+    if (!shell) return;
 
-    const track = dock.querySelector(".pf2e-cd-track");
+    const track = shell.querySelector(".pf2e-cd-track");
     if (track) {
-      // Keep the active turn scrolled cleanly into view (left-anchored in rotated view)
-      const activeCard = track.querySelector(".pf2e-cd-card.is-active");
-      if (activeCard) {
-        track.scrollLeft = Math.max(0, activeCard.offsetLeft - 8);
-      }
-      this._syncOverflowArrows();
-
+      this._scrollActiveIntoView();
       track.addEventListener("scroll", () => this._syncOverflowArrows(), { passive: true });
       track.addEventListener("wheel", (e) => {
         if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
@@ -588,7 +689,6 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
         }
       }, { passive: false });
 
-      // Single delegated hover listener for canvas highlight + shared stat tooltip
       track.addEventListener("pointerover", (e) => {
         const card = e.target.closest(".pf2e-cd-card[data-combatant-id]");
         if (!card || card.dataset.combatantId === this._hoveredCardId) return;
@@ -602,8 +702,8 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       });
     }
 
-    // Delegated click actions for pinned controls & combatant cards
-    dock.addEventListener("click", async (e) => {
+    // Single delegated click listener covering dock controls, cards, and Delayed tray
+    shell.addEventListener("click", async (e) => {
       const actionBtn = e.target.closest("[data-cd-action]");
       if (actionBtn) {
         e.preventDefault();
@@ -619,8 +719,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       }
     });
 
-    // Double-click card -> open actor sheet (if GM or observer/owner)
-    dock.addEventListener("dblclick", (e) => {
+    shell.addEventListener("dblclick", (e) => {
       if (e.target.closest("[data-cd-action]")) return;
       const card = e.target.closest(".pf2e-cd-card[data-combatant-id]");
       if (!card) return;
@@ -631,8 +730,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       }
     });
 
-    // Right-click card -> quick target toggle (Shift+Right-Click keeps existing targets)
-    dock.addEventListener("contextmenu", (e) => {
+    shell.addEventListener("contextmenu", (e) => {
       const card = e.target.closest(".pf2e-cd-card[data-combatant-id]");
       if (!card) return;
       e.preventDefault();
@@ -682,6 +780,36 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
         if (isGM && combat?.started) await combat.previousRound();
         break;
       }
+      case "delay-active": {
+        if (combat?.started && combat.combatant) {
+          await this.controller.delayCombatant(combat.combatant.id);
+        }
+        break;
+      }
+      case "rejoin-now": {
+        const cId = btn.dataset.combatantId;
+        if (cId) await this.controller.rejoinCombatantNow(cId);
+        break;
+      }
+      case "open-rejoin-menu": {
+        const cId = btn.dataset.combatantId;
+        if (cId) this._toggleRejoinAfterMenu(cId, btn);
+        break;
+      }
+      case "rejoin-after-target": {
+        const delayedId = btn.dataset.combatantId;
+        const afterId = btn.dataset.afterId;
+        this._closeRejoinMenu();
+        if (delayedId && afterId) {
+          await this.controller.rejoinCombatantAfter(delayedId, afterId, { activateImmediately: false });
+        }
+        break;
+      }
+      case "cancel-delay": {
+        const cId = btn.dataset.combatantId;
+        if (cId) await this.controller.cancelDelay(cId);
+        break;
+      }
       case "roll-npc": {
         if (isGM && combat) await combat.rollNPC();
         break;
@@ -724,6 +852,75 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
   }
 
+  /* ----------------------------------------------------------------------- */
+  /* "Rejoin After..." Compact Picker Menu                                   */
+  /* ----------------------------------------------------------------------- */
+
+  _closeRejoinMenu() {
+    this._openRejoinMenuId = null;
+    const menu = this.element?.querySelector(".pf2e-cd-rejoin-menu");
+    if (menu) {
+      menu.classList.add("is-hidden");
+      menu.innerHTML = "";
+    }
+    if (this._onOutsideRejoinClick) {
+      document.removeEventListener("pointerdown", this._onOutsideRejoinClick, true);
+      this._onOutsideRejoinClick = null;
+    }
+  }
+
+  _toggleRejoinAfterMenu(delayedId, anchorBtn) {
+    const menu = this.element?.querySelector(".pf2e-cd-rejoin-menu");
+    if (!menu) return;
+    if (this._openRejoinMenuId === delayedId) {
+      this._closeRejoinMenu();
+      return;
+    }
+
+    const combat = game.combat;
+    if (!combat) return;
+    const isGM = Boolean(game.user?.isGM);
+
+    const targets = (combat.turns || []).filter(c => {
+      if (!c || c.id === delayedId) return false;
+      if (!isGM && (c.hidden || c.token?.hidden)) return false;
+      return true;
+    });
+
+    const rowsHtml = targets.map(c => {
+      const isObserver = canUserObserveActor(c.actor);
+      const label = getVisibleCombatantName(c, c.actor, c.token, isGM, isObserver);
+      const isCurrent = combat.combatant?.id === c.id;
+      const initStr = c.initiative != null ? String(Math.round(Number(c.initiative) * 10) / 10) : "—";
+      return `
+        <button type="button" class="pf2e-cd-rejoin-opt ${isCurrent ? "is-current" : ""}" data-cd-action="rejoin-after-target" data-combatant-id="${escapeHtml(delayedId)}" data-after-id="${escapeHtml(c.id)}">
+          <span class="pf2e-cd-rejoin-opt-name">${escapeHtml(label)}${isCurrent ? " (Now)" : ""}</span>
+          <span class="pf2e-cd-rejoin-opt-init">${escapeHtml(initStr)}</span>
+        </button>
+      `;
+    }).join("");
+
+    menu.innerHTML = `
+      <div class="pf2e-cd-rejoin-menu-head">Rejoin After…</div>
+      <div class="pf2e-cd-rejoin-menu-list">${rowsHtml || '<div class="pf2e-cd-rejoin-empty">No other combatants</div>'}</div>
+    `;
+    menu.classList.remove("is-hidden");
+    this._openRejoinMenuId = delayedId;
+
+    const shellRect = this.element.getBoundingClientRect();
+    const btnRect = anchorBtn.getBoundingClientRect();
+    const menuW = menu.offsetWidth || 200;
+    const left = Math.max(4, Math.min(shellRect.width - menuW - 4, btnRect.left - shellRect.left));
+    menu.style.left = `${Math.round(left)}px`;
+
+    this._onOutsideRejoinClick = (ev) => {
+      if (!menu.contains(ev.target) && !anchorBtn.contains(ev.target)) {
+        this._closeRejoinMenu();
+      }
+    };
+    document.addEventListener("pointerdown", this._onOutsideRejoinClick, true);
+  }
+
   async _onCardClick(combatantId, event) {
     const c = game.combat?.combatants?.get(combatantId);
     if (!c) return;
@@ -735,13 +932,11 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const token = c.token?.object;
     if (!token || !canvas?.ready) return;
 
-    // Pan to token if visible to user
     if (game.user?.isGM || token.visible) {
       try {
         canvas.animatePan({ x: token.center.x, y: token.center.y, duration: 200 });
       } catch { /* ignore */ }
     }
-    // Control token if GM or owner
     if (token.can?.(game.user, "control") || game.user?.isGM || c.actor?.isOwner) {
       try {
         token.control({ releaseOthers: true });
@@ -772,7 +967,6 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const cId = card.dataset.combatantId;
     this._hoveredCardId = cId;
 
-    // Highlight canvas token safely without wrapping Token prototypes
     const c = game.combat?.combatants?.get(cId);
     const token = c?.token?.object;
     if (token && canvas?.ready && (game.user?.isGM || token.visible)) {
@@ -829,6 +1023,10 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       statsRows.push(`<div class="pf2e-cd-tip-stat is-critical"><i class="fa-solid fa-droplet"></i><span>Near Death</span></div>`);
     }
 
+    if (data.isDelayed) {
+      statsRows.push(`<div class="pf2e-cd-tip-stat is-delayed"><i class="fa-solid fa-hourglass-half"></i><span>Delaying Turn</span></div>`);
+    }
+
     if (data.showNumericStats && data.stats) {
       if (data.stats.ac !== null) {
         statsRows.push(`<div class="pf2e-cd-tip-stat"><i class="fa-solid fa-shield-halved"></i><span>AC ${data.stats.ac}</span></div>`);
@@ -863,7 +1061,6 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     tip.classList.remove("is-hidden");
 
-    // Position centered under the hovered card, clamped cleanly within the dock/viewport
     const cardRect = card.getBoundingClientRect();
     const dockRect = this.element.getBoundingClientRect();
     const tipWidth = tip.offsetWidth || 220;
@@ -877,7 +1074,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
 }
 
 /* ------------------------------------------------------------------------- */
-/* Lifecycle Controller (Zero Overhead When Disabled or Outside Combat)      */
+/* Lifecycle Controller & PF2e Delay / Rejoin Execution                      */
 /* ------------------------------------------------------------------------- */
 
 class CombatDockController {
@@ -887,6 +1084,7 @@ class CombatDockController {
     this._combatHooks = [];
     this._combatActorIds = new Set();
     this._renderTimer = null;
+    this._socketHandlerBound = null;
   }
 
   isEnabled() {
@@ -907,6 +1105,22 @@ class CombatDockController {
     }
   }
 
+  getActiveScale() {
+    try {
+      const val = game.settings.get(MODULE_ID, COMBAT_DOCK_ACTIVE_SCALE_SETTING);
+      if (val === "normal" || val === "large" || val === "xlarge") return val;
+    } catch { /* ignore */ }
+    return "large";
+  }
+
+  getActivePosition() {
+    try {
+      const val = game.settings.get(MODULE_ID, COMBAT_DOCK_ACTIVE_POS_SETTING);
+      if (val === "left" || val === "center") return val;
+    } catch { /* ignore */ }
+    return "left";
+  }
+
   onReady() {
     if (this.isEnabled()) {
       this.enable();
@@ -924,11 +1138,13 @@ class CombatDockController {
   enable() {
     ensureCombatDockStylesheet();
     this._bindBaseHooks();
+    this._bindSocket();
     this.sync();
   }
 
   disable() {
     this._unbindAllHooks();
+    this._unbindSocket();
     if (this._renderTimer) {
       clearTimeout(this._renderTimer);
       this._renderTimer = null;
@@ -938,6 +1154,184 @@ class CombatDockController {
       this._app.close({ animate: false });
     }
   }
+
+  /* ----------------------------------------------------------------------- */
+  /* PF2e Delay & Rejoin Turn Logic                                          */
+  /* ----------------------------------------------------------------------- */
+
+  /**
+   * Mark a combatant as Delaying and advance the turn if it is currently their turn.
+   */
+  async delayCombatant(combatantId) {
+    const combat = game.combat;
+    if (!combat?.started) return false;
+    const combatant = combat.combatants?.get(combatantId);
+    if (!combatant) return false;
+
+    const isGM = Boolean(game.user?.isGM);
+    const isActiveOwner = Boolean(combatant.actor?.isOwner && combat.combatant?.id === combatant.id);
+    if (!isGM && !isActiveOwner) return false;
+
+    try {
+      await combatant.update({ [`flags.${MODULE_ID}.${DELAY_FLAG_KEY}`]: true });
+      if (combat.combatant?.id === combatant.id) {
+        await combat.nextTurn();
+      }
+      ui.notifications?.info(`${combatant.name} delays their turn.`);
+      return true;
+    } catch (err) {
+      console.warn("PF2e Awesome GM Utilities | Failed to delay combatant:", err);
+      return false;
+    }
+  }
+
+  /**
+   * Clear a combatant's Delayed flag without changing their initiative.
+   */
+  async cancelDelay(combatantId) {
+    const combat = game.combat;
+    const combatant = combat?.combatants?.get(combatantId);
+    if (!combatant) return false;
+    if (!game.user?.isGM && !combatant.actor?.isOwner) return false;
+
+    try {
+      await combatant.update({ [`flags.${MODULE_ID}.${DELAY_FLAG_KEY}`]: false });
+      return true;
+    } catch (err) {
+      console.warn("PF2e Awesome GM Utilities | Failed to cancel delay:", err);
+      return false;
+    }
+  }
+
+  /**
+   * Rejoin combat right after the current combatant:
+   * - For GM: slots right after the current combatant AND switches to their turn right now!
+   * - For Player: sends an authoritative request to the active GM to slot them right after
+   *   the current combatant (so they act next without interrupting mid-turn).
+   */
+  async rejoinCombatantNow(delayedId) {
+    const combat = game.combat;
+    if (!combat?.started || !combat.combatant) return false;
+    const delayed = combat.combatants?.get(delayedId);
+    if (!delayed) return false;
+
+    const currentId = combat.combatant.id;
+    if (currentId === delayedId) {
+      return this.cancelDelay(delayedId);
+    }
+
+    if (game.user?.isGM) {
+      return this.rejoinCombatantAfter(delayedId, currentId, { activateImmediately: true });
+    }
+
+    if (!delayed.actor?.isOwner) return false;
+    return this._emitPlayerRejoinRequest(delayedId, currentId);
+  }
+
+  /**
+   * Rejoin a delayed combatant cleanly right after `afterId` in initiative order.
+   * When `activateImmediately` is true (GM "Rejoin Now"), also advances `combat.turn` to them.
+   */
+  async rejoinCombatantAfter(delayedId, afterId, { activateImmediately = false } = {}) {
+    const combat = game.combat;
+    if (!combat?.started) return false;
+    const delayed = combat.combatants?.get(delayedId);
+    const afterC = combat.combatants?.get(afterId);
+    if (!delayed || !afterC || delayed.id === afterC.id) return false;
+
+    if (!game.user?.isGM) {
+      if (!delayed.actor?.isOwner) return false;
+      return this._emitPlayerRejoinRequest(delayedId, afterId);
+    }
+
+    const activeBeforeId = combat.combatant?.id || null;
+    const newInit = computeInitiativeAfter(combat, delayedId, afterId);
+    if (newInit === null) return false;
+
+    try {
+      await combat.updateEmbeddedDocuments("Combatant", [{
+        _id: delayed.id,
+        initiative: newInit,
+        [`flags.${MODULE_ID}.${DELAY_FLAG_KEY}`]: false
+      }]);
+
+      // Keep turn index anchored accurately after Foundry re-sorts `combat.turns`
+      const targetId = activateImmediately ? delayed.id : activeBeforeId;
+      if (targetId) {
+        const nextIdx = combat.turns.findIndex(c => c.id === targetId);
+        if (nextIdx >= 0 && combat.turn !== nextIdx) {
+          await combat.update({ turn: nextIdx });
+        }
+      }
+
+      ui.notifications?.info(
+        activateImmediately
+          ? `${delayed.name} rejoins combat after ${afterC.name} (Init ${newInit})!`
+          : `${delayed.name} will act after ${afterC.name} (Init ${newInit}).`
+      );
+      return true;
+    } catch (err) {
+      console.warn("PF2e Awesome GM Utilities | Failed to rejoin delayed combatant:", err);
+      return false;
+    }
+  }
+
+  _emitPlayerRejoinRequest(delayedId, afterId) {
+    const activeGM = game.users?.activeGM || game.users?.find(u => u.isGM && u.active);
+    if (!activeGM || !game.socket) {
+      ui.notifications?.warn("No active GM is connected to reposition your initiative.");
+      return false;
+    }
+    game.socket.emit(SOCKET_EVENT, {
+      action: "combatDockRejoinAfter",
+      combatId: game.combat?.id,
+      delayedId,
+      afterId,
+      senderId: game.user.id
+    });
+    ui.notifications?.info("Requested to rejoin combat after the selected turn.");
+    return true;
+  }
+
+  _bindSocket() {
+    if (this._socketHandlerBound || !game.socket) return;
+    this._socketHandlerBound = async (payload) => {
+      if (!payload || payload.action !== "combatDockRejoinAfter") return;
+      const isActiveGM = typeof game.user?.isActiveGM === "boolean"
+        ? game.user.isActiveGM
+        : Boolean(game.user?.isGM);
+      if (!isActiveGM) return;
+
+      const combat = game.combat;
+      if (!combat || combat.id !== payload.combatId) return;
+      const delayed = combat.combatants?.get(payload.delayedId);
+      const sender = game.users?.get(payload.senderId);
+      if (!delayed || !sender) return;
+
+      // Validate that the requesting player actually owns this combatant's actor
+      const ownsActor = Boolean(
+        sender.isGM
+        || delayed.actor?.testUserPermission?.(sender, CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER)
+      );
+      if (!ownsActor) return;
+
+      await this.rejoinCombatantAfter(payload.delayedId, payload.afterId, { activateImmediately: false });
+    };
+    game.socket.on(SOCKET_EVENT, this._socketHandlerBound);
+  }
+
+  _unbindSocket() {
+    if (this._socketHandlerBound && game.socket) {
+      try {
+        game.socket.off(SOCKET_EVENT, this._socketHandlerBound);
+      } catch { /* ignore */ }
+      this._socketHandlerBound = null;
+    }
+  }
+
+  /* ----------------------------------------------------------------------- */
+  /* Hook Lifecycle                                                          */
+  /* ----------------------------------------------------------------------- */
 
   _refreshCombatActorSet() {
     this._combatActorIds.clear();
@@ -985,14 +1379,24 @@ class CombatDockController {
     if (this._baseHooks.length > 0) return;
 
     const onCombatChange = () => this._scheduleRender(35);
-    const onCombatDelete = () => {
-      // Defer 1 microtask so `game.combat` has updated to the next combat or null
-      this._scheduleRender(20);
+    const onCombatUpdate = (combat, changes) => {
+      // If a full round passes and naturally lands back on a delayed combatant, clear their Delay flag
+      const isActiveGM = typeof game.user?.isActiveGM === "boolean"
+        ? game.user.isActiveGM
+        : Boolean(game.user?.isGM);
+      if (isActiveGM && combat?.started && ("turn" in changes || "round" in changes)) {
+        const cur = combat.combatant;
+        if (cur && isCombatantDelayed(cur)) {
+          cur.update({ [`flags.${MODULE_ID}.${DELAY_FLAG_KEY}`]: false }).catch(() => {});
+        }
+      }
+      this._scheduleRender(35);
     };
+    const onCombatDelete = () => this._scheduleRender(20);
 
     this._baseHooks.push(
       { hook: "createCombat", id: Hooks.on("createCombat", onCombatChange) },
-      { hook: "updateCombat", id: Hooks.on("updateCombat", onCombatChange) },
+      { hook: "updateCombat", id: Hooks.on("updateCombat", onCombatUpdate) },
       { hook: "deleteCombat", id: Hooks.on("deleteCombat", onCombatDelete) },
       { hook: "createCombatant", id: Hooks.on("createCombatant", onCombatChange) },
       { hook: "updateCombatant", id: Hooks.on("updateCombatant", onCombatChange) },
@@ -1021,7 +1425,6 @@ class CombatDockController {
       if (touchedIdentity) {
         this._scheduleRender(60);
       } else if (touchedHp && !touchedOtherStats) {
-        // Surgical DOM patch — zero re-render on every attack/healing tick!
         this._app?.patchActorHp(actor.id, actor.isToken ? actor.token?.id : null);
       } else if (touchedHp || touchedOtherStats) {
         this._scheduleRender(60);
@@ -1048,7 +1451,6 @@ class CombatDockController {
     };
 
     const onCollapseSidebar = () => {
-      // Wait briefly for Foundry sidebar collapse transition before recalculating center/width
       setTimeout(() => this._app?._updateSafeBounds(), 260);
     };
 

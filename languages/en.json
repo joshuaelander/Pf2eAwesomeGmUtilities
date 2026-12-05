@@ -272,7 +272,17 @@
       "ScrollRight": "Scroll Upcoming",
       "NoCombatants": "No combatants in encounter",
       "NoActiveTurn": "No active turn",
-      "CombatNotStarted": "Combat not started"
+      "CombatNotStarted": "Combat not started",
+      "ActiveTurnBadge": "Turn",
+      "DelayTooltip": "Delay current turn until later in the round",
+      "DelayingLabel": "Delaying Turn",
+      "DelayedTrayLabel": "Delayed:",
+      "RejoinNow": "Rejoin",
+      "RejoinNext": "Rejoin Next",
+      "RejoinNowTooltipGM": "Rejoin combat right now (moves initiative after the current combatant and starts their turn)",
+      "RejoinNowTooltipPlayer": "Request to rejoin right after the current combatant finishes their turn",
+      "RejoinAfterTooltip": "Choose which combatant to rejoin after",
+      "CancelDelayTooltip": "Cancel Delay status without changing initiative"
     },
     "Settings": {
       "AutoStopOtherMusic": {
@@ -350,6 +360,19 @@
       "CombatDockNearDeathTint": {
         "Name": "Combat Dock: Near-Death Crimson Tint",
         "Hint": "Adds a subtle red vignette to living combatants at 25% HP or below (without exposing numeric HP values to players). Defeated combatants are always greyed out."
+      },
+      "CombatDockActiveScale": {
+        "Name": "Combat Dock: Active Turn Highlight Size",
+        "Hint": "Controls how much larger the active combatant's portrait card appears compared to other turns.",
+        "Normal": "Subtle (Slightly Larger)",
+        "Large": "Prominent (Recommended)",
+        "XLarge": "Extra Large"
+      },
+      "CombatDockActivePosition": {
+        "Name": "Combat Dock: Active Turn Position",
+        "Hint": "Choose whether the active combatant appears on the left side (leading into upcoming turns) or centered in the carousel with previous turns on the left and upcoming turns on the right.",
+        "Left": "Left Side (Active Turn First)",
+        "Center": "Centered (Carousel Style)"
       }
     }
   }

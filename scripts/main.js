@@ -62,7 +62,9 @@ import {
 import {
   combatDockController,
   COMBAT_DOCK_ENABLE_SETTING,
-  COMBAT_DOCK_NEAR_DEATH_SETTING
+  COMBAT_DOCK_NEAR_DEATH_SETTING,
+  COMBAT_DOCK_ACTIVE_SCALE_SETTING,
+  COMBAT_DOCK_ACTIVE_POS_SETTING
 } from "./tools/combat-dock.js";
 import { isUserGM, resolveHtmlRoot } from "./utils.js";
 
@@ -582,6 +584,41 @@ function registerSettings() {
     }
   });
 
+  // Combat Tracker Dock: Active Turn Portrait Size (GM-Only World Setting)
+  game.settings.register(MODULE_ID, COMBAT_DOCK_ACTIVE_SCALE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActiveScale.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActiveScale.Hint"),
+    scope: "world",
+    config: true,
+    type: String,
+    choices: {
+      normal: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActiveScale.Normal"),
+      large: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActiveScale.Large"),
+      xlarge: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActiveScale.XLarge")
+    },
+    default: "large",
+    onChange: () => {
+      if (combatDockController.isEnabled()) combatDockController.sync();
+    }
+  });
+
+  // Combat Tracker Dock: Active Turn Position (Left vs Centered Carousel)
+  game.settings.register(MODULE_ID, COMBAT_DOCK_ACTIVE_POS_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActivePosition.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActivePosition.Hint"),
+    scope: "world",
+    config: true,
+    type: String,
+    choices: {
+      left: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActivePosition.Left"),
+      center: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActivePosition.Center")
+    },
+    default: "left",
+    onChange: () => {
+      if (combatDockController.isEnabled()) combatDockController.sync();
+    }
+  });
+
   // Level 1-20 Build Planner & Guided Level-Up (Opt-In World Setting, Default OFF)
   game.settings.register(MODULE_ID, "enableLevelPlanner", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Name"),
@@ -655,7 +692,12 @@ function injectSettingsSectionHeaders(html) {
       id: "pf2e-gm-hdr-combatdock",
       title: "Combat Tracker Dock (Opt-In)",
       gmOnly: true,
-      keys: [COMBAT_DOCK_ENABLE_SETTING, COMBAT_DOCK_NEAR_DEATH_SETTING]
+      keys: [
+        COMBAT_DOCK_ENABLE_SETTING,
+        COMBAT_DOCK_ACTIVE_SCALE_SETTING,
+        COMBAT_DOCK_ACTIVE_POS_SETTING,
+        COMBAT_DOCK_NEAR_DEATH_SETTING
+      ]
     },
     {
       id: "pf2e-gm-hdr-macros",
