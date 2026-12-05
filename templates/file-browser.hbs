@@ -1,0 +1,282 @@
+<div class="pf2e-fb-root">
+
+  <!-- Hidden Multi-File Picker -->
+  <input type="file" class="pf2e-fb-file-input" multiple tabindex="-1" aria-hidden="true" />
+
+  <!-- Top Navigation & Action Toolbar -->
+  <header class="pf2e-fb-toolbar">
+    <div class="pf2e-fb-source-group">
+      <select class="pf2e-fb-select" data-fb-source-select title="Storage Source">
+        {{#each sources}}
+        <option value="{{this.id}}" {{#if this.isActive}}selected{{/if}}>{{this.label}}</option>
+        {{/each}}
+      </select>
+
+      {{#if showBucketSelect}}
+      <select class="pf2e-fb-select pf2e-fb-bucket-select" data-fb-bucket-select title="S3 Bucket">
+        {{#each buckets}}
+        <option value="{{this.name}}" {{#if this.isSelected}}selected{{/if}}>{{this.name}}</option>
+        {{/each}}
+      </select>
+      {{/if}}
+    </div>
+
+    <div class="pf2e-fb-path-group">
+      <button type="button" class="pf2e-fb-icon-btn" data-fb-up title="Up One Folder"
+        {{#unless hasParent}}disabled{{/unless}}>
+        <i class="fa-solid fa-level-up-alt"></i>
+      </button>
+
+      {{#if pathEditMode}}
+      <input type="text" class="pf2e-fb-path-input" value="{{displayTarget}}"
+        placeholder="Enter folder path and press Enter..." autocomplete="off" />
+      {{else}}
+      <div class="pf2e-fb-breadcrumbs" title="Click a folder to jump, or click the pencil to type a path">
+        <button type="button" class="pf2e-fb-crumb {{#unless breadcrumbs.length}}is-current{{/unless}}" data-fb-crumb="">
+          <i class="fa-solid fa-house"></i>
+        </button>
+        {{#each breadcrumbs}}
+        <span class="pf2e-fb-crumb-sep">/</span>
+        <button type="button" class="pf2e-fb-crumb {{#if this.isLast}}is-current{{/if}}" data-fb-crumb="{{this.target}}">
+          {{this.label}}
+        </button>
+        {{/each}}
+        <button type="button" class="pf2e-fb-path-edit-trigger" data-fb-edit-path title="Type path directly">
+          <i class="fa-solid fa-pen"></i>
+        </button>
+      </div>
+      {{/if}}
+    </div>
+
+    <div class="pf2e-fb-actions">
+      <button type="button" class="pf2e-fb-icon-btn {{#if isCurrentBookmarked}}is-bookmarked{{/if}}"
+        data-fb-bookmark-current
+        title="{{#if isCurrentBookmarked}}Edit or remove bookmark for this folder{{else}}Bookmark this folder with a label{{/if}}">
+        <i class="{{#if isCurrentBookmarked}}fa-solid{{else}}fa-regular{{/if}} fa-star"></i>
+      </button>
+
+      <button type="button" class="pf2e-fb-icon-btn" data-fb-new-folder title="Create New Folder"
+        {{#unless isWritable}}disabled{{/unless}}>
+        <i class="fa-solid fa-folder-plus"></i>
+      </button>
+
+      <button type="button" class="pf2e-fb-btn pf2e-fb-btn-upload" data-fb-upload-btn
+        title="Upload one or more files into this folder (or drag & drop files anywhere)"
+        {{#unless isWritable}}disabled{{/unless}}>
+        <i class="fa-solid fa-upload"></i>
+        <span>Upload</span>
+      </button>
+
+      <button type="button" class="pf2e-fb-icon-btn" data-fb-refresh title="Refresh Folder">
+        <i class="fa-solid fa-rotate-right"></i>
+      </button>
+
+      <div class="pf2e-fb-view-toggle" role="group" aria-label="View Mode">
+        <button type="button" class="pf2e-fb-icon-btn {{#if isListView}}is-active{{/if}}"
+          data-fb-view="list" title="Compact List View">
+          <i class="fa-solid fa-list"></i>
+        </button>
+        <button type="button" class="pf2e-fb-icon-btn {{#if isGridView}}is-active{{/if}}"
+          data-fb-view="grid" title="Thumbnail Grid View">
+          <i class="fa-solid fa-grip"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Quick Bookmarks Strip -->
+  <section class="pf2e-fb-bookmarks" aria-label="Folder Bookmarks">
+    <span class="pf2e-fb-bookmarks-label" title="Saved folder bookmarks">
+      <i class="fa-solid fa-bookmark"></i>
+    </span>
+    {{#if hasBookmarks}}
+    <div class="pf2e-fb-bookmark-list">
+      {{#each bookmarks}}
+      <div class="pf2e-fb-bm-chip {{#if this.isActive}}is-active{{/if}} pf2e-fb-cat-{{this.category}}"
+        data-fb-bookmark-id="{{this.id}}" title="{{this.tooltip}}">
+        <i class="{{this.icon}}"></i>
+        <span class="pf2e-fb-bm-text">{{this.label}}</span>
+        <button type="button" class="pf2e-fb-bm-edit" data-fb-edit-bookmark="{{this.id}}"
+          title="Edit or remove bookmark">
+          <i class="fa-solid fa-ellipsis-vertical"></i>
+        </button>
+      </div>
+      {{/each}}
+    </div>
+    {{else}}
+    <span class="pf2e-fb-bookmarks-empty">
+      No bookmarks yet — click <i class="fa-regular fa-star"></i> to pin this folder with a label.
+    </span>
+    {{/if}}
+  </section>
+
+  <!-- Minimal Filter & Type Bar -->
+  <div class="pf2e-fb-filterbar">
+    <div class="pf2e-fb-search-wrap">
+      <i class="fa-solid fa-magnifying-glass pf2e-fb-search-icon"></i>
+      <input type="text" class="pf2e-fb-search" value="{{searchQuery}}"
+        placeholder="Filter current folder..." autocomplete="off" />
+      <button type="button" class="pf2e-fb-search-clear {{#unless searchQuery}}is-hidden{{/unless}}"
+        data-fb-clear-search title="Clear filter">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="pf2e-fb-type-pills">
+      {{#each typePills}}
+      <button type="button" class="pf2e-fb-pill {{#if this.isActive}}is-active{{/if}}" data-fb-type="{{this.id}}">
+        {{this.label}}
+      </button>
+      {{/each}}
+    </div>
+
+    <span class="pf2e-fb-count">{{counts.folders}} folders, {{counts.files}} files</span>
+  </div>
+
+  <!-- Active Batch Upload Progress Bar (Hidden When Idle) -->
+  <div class="pf2e-fb-upload-bar {{#unless uploading}}is-hidden{{/unless}}">
+    <div class="pf2e-fb-upload-meta">
+      <i class="fa-solid fa-spinner fa-spin"></i>
+      <span class="pf2e-fb-upload-text">Uploading...</span>
+      <button type="button" class="pf2e-fb-upload-cancel" data-fb-upload-cancel title="Cancel remaining uploads">
+        Cancel
+      </button>
+    </div>
+    <div class="pf2e-fb-upload-track">
+      <div class="pf2e-fb-upload-fill" style="width: 0%;"></div>
+    </div>
+  </div>
+
+  <!-- Main Directory & File Listing -->
+  <main class="pf2e-fb-body">
+    <div class="pf2e-fb-listing {{#if isGridView}}is-grid{{else}}is-list{{/if}}">
+
+      {{#if isLoading}}
+      <div class="pf2e-fb-state">
+        <i class="fa-solid fa-spinner fa-spin"></i>
+        <span>Loading folder...</span>
+      </div>
+
+      {{else if browseError}}
+      <div class="pf2e-fb-state pf2e-fb-state-error">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span>{{browseError}}</span>
+      </div>
+
+      {{else if isEmpty}}
+      <div class="pf2e-fb-state">
+        <i class="fa-regular fa-folder-open"></i>
+        <span>This folder is empty.{{#if isWritable}} Drag &amp; drop files here or click Upload.{{/if}}</span>
+      </div>
+
+      {{else}}
+
+      <!-- Folders -->
+      {{#each dirs}}
+      <div class="pf2e-fb-item pf2e-fb-dir" data-fb-dir="{{this.rawPath}}" data-fb-search="{{this.searchKey}}"
+        title="{{this.name}}">
+        <div class="pf2e-fb-item-lead">
+          <i class="fa-solid fa-folder pf2e-fb-dir-icon"></i>
+        </div>
+        <span class="pf2e-fb-item-name">{{this.name}}</span>
+        <div class="pf2e-fb-item-actions">
+          <button type="button" class="pf2e-fb-row-btn {{#if this.isBookmarked}}is-bookmarked{{/if}}"
+            data-fb-bookmark-dir="{{this.rawPath}}"
+            title="{{#if this.isBookmarked}}Edit folder bookmark{{else}}Bookmark folder{{/if}}">
+            <i class="{{#if this.isBookmarked}}fa-solid{{else}}fa-regular{{/if}} fa-star"></i>
+          </button>
+          <button type="button" class="pf2e-fb-row-btn" data-fb-copy="{{this.rawPath}}" title="Copy folder path">
+            <i class="fa-regular fa-copy"></i>
+          </button>
+        </div>
+      </div>
+      {{/each}}
+
+      <!-- Files -->
+      {{#each files}}
+      <div class="pf2e-fb-item pf2e-fb-file pf2e-fb-kind-{{this.kind}} {{#if this.isPlaying}}is-playing{{/if}}"
+        data-fb-file="{{this.rawPath}}" data-fb-kind="{{this.kind}}" data-fb-name="{{this.name}}"
+        data-fb-search="{{this.searchKey}}" title="{{this.displayPath}}">
+        <div class="pf2e-fb-item-lead">
+          {{#if this.isImage}}
+          <img class="pf2e-fb-thumb" src="{{this.rawPath}}" alt="{{this.name}}" loading="lazy" decoding="async" />
+          {{else}}
+          <i class="{{this.icon}} pf2e-fb-file-icon"></i>
+          {{/if}}
+        </div>
+        <span class="pf2e-fb-item-name">{{this.name}}</span>
+        <span class="pf2e-fb-item-ext">{{this.extUpper}}</span>
+        <div class="pf2e-fb-item-actions">
+          {{#if this.isAudio}}
+          <button type="button" class="pf2e-fb-row-btn" data-fb-preview title="Play / Pause Preview">
+            <i class="fa-solid {{#if this.isPlaying}}fa-pause{{else}}fa-play{{/if}}"></i>
+          </button>
+          {{else if this.isImage}}
+          <button type="button" class="pf2e-fb-row-btn" data-fb-preview title="Preview Image">
+            <i class="fa-regular fa-eye"></i>
+          </button>
+          {{else if this.isVideo}}
+          <button type="button" class="pf2e-fb-row-btn" data-fb-preview title="Preview Video">
+            <i class="fa-solid fa-play"></i>
+          </button>
+          {{/if}}
+          <button type="button" class="pf2e-fb-row-btn" data-fb-copy="{{this.rawPath}}" title="Copy file path">
+            <i class="fa-regular fa-copy"></i>
+          </button>
+        </div>
+      </div>
+      {{/each}}
+
+      <div class="pf2e-fb-state pf2e-fb-filter-empty is-hidden">
+        <i class="fa-solid fa-filter"></i>
+        <span>No items match the current filter.</span>
+      </div>
+
+      {{/if}}
+    </div>
+
+    <!-- Drag & Drop Batch Upload Overlay -->
+    <div class="pf2e-fb-drop-overlay" aria-hidden="true">
+      <div class="pf2e-fb-drop-box">
+        <i class="fa-solid fa-cloud-arrow-up"></i>
+        <strong>Drop files to batch upload</strong>
+        <span>Destination: {{currentLocationLabel}}</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- Slim Inline Audio Preview Bar (Hidden When Idle) -->
+  <div class="pf2e-fb-audio-bar {{#unless hasAudioPreview}}is-hidden{{/unless}}">
+    <button type="button" class="pf2e-fb-icon-btn" data-fb-audio-toggle title="Play / Pause">
+      <i class="fa-solid {{#if audioPlaying}}fa-pause{{else}}fa-play{{/if}}"></i>
+    </button>
+    <span class="pf2e-fb-audio-name" title="{{audioLabel}}">{{audioLabel}}</span>
+    <input type="range" class="pf2e-fb-audio-seek" min="0" max="100" step="0.1" value="0" />
+    <span class="pf2e-fb-audio-time">0:00 / 0:00</span>
+    <button type="button" class="pf2e-fb-icon-btn" data-fb-audio-stop title="Stop & Close Preview">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+  </div>
+
+  <!-- Minimal Status Footer -->
+  <footer class="pf2e-fb-footer">
+    {{#if isWritable}}
+    <span class="pf2e-fb-footer-hint">
+      <i class="fa-solid fa-arrow-up-from-bracket"></i>
+      Drop files anywhere to batch upload &middot; Click any file to preview
+    </span>
+    {{else}}
+    <span class="pf2e-fb-footer-hint is-readonly">
+      <i class="fa-solid fa-lock"></i>
+      Read-only source (Core Data) &middot; Switch to User Data to upload or create folders
+    </span>
+    {{/if}}
+
+    <button type="button" class="pf2e-fb-footer-link" data-fb-native-picker
+      title="Open Foundry's built-in FilePicker at this folder">
+      <i class="fa-solid fa-up-right-from-square"></i>
+      Native Picker
+    </button>
+  </footer>
+
+</div>

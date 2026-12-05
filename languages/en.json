@@ -225,6 +225,9 @@
     "GmScreen": {
       "Title": "PF2e Quick-Reference GM Screen"
     },
+    "FileBrowser": {
+      "Title": "Quick File Browser"
+    },
     "Settings": {
       "AutoStopOtherMusic": {
         "Name": "Auto-Stop Other Music Tracks",

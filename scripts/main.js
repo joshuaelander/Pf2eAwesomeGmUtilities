@@ -23,6 +23,8 @@ import {
   CHARACTER_CHECKER_MACRO_ICON,
   GM_SCREEN_MACRO_NAME,
   GM_SCREEN_MACRO_ICON,
+  FILE_BROWSER_MACRO_NAME,
+  FILE_BROWSER_MACRO_ICON,
   MACRO_FOLDER_NAME,
   MACRO_FOLDER_COLOR,
   GM_UTILITIES_MENU_ICON,
@@ -50,6 +52,7 @@ import {
   revertActorToLevel
 } from "./character/level-planner-engine.js";
 import { GmScreenApp } from "./gm-screen/gm-screen-app.js";
+import { FileBrowserApp } from "./tools/file-browser.js";
 
 let soundPadInstance = null;
 let sceneSwitcherInstance = null;
@@ -60,6 +63,7 @@ let performanceHudInstance = null;
 let characterCheckerInstance = null;
 let levelPlannerInstance = null;
 let gmScreenInstance = null;
+let fileBrowserInstance = null;
 
 function getSoundPad() {
   if (!soundPadInstance) {
@@ -168,6 +172,13 @@ function getGmScreen() {
     gmScreenInstance = new GmScreenApp();
   }
   return gmScreenInstance;
+}
+
+function getFileBrowser() {
+  if (!fileBrowserInstance) {
+    fileBrowserInstance = new FileBrowserApp();
+  }
+  return fileBrowserInstance;
 }
 
 function rerenderOpenCharacterSheets() {
@@ -449,6 +460,30 @@ function registerSettings() {
     default: []
   });
 
+  // Quick File Browser: Saved Folder Bookmarks (World, GM-only, hidden from Settings UI)
+  game.settings.register(MODULE_ID, "fileBrowserBookmarks", {
+    name: "Quick File Browser Bookmarks",
+    hint: "Labeled folder bookmarks for the GM Quick File Browser.",
+    scope: "world",
+    config: false,
+    type: Array,
+    default: [],
+    onChange: () => {
+      if (fileBrowserInstance?.rendered) {
+        fileBrowserInstance.render({ force: false });
+      }
+    }
+  });
+
+  // Quick File Browser: Last Visited Folder & View Mode (Client, hidden from Settings UI)
+  game.settings.register(MODULE_ID, "fileBrowserLastState", {
+    name: "Quick File Browser Last State",
+    scope: "client",
+    config: false,
+    type: Object,
+    default: { source: "data", target: null, bucket: "", viewMode: "list" }
+  });
+
   // Character Completeness Checker: Inline Character Sheet Guides
   game.settings.register(MODULE_ID, "showCharacterSheetGuides", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.ShowCharacterSheetGuides.Name"),
@@ -687,6 +722,21 @@ function registerKeybindings() {
     restricted: true,
     precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL
   });
+
+  game.keybindings.register(MODULE_ID, "toggleFileBrowser", {
+    name: "Toggle Quick File Browser (GM Only)",
+    hint: "Quickly open or close the GM Quick File Browser & Batch Uploader.",
+    editable: [
+      { key: "KeyF", modifiers: ["Shift"] }
+    ],
+    onDown: () => {
+      if (!game.user?.isGM) return false;
+      getFileBrowser().toggle();
+      return true;
+    },
+    restricted: true,
+    precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL
+  });
 }
 
 /**
@@ -882,6 +932,17 @@ function registerSceneControls(controls) {
     }
   };
 
+  const openFileBrowserTool = {
+    name: "pf2e-file-browser",
+    title: "Quick File Browser & Uploader",
+    icon: "fa-solid fa-folder-tree",
+    visible: true,
+    button: true,
+    onClick: () => {
+      getFileBrowser().toggle();
+    }
+  };
+
   // Native Token Select tool (Foundry v14 requires `interaction: true` and `control: true`
   // on the select tool so Token._canControl allows clicking & drag-selecting tokens)
   const nativeSelectTool = Array.isArray(tokenControl?.tools)
@@ -912,7 +973,7 @@ function registerSceneControls(controls) {
   const perfEnabled = isGM && performanceMonitor.isEnabled();
   const plannerEnabled = isLevelPlannerEnabled();
   const activeTools = (isGM
-    ? [selectTokensTool, openGmScreenTool, openSoundPadTool, openSceneSwitcherTool, placePartyTool, placeSceneLinkTool, openJournalStylerTool, openResourceTrackerTool, openResourceWidgetTool, openCharacterCheckerTool, ...(plannerEnabled ? [openLevelPlannerTool] : []), ...(perfEnabled ? [openPerformanceMonitorTool] : []), panicToolData]
+    ? [selectTokensTool, openGmScreenTool, openSoundPadTool, openSceneSwitcherTool, placePartyTool, placeSceneLinkTool, openJournalStylerTool, openFileBrowserTool, openResourceTrackerTool, openResourceWidgetTool, openCharacterCheckerTool, ...(plannerEnabled ? [openLevelPlannerTool] : []), ...(perfEnabled ? [openPerformanceMonitorTool] : []), panicToolData]
     : [selectTokensTool, openResourceWidgetTool, ...(plannerEnabled ? [openLevelPlannerTool] : [])]
   ).map((tool, index) => ({ ...tool, order: index }));
 
@@ -1037,6 +1098,11 @@ const DESIRED_MACROS = [
     name: GM_SCREEN_MACRO_NAME,
     icon: GM_SCREEN_MACRO_ICON,
     command: `game.pf2eAwesomeGmUtilities.gmScreen.toggle();`
+  },
+  {
+    name: FILE_BROWSER_MACRO_NAME,
+    icon: FILE_BROWSER_MACRO_ICON,
+    command: `game.pf2eAwesomeGmUtilities.fileBrowser.toggle();`
   }
 ];
 
@@ -1267,6 +1333,13 @@ Hooks.once("ready", async () => {
       get app() { return getGmScreen(); },
       toggle: () => getGmScreen().toggle(),
       render: (options = { force: true }) => getGmScreen().render(options)
+    };
+
+    game.pf2eAwesomeGmUtilities.fileBrowser = {
+      get app() { return getFileBrowser(); },
+      toggle: () => getFileBrowser().toggle(),
+      open: (opts) => getFileBrowser().open(opts),
+      render: (options = { force: true }) => getFileBrowser().render(options)
     };
 
     game.pf2eAwesomeGmUtilities.performanceMonitor = {
