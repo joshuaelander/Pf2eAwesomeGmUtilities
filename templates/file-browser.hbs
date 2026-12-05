@@ -67,6 +67,12 @@
         <span>Upload</span>
       </button>
 
+      <button type="button" class="pf2e-fb-icon-btn {{#if scan.open}}is-active{{/if}}"
+        data-fb-scan-toggle
+        title="{{#if scan.scanning}}Stop subfolder media scan{{else}}Find folders containing images, audio, or video inside this folder{{/if}}">
+        <i class="fa-solid {{#if scan.scanning}}fa-spinner fa-spin{{else}}fa-binoculars{{/if}}"></i>
+      </button>
+
       <button type="button" class="pf2e-fb-icon-btn" data-fb-refresh title="Refresh Folder">
         <i class="fa-solid fa-rotate-right"></i>
       </button>
@@ -115,7 +121,7 @@
     <div class="pf2e-fb-search-wrap">
       <i class="fa-solid fa-magnifying-glass pf2e-fb-search-icon"></i>
       <input type="text" class="pf2e-fb-search" value="{{searchQuery}}"
-        placeholder="Filter current folder..." autocomplete="off" />
+        placeholder="{{#if scan.open}}Filter discovered media folders...{{else}}Filter current folder...{{/if}}" autocomplete="off" />
       <button type="button" class="pf2e-fb-search-clear {{#unless searchQuery}}is-hidden{{/unless}}"
         data-fb-clear-search title="Clear filter">
         <i class="fa-solid fa-xmark"></i>
@@ -147,8 +153,92 @@
     </div>
   </div>
 
-  <!-- Main Directory & File Listing -->
+  <!-- Main Directory & File Listing (or On-Demand Media Scan Results) -->
   <main class="pf2e-fb-body">
+    {{#if scan.open}}
+    <div class="pf2e-fb-scan-bar">
+      <div class="pf2e-fb-scan-info">
+        <i class="fa-solid {{#if scan.scanning}}fa-spinner fa-spin{{else}}fa-binoculars{{/if}}"></i>
+        <strong class="pf2e-fb-scan-root" title="{{scan.rootLabel}}">{{scan.rootLabel}}</strong>
+        <span class="pf2e-fb-scan-status">{{scan.summary}}</span>
+      </div>
+      <div class="pf2e-fb-scan-controls">
+        {{#if scan.scanning}}
+        <button type="button" class="pf2e-fb-upload-cancel" data-fb-scan-stop title="Stop scan and keep folders found so far">
+          Stop
+        </button>
+        {{else}}
+        <button type="button" class="pf2e-fb-scan-mini-btn" data-fb-scan-rescan title="Rescan subfolders">
+          <i class="fa-solid fa-rotate-right"></i> Rescan
+        </button>
+        {{/if}}
+        <button type="button" class="pf2e-fb-scan-mini-btn" data-fb-scan-close title="Back to folder contents">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="pf2e-fb-listing is-list pf2e-fb-scan-listing">
+      {{#if scan.scanning}}
+      <div class="pf2e-fb-state">
+        <i class="fa-solid fa-spinner fa-spin"></i>
+        <span>Scanning subfolders for images, audio &amp; video… (skips code/pack folders)</span>
+      </div>
+      {{else if scan.hasResults}}
+      {{#each scan.results}}
+      <div class="pf2e-fb-item pf2e-fb-scan-row"
+        data-fb-scan-row="{{this.path}}"
+        data-fb-has-image="{{#if this.hasImage}}1{{else}}0{{/if}}"
+        data-fb-has-audio="{{#if this.hasAudio}}1{{else}}0{{/if}}"
+        data-fb-has-video="{{#if this.hasVideo}}1{{else}}0{{/if}}"
+        data-fb-search="{{this.searchKey}}"
+        title="Open {{this.path}}">
+        <div class="pf2e-fb-item-lead">
+          <i class="fa-solid fa-folder-open pf2e-fb-dir-icon"></i>
+        </div>
+        <span class="pf2e-fb-item-name pf2e-fb-scan-path">{{this.relPath}}</span>
+        <div class="pf2e-fb-media-badges">
+          {{#if this.hasImage}}
+          <span class="pf2e-fb-badge pf2e-fb-badge-image" title="{{this.images}} image file(s)">
+            <i class="fa-regular fa-image"></i> {{this.images}}
+          </span>
+          {{/if}}
+          {{#if this.hasAudio}}
+          <span class="pf2e-fb-badge pf2e-fb-badge-audio" title="{{this.audio}} audio file(s)">
+            <i class="fa-solid fa-music"></i> {{this.audio}}
+          </span>
+          {{/if}}
+          {{#if this.hasVideo}}
+          <span class="pf2e-fb-badge pf2e-fb-badge-video" title="{{this.video}} video file(s)">
+            <i class="fa-solid fa-film"></i> {{this.video}}
+          </span>
+          {{/if}}
+        </div>
+        <div class="pf2e-fb-item-actions">
+          <button type="button" class="pf2e-fb-row-btn {{#if this.isBookmarked}}is-bookmarked{{/if}}"
+            data-fb-bookmark-scan="{{this.path}}"
+            title="{{#if this.isBookmarked}}Edit folder bookmark{{else}}Bookmark this media folder{{/if}}">
+            <i class="{{#if this.isBookmarked}}fa-solid{{else}}fa-regular{{/if}} fa-star"></i>
+          </button>
+          <button type="button" class="pf2e-fb-row-btn" data-fb-copy="{{this.path}}" title="Copy folder path">
+            <i class="fa-regular fa-copy"></i>
+          </button>
+        </div>
+      </div>
+      {{/each}}
+
+      <div class="pf2e-fb-state pf2e-fb-scan-filter-empty is-hidden">
+        <i class="fa-solid fa-filter"></i>
+        <span>No discovered media folders match the current filter.</span>
+      </div>
+      {{else}}
+      <div class="pf2e-fb-state">
+        <i class="fa-regular fa-folder-open"></i>
+        <span>No folders with images, audio, or video were found here.</span>
+      </div>
+      {{/if}}
+    </div>
+    {{else}}
     <div class="pf2e-fb-listing {{#if isGridView}}is-grid{{else}}is-list{{/if}}">
 
       {{#if isLoading}}
@@ -234,6 +324,7 @@
 
       {{/if}}
     </div>
+    {{/if}}
 
     <!-- Drag & Drop Batch Upload Overlay -->
     <div class="pf2e-fb-drop-overlay" aria-hidden="true">
@@ -272,11 +363,20 @@
     </span>
     {{/if}}
 
-    <button type="button" class="pf2e-fb-footer-link" data-fb-native-picker
-      title="Open Foundry's built-in FilePicker at this folder">
-      <i class="fa-solid fa-up-right-from-square"></i>
-      Native Picker
-    </button>
+    <div class="pf2e-fb-footer-actions">
+      {{#if scan.hasCachedReturn}}
+      <button type="button" class="pf2e-fb-footer-link pf2e-fb-footer-scan" data-fb-scan-reopen
+        title="Return to last subfolder media scan results ({{scan.rootLabel}})">
+        <i class="fa-solid fa-binoculars"></i>
+        Scan Results ({{scan.cachedCount}})
+      </button>
+      {{/if}}
+      <button type="button" class="pf2e-fb-footer-link" data-fb-native-picker
+        title="Open Foundry's built-in FilePicker at this folder">
+        <i class="fa-solid fa-up-right-from-square"></i>
+        Native Picker
+      </button>
+    </div>
   </footer>
 
 </div>

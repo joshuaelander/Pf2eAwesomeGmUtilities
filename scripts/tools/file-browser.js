@@ -38,6 +38,16 @@ const IMAGE_EXTS = new Set(["webp", "png", "jpg", "jpeg", "gif", "svg", "avif", 
 const AUDIO_EXTS = new Set(["ogg", "mp3", "wav", "flac", "m4a", "opus", "aac"]);
 const VIDEO_EXTS = new Set(["webm", "mp4", "m4v", "ogv"]);
 
+// Lightweight subfolder media scanner guardrails (strictly on-demand)
+const SCAN_CONCURRENCY = 2;
+const SCAN_MAX_DEPTH = 5;
+const SCAN_MAX_FOLDERS = 250;
+const SCAN_SKIP_DIRS = new Set([
+  "node_modules", ".git", ".github", ".vscode", ".agents",
+  "packs", "scripts", "lang", "languages", "styles", "css",
+  "templates", "src", "dist", "build", "tests", "test", "docs", "types", "__pycache__"
+]);
+
 /* ------------------------------------------------------------------------- */
 /* Pure Helper Utilities                                                     */
 /* ------------------------------------------------------------------------- */
@@ -298,6 +308,26 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._audioSrc = "";
     this._audioLabel = "";
     this._audioPlaying = false;
+
+    // On-demand subfolder media scanner (session-only, cleared on close)
+    this._scanSeq = 0;
+    this._scanCancelRequested = false;
+    this._scanState = this._createEmptyScanState();
+  }
+
+  _createEmptyScanState() {
+    return {
+      open: false,
+      scanning: false,
+      canceled: false,
+      capped: false,
+      rootSource: "data",
+      rootBucket: "",
+      rootTarget: "",
+      scannedCount: 0,
+      skippedCount: 0,
+      results: []
+    };
   }
 
   static DEFAULT_OPTIONS = {
@@ -365,6 +395,9 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
   _onClose(options) {
     this._stopAudioPreview(true);
     this._uploadCancelRequested = true;
+    this._scanCancelRequested = true;
+    this._scanSeq++;
+    this._scanState = this._createEmptyScanState();
     this._dragDepth = 0;
     this._pathEditMode = false;
     super._onClose(options);
@@ -471,6 +504,10 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async navigateTo(target, { source = this._source, bucket = this._bucket } = {}) {
+    if (this._scanState.scanning) {
+      this._scanCancelRequested = true;
+    }
+    this._scanState.open = false;
     this._source = source || "data";
     this._target = normalizePath(target);
     this._bucket = this._source === "s3" ? (bucket || this._s3Buckets[0] || "") : "";
@@ -498,10 +535,12 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
     ) || null;
   }
 
-  async _openBookmarkDialog({ existing = null, source = this._source, target = this._target, bucket = this._bucket } = {}) {
+  async _openBookmarkDialog({ existing = null, source = this._source, target = this._target, bucket = this._bucket, suggestedCategory = null } = {}) {
     const normTarget = normalizePath(target);
     const defaultLabel = existing?.label || getBasename(normTarget) || (source === "public" ? "Core Root" : "Data Root");
-    const defaultCategory = existing?.category || guessCategoryForFolder(normTarget, normTarget === this._target ? this._files : []);
+    const defaultCategory = existing?.category
+      || (suggestedCategory && CATEGORY_MAP.has(suggestedCategory) ? suggestedCategory : null)
+      || guessCategoryForFolder(normTarget, normTarget === this._target ? this._files : []);
 
     const categoryOptions = BOOKMARK_CATEGORIES.map(c =>
       `<option value="${c.id}" ${c.id === defaultCategory ? "selected" : ""}>${escapeHtml(c.label)}</option>`
@@ -961,6 +1000,208 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /* ----------------------------------------------------------------------- */
+  /* On-Demand Subfolder Media Scanner (Paced BFS, Zero Asset Loading)       */
+  /* ----------------------------------------------------------------------- */
+
+  _hasCachedScanForCurrent() {
+    const s = this._scanState;
+    return !s.scanning
+      && s.scannedCount > 0
+      && s.rootSource === this._source
+      && s.rootTarget === normalizePath(this._target)
+      && (s.rootSource !== "s3" || s.rootBucket === this._bucket);
+  }
+
+  async _toggleMediaScan() {
+    if (this._scanState.scanning) {
+      this._stopMediaScan();
+      return;
+    }
+    if (this._scanState.open) {
+      this._scanState.open = false;
+      this.render({ force: false });
+      return;
+    }
+    if (this._hasCachedScanForCurrent()) {
+      if (this._typeFilter === "other") this._typeFilter = "all";
+      this._scanState.open = true;
+      this.render({ force: false });
+      return;
+    }
+    await this._startMediaScan();
+  }
+
+  _stopMediaScan() {
+    if (!this._scanState.scanning) return;
+    this._scanCancelRequested = true;
+  }
+
+  async _startMediaScan(opts = {}) {
+    const FP = getFilePickerImpl();
+    if (!FP?.browse) {
+      ui.notifications?.error("Foundry FilePicker browse API is unavailable.");
+      return;
+    }
+
+    const scanSeq = ++this._scanSeq;
+    this._scanCancelRequested = false;
+
+    const rootSource = typeof opts.source === "string" && opts.source ? opts.source : this._source;
+    const rootBucket = rootSource === "s3" ? String(opts.bucket ?? this._bucket ?? "") : "";
+    const rootTarget = normalizePath(typeof opts.target === "string" ? opts.target : this._target);
+    const rootLabel = getBasename(rootTarget) || (rootSource === "public" ? "Core Root" : "Data Root");
+    const browseOptions = rootSource === "s3" && rootBucket ? { bucket: rootBucket } : {};
+
+    if (this._typeFilter === "other") this._typeFilter = "all";
+    this._searchQuery = "";
+
+    this._scanState = {
+      open: true,
+      scanning: true,
+      canceled: false,
+      capped: false,
+      rootSource,
+      rootBucket,
+      rootTarget,
+      scannedCount: 0,
+      skippedCount: 0,
+      results: []
+    };
+
+    if (this.rendered) {
+      await this.render({ force: false });
+    }
+
+    const queue = [{ path: rootTarget, depth: 0 }];
+    const visited = new Set([rootTarget]);
+    let lastDomUpdate = 0;
+
+    const updateProgressThrottled = (force = false) => {
+      const now = performance.now();
+      if (!force && now - lastDomUpdate < 90) return;
+      lastDomUpdate = now;
+      this._syncScanStatusDom();
+    };
+
+    let activeWorkers = 0;
+    const runWorker = async () => {
+      while (true) {
+        if (this._scanCancelRequested || scanSeq !== this._scanSeq) break;
+        if (this._scanState.scannedCount >= SCAN_MAX_FOLDERS) {
+          this._scanState.capped = true;
+          break;
+        }
+
+        const next = queue.shift();
+        if (!next) {
+          if (activeWorkers === 0) break;
+          await new Promise(resolve => setTimeout(resolve, 15));
+          continue;
+        }
+
+        activeWorkers++;
+        try {
+          this._scanState.scannedCount++;
+          updateProgressThrottled(false);
+
+          let result = null;
+          try {
+            result = await FP.browse(rootSource, next.path, browseOptions);
+          } catch {
+            // Skip unreadable or restricted directories without aborting scan
+            continue;
+          }
+
+          if (this._scanCancelRequested || scanSeq !== this._scanSeq) break;
+
+          // Classify media by extension only (zero image/audio network fetches)
+          let images = 0;
+          let audio = 0;
+          let video = 0;
+          if (Array.isArray(result?.files)) {
+            for (const rawFile of result.files) {
+              const ext = getExtension(getBasename(rawFile));
+              if (!ext) continue;
+              if (IMAGE_EXTS.has(ext)) images++;
+              else if (AUDIO_EXTS.has(ext)) audio++;
+              else if (VIDEO_EXTS.has(ext)) video++;
+            }
+          }
+
+          const totalMedia = images + audio + video;
+          if (totalMedia > 0) {
+            let relPath = next.path;
+            if (rootTarget && next.path === rootTarget) {
+              relPath = "(this folder)";
+            } else if (rootTarget && next.path.startsWith(`${rootTarget}/`)) {
+              relPath = next.path.slice(rootTarget.length + 1);
+            } else if (!next.path) {
+              relPath = "(root)";
+            }
+
+            this._scanState.results.push({
+              path: next.path,
+              relPath,
+              name: getBasename(next.path) || rootLabel,
+              images,
+              audio,
+              video,
+              totalMedia
+            });
+            updateProgressThrottled(false);
+          }
+
+          // Enqueue child directories within depth cap, skipping code/non-asset noise folders
+          if (next.depth < SCAN_MAX_DEPTH && Array.isArray(result?.dirs)) {
+            for (const rawDir of result.dirs) {
+              const childPath = normalizePath(rawDir);
+              if (!childPath || visited.has(childPath)) continue;
+              const segName = getBasename(childPath).toLowerCase();
+              if (segName.startsWith(".") || SCAN_SKIP_DIRS.has(segName)) {
+                this._scanState.skippedCount++;
+                continue;
+              }
+              visited.add(childPath);
+              queue.push({ path: childPath, depth: next.depth + 1 });
+            }
+          }
+        } finally {
+          activeWorkers--;
+        }
+
+        // Tiny yield between directories keeps canvas rendering & UI silky smooth
+        await new Promise(resolve => setTimeout(resolve, 12));
+      }
+    };
+
+    try {
+      await Promise.all(Array.from({ length: SCAN_CONCURRENCY }, () => runWorker()));
+    } finally {
+      if (scanSeq !== this._scanSeq) return;
+      this._scanState.canceled = this._scanCancelRequested;
+      this._scanState.scanning = false;
+      this._scanCancelRequested = false;
+      this._scanState.results.sort((a, b) => {
+        if (a.relPath === "(this folder)") return -1;
+        if (b.relPath === "(this folder)") return 1;
+        return a.relPath.localeCompare(b.relPath, undefined, { numeric: true, sensitivity: "base" });
+      });
+      if (this.rendered) {
+        await this.render({ force: false });
+      }
+    }
+  }
+
+  _syncScanStatusDom() {
+    const root = this.element?.querySelector?.(".pf2e-fb-root");
+    if (!root) return;
+    const statusEl = root.querySelector(".pf2e-fb-scan-status");
+    if (!statusEl || !this._scanState.scanning) return;
+    const found = this._scanState.results.length;
+    statusEl.textContent = `Scanning ${this._scanState.scannedCount} folders… (${found} with media)`;
+  }
+
+  /* ----------------------------------------------------------------------- */
   /* Context Preparation                                                     */
   /* ----------------------------------------------------------------------- */
 
@@ -1033,13 +1274,63 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
       ? `${this._source}://${safeDecode(this._target)}`
       : `${this._source}://(root)`;
 
-    const typePills = [
-      { id: "all", label: "All", isActive: this._typeFilter === "all" },
-      { id: "image", label: "Images", isActive: this._typeFilter === "image" },
-      { id: "audio", label: "Audio", isActive: this._typeFilter === "audio" },
-      { id: "video", label: "Video", isActive: this._typeFilter === "video" },
-      { id: "other", label: "Other", isActive: this._typeFilter === "other" }
-    ];
+    const scanOpen = Boolean(this._scanState.open);
+    const typePills = scanOpen
+      ? [
+          { id: "all", label: "All", isActive: this._typeFilter === "all" },
+          { id: "image", label: "Images", isActive: this._typeFilter === "image" },
+          { id: "audio", label: "Audio", isActive: this._typeFilter === "audio" },
+          { id: "video", label: "Video", isActive: this._typeFilter === "video" }
+        ]
+      : [
+          { id: "all", label: "All", isActive: this._typeFilter === "all" },
+          { id: "image", label: "Images", isActive: this._typeFilter === "image" },
+          { id: "audio", label: "Audio", isActive: this._typeFilter === "audio" },
+          { id: "video", label: "Video", isActive: this._typeFilter === "video" },
+          { id: "other", label: "Other", isActive: this._typeFilter === "other" }
+        ];
+
+    const scanBookmarkedSet = new Set(
+      bookmarksRaw
+        .filter(b => b.source === this._scanState.rootSource && (b.source !== "s3" || b.bucket === this._scanState.rootBucket))
+        .map(b => normalizePath(b.target))
+    );
+
+    const scanResults = this._scanState.results.map(r => ({
+      ...r,
+      isBookmarked: scanBookmarkedSet.has(r.path),
+      hasImage: r.images > 0,
+      hasAudio: r.audio > 0,
+      hasVideo: r.video > 0,
+      searchKey: `${r.relPath} ${r.name}`.toLowerCase()
+    }));
+
+    const scanRootLabel = this._scanState.rootTarget
+      ? safeDecode(this._scanState.rootTarget)
+      : `${this._scanState.rootSource} root`;
+
+    let scanSummary = "";
+    if (this._scanState.scanning) {
+      scanSummary = `Scanning ${this._scanState.scannedCount} folders… (${scanResults.length} with media)`;
+    } else {
+      const parts = [`${scanResults.length} media ${scanResults.length === 1 ? "folder" : "folders"}`, `scanned ${this._scanState.scannedCount}`];
+      if (this._scanState.canceled) parts.push("stopped early");
+      if (this._scanState.capped) parts.push(`limit ${SCAN_MAX_FOLDERS}`);
+      scanSummary = parts.join(" · ");
+    }
+
+    const scan = {
+      open: scanOpen,
+      scanning: this._scanState.scanning,
+      canceled: this._scanState.canceled,
+      capped: this._scanState.capped,
+      rootLabel: scanRootLabel,
+      summary: scanSummary,
+      results: scanResults,
+      hasResults: scanResults.length > 0,
+      hasCachedReturn: !scanOpen && !this._scanState.scanning && scanResults.length > 0,
+      cachedCount: scanResults.length
+    };
 
     return {
       source: this._source,
@@ -1068,6 +1359,7 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
       files,
       isEmpty: !this._isLoading && !this._browseError && dirs.length === 0 && files.length === 0,
       counts,
+      scan,
       uploading: this._uploading,
       uploadProgress: this._uploadProgress,
       hasAudioPreview: Boolean(this._audioSrc),
@@ -1086,6 +1378,38 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const query = String(this._searchQuery || "").trim().toLowerCase();
     const type = this._typeFilter || "all";
+
+    const clearBtn = container.querySelector("[data-fb-clear-search]");
+    if (clearBtn) {
+      clearBtn.classList.toggle("is-hidden", !query);
+    }
+
+    if (this._scanState.open) {
+      let visibleScan = 0;
+      for (const el of container.querySelectorAll("[data-fb-scan-row]")) {
+        const key = el.dataset.fbSearch || "";
+        const queryMatch = !query || key.includes(query);
+        let typeMatch = true;
+        if (type === "image") typeMatch = el.dataset.fbHasImage === "1";
+        else if (type === "audio") typeMatch = el.dataset.fbHasAudio === "1";
+        else if (type === "video") typeMatch = el.dataset.fbHasVideo === "1";
+        const show = queryMatch && typeMatch;
+        el.classList.toggle("is-hidden", !show);
+        if (show) visibleScan++;
+      }
+
+      const emptyFilterEl = container.querySelector(".pf2e-fb-scan-filter-empty");
+      if (emptyFilterEl) {
+        const showEmpty = !this._scanState.scanning && this._scanState.results.length > 0 && visibleScan === 0;
+        emptyFilterEl.classList.toggle("is-hidden", !showEmpty);
+      }
+
+      const countEl = container.querySelector(".pf2e-fb-count");
+      if (countEl) {
+        countEl.textContent = `${visibleScan} media ${visibleScan === 1 ? "folder" : "folders"}`;
+      }
+      return;
+    }
 
     let visibleDirs = 0;
     let visibleFiles = 0;
@@ -1118,11 +1442,6 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (countEl) {
       countEl.textContent = `${visibleDirs} ${visibleDirs === 1 ? "folder" : "folders"}, ${visibleFiles} ${visibleFiles === 1 ? "file" : "files"}`;
     }
-
-    const clearBtn = container.querySelector("[data-fb-clear-search]");
-    if (clearBtn) {
-      clearBtn.classList.toggle("is-hidden", !query);
-    }
   }
 
   /* ----------------------------------------------------------------------- */
@@ -1135,6 +1454,7 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     this._applyClientFilter(root);
     this._syncUploadBarDom();
+    this._syncScanStatusDom();
     this._syncAudioPlayerDom();
     this._syncPlayingRowHighlight();
 
@@ -1396,6 +1716,81 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
       // Cancel active batch upload
       if (target.closest("[data-fb-upload-cancel]")) {
         this._uploadCancelRequested = true;
+        return;
+      }
+
+      // Scan subfolders for images/audio/video
+      if (target.closest("[data-fb-scan-toggle]")) {
+        await this._toggleMediaScan();
+        return;
+      }
+
+      // Rescan displayed scan root
+      if (target.closest("[data-fb-scan-rescan]")) {
+        await this._startMediaScan({
+          source: this._scanState.rootSource,
+          target: this._scanState.rootTarget,
+          bucket: this._scanState.rootBucket
+        });
+        return;
+      }
+
+      // Stop active scan early (keeps results found so far)
+      if (target.closest("[data-fb-scan-stop]")) {
+        this._stopMediaScan();
+        return;
+      }
+
+      // Close scan view (returns to current folder listing)
+      if (target.closest("[data-fb-scan-close]")) {
+        if (this._scanState.scanning) this._stopMediaScan();
+        this._scanState.open = false;
+        this.render({ force: false });
+        return;
+      }
+
+      // Reopen cached session scan results from footer
+      if (target.closest("[data-fb-scan-reopen]")) {
+        if (this._scanState.results.length > 0) {
+          if (this._typeFilter === "other") this._typeFilter = "all";
+          this._scanState.open = true;
+          this.render({ force: false });
+        }
+        return;
+      }
+
+      // Bookmark a discovered folder directly from scan results
+      const scanBmBtn = target.closest("[data-fb-bookmark-scan]");
+      if (scanBmBtn) {
+        ev.stopPropagation();
+        const scanPath = scanBmBtn.dataset.fbBookmarkScan || "";
+        const row = this._scanState.results.find(r => r.path === scanPath);
+        const src = this._scanState.rootSource;
+        const bkt = this._scanState.rootBucket;
+        const existing = this._findBookmarkForLocation(src, scanPath, bkt);
+        let suggestedCategory = null;
+        if (!existing && row) {
+          const pathGuess = guessCategoryForFolder(scanPath);
+          if (row.audio > row.images && row.audio >= row.video) {
+            suggestedCategory = (pathGuess === "music" || pathGuess === "audio") ? pathGuess : "music";
+          } else if (row.video > row.images) {
+            suggestedCategory = "video";
+          } else {
+            suggestedCategory = pathGuess !== "folder" ? pathGuess : "images";
+          }
+        }
+        this._openBookmarkDialog({ existing, source: src, target: scanPath, bucket: bkt, suggestedCategory });
+        return;
+      }
+
+      // Click a scan result row -> jump straight into that folder
+      const scanRow = target.closest("[data-fb-scan-row]");
+      if (scanRow) {
+        const destPath = scanRow.dataset.fbScanRow ?? "";
+        await this.navigateTo(destPath, {
+          source: this._scanState.rootSource,
+          bucket: this._scanState.rootBucket
+        });
         return;
       }
 
