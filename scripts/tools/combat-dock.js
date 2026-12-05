@@ -35,13 +35,44 @@ const DELAY_FLAG_KEY = "combatDockDelayed";
  * Ensures `styles/combat-dock.css` is present in `document.head` even if the user
  * hot-reloaded (`F5`) without restarting Foundry to re-parse `module.json`.
  */
+let _stylesheetReadyPromise = null;
+let _stylesheetLoaded = false;
+
 function ensureCombatDockStylesheet() {
+  if (_stylesheetLoaded) return Promise.resolve();
+  if (_stylesheetReadyPromise) return _stylesheetReadyPromise;
+
   const href = `modules/${MODULE_ID}/styles/combat-dock.css`;
-  if (document.querySelector(`link[rel="stylesheet"][href*="${href}"]`)) return;
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = href;
-  document.head.appendChild(link);
+  const existing = document.querySelector(`link[rel="stylesheet"][href*="${href}"]`);
+  if (existing?.sheet) {
+    _stylesheetLoaded = true;
+    return Promise.resolve();
+  }
+
+  _stylesheetReadyPromise = new Promise((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      _stylesheetLoaded = true;
+      resolve();
+    };
+
+    const link = existing || document.createElement("link");
+    link.addEventListener("load", done, { once: true });
+    link.addEventListener("error", done, { once: true });
+    // Safety fallback so a slow/blocked request can never stall dock mounting
+    setTimeout(done, 1500);
+
+    if (!existing) {
+      link.rel = "stylesheet";
+      link.href = href;
+      document.head.appendChild(link);
+    } else if (existing.sheet) {
+      done();
+    }
+  });
+  return _stylesheetReadyPromise;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -245,6 +276,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._onOutsideRejoinClick = null;
     this._onResizeBound = foundry.utils.debounce(() => this._updateSafeBounds(), 120);
     this._resizeBound = false;
+    this._boundsRafId = null;
   }
 
   static DEFAULT_OPTIONS = {
@@ -270,8 +302,19 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   };
 
   _insertElement(element) {
+    // Position at safe top-center BEFORE inserting into document.body so it never flashes at top-left
+    this._updateSafeBounds(element);
     document.body.appendChild(element);
     return element;
+  }
+
+  setPosition() {
+    this._updateSafeBounds();
+    return this.position;
+  }
+
+  _updatePosition(position) {
+    return position;
   }
 
   _removeElement(element) {
@@ -286,6 +329,10 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   async close(options = {}) {
     this._clearHoverState();
     this._closeRejoinMenu();
+    if (this._boundsRafId !== null) {
+      cancelAnimationFrame(this._boundsRafId);
+      this._boundsRafId = null;
+    }
     if (this._resizeBound) {
       window.removeEventListener("resize", this._onResizeBound);
       this._resizeBound = false;
@@ -520,8 +567,8 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /* Safe Viewport Positioning (Never Collides with Controls or Sidebar)     */
   /* ----------------------------------------------------------------------- */
 
-  _updateSafeBounds() {
-    const el = this.element;
+  _updateSafeBounds(targetEl = null) {
+    const el = targetEl || this.element;
     if (!el) return;
 
     const vw = window.innerWidth || 1280;
@@ -671,6 +718,13 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._clearHoverState();
     this._closeRejoinMenu();
     this._updateSafeBounds();
+
+    // Re-verify safe bounds on the next frame in case Foundry UI chrome is still settling
+    if (this._boundsRafId !== null) cancelAnimationFrame(this._boundsRafId);
+    this._boundsRafId = requestAnimationFrame(() => {
+      this._boundsRafId = null;
+      this._updateSafeBounds();
+    });
 
     if (!this._resizeBound) {
       window.addEventListener("resize", this._onResizeBound);
@@ -1147,8 +1201,9 @@ class CombatDockController {
     }
   }
 
-  enable() {
-    ensureCombatDockStylesheet();
+  async enable() {
+    await ensureCombatDockStylesheet();
+    if (!this.isEnabled()) return;
     this._bindBaseHooks();
     this._bindSocket();
     this.sync();
@@ -1380,6 +1435,13 @@ class CombatDockController {
 
     this._refreshCombatActorSet();
     this._bindCombatHooks();
+
+    if (!_stylesheetLoaded) {
+      ensureCombatDockStylesheet().then(() => {
+        if (this.isEnabled() && game.combat) this.sync();
+      });
+      return;
+    }
 
     if (!this._app) {
       this._app = new CombatDockApp(this);

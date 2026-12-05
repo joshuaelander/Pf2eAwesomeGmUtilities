@@ -11,7 +11,15 @@
 /* Frameless Top-Center Shell                                                */
 /* ------------------------------------------------------------------------- */
 
+#pf2e-combat-dock.pf2e-cd-window,
 .pf2e-cd-window {
+  position: fixed !important;
+  top: 56px;
+  left: 50%;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translateX(-50%) !important;
+  z-index: 65 !important;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -21,7 +29,6 @@
   min-height: 0 !important;
   width: fit-content !important;
   height: auto !important;
-  inset: auto !important;
   overflow: visible !important;
   pointer-events: none;
   transition: none !important;
@@ -82,26 +89,28 @@
 .pf2e-cd-mini-bar {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 4px 8px;
+  gap: 10px;
+  padding: 7px 12px;
 }
 
 .pf2e-cd-round-pill {
-  padding: 2px 6px;
+  padding: 4px 9px;
   border-radius: 4px;
   background: var(--pf2e-gm-crimson-btn-bg);
   border: 1px solid rgba(var(--pf2e-gm-cream-rgb), 0.35);
   color: var(--pf2e-gm-text-header);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
+  letter-spacing: 0.03em;
   white-space: nowrap;
 }
 
 .pf2e-cd-mini-turn {
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--pf2e-gm-yellow-bright);
-  max-width: 200px;
+  max-width: 240px;
+  padding: 0 4px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -110,16 +119,18 @@
 .pf2e-cd-mini-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 22px;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  min-width: 28px;
   width: auto !important;
-  padding: 0 7px !important;
+  padding: 0 10px !important;
   margin: 0;
-  border-radius: 4px;
+  border-radius: 5px;
   border: 1px solid var(--pf2e-gm-border-btn);
   background: var(--pf2e-gm-bg-btn);
   color: var(--pf2e-gm-text-btn);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
