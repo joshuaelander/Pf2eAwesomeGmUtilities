@@ -104,7 +104,7 @@
                   <button type="button" class="pf2e-cd-init-badge is-rollable" data-cd-action="roll-combatant" data-combatant-id="{{this.id}}" title="{{localize "PF2E_AWESOME_GM.CombatDock.RollInit"}}">
                     <i class="fa-solid fa-dice-d20"></i>
                   </button>
-                {{else}}
+                {{else if ../showInitiative}}
                   <span class="pf2e-cd-init-badge">{{this.initDisplay}}</span>
                 {{/if}}
 

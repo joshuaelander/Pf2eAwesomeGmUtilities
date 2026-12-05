@@ -389,6 +389,10 @@
       "CombatDockBgOpacity": {
         "Name": "Combat Dock: Background Opacity (%)",
         "Hint": "Adjust the outer backdrop opacity behind the Combat Dock (0% = fully see-through so portrait cards and buttons float directly over the map; 95% = solid dark panel)."
+      },
+      "CombatDockShowInitiative": {
+        "Name": "Combat Dock: Show Initiative Numbers on Cards",
+        "Hint": "Displays each combatant's rolled initiative number in the top-left corner of their card. Disable for cleaner portraits once initiative is rolled (unrolled combatants still show a roll button, and hover tooltips still show initiative)."
       }
     }
   }

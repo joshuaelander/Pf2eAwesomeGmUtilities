@@ -67,7 +67,8 @@ import {
   COMBAT_DOCK_ACTIVE_POS_SETTING,
   COMBAT_DOCK_ACTIVE_BORDER_SETTING,
   COMBAT_DOCK_IMAGE_SOURCE_SETTING,
-  COMBAT_DOCK_BG_OPACITY_SETTING
+  COMBAT_DOCK_BG_OPACITY_SETTING,
+  COMBAT_DOCK_SHOW_INIT_SETTING
 } from "./tools/combat-dock.js";
 import { isUserGM, resolveHtmlRoot } from "./utils.js";
 
@@ -667,6 +668,19 @@ function registerSettings() {
     }
   });
 
+  // Combat Tracker Dock: Show Initiative Numbers on Cards (Default ON; unrolled d20 buttons & hover tooltips still show initiative)
+  game.settings.register(MODULE_ID, COMBAT_DOCK_SHOW_INIT_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockShowInitiative.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockShowInitiative.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => {
+      if (combatDockController.isEnabled()) combatDockController.sync();
+    }
+  });
+
   // Level 1-20 Build Planner & Guided Level-Up (Opt-In World Setting, Default OFF)
   game.settings.register(MODULE_ID, "enableLevelPlanner", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Name"),
@@ -744,6 +758,7 @@ function injectSettingsSectionHeaders(html) {
         COMBAT_DOCK_ENABLE_SETTING,
         COMBAT_DOCK_IMAGE_SOURCE_SETTING,
         COMBAT_DOCK_BG_OPACITY_SETTING,
+        COMBAT_DOCK_SHOW_INIT_SETTING,
         COMBAT_DOCK_ACTIVE_SCALE_SETTING,
         COMBAT_DOCK_ACTIVE_POS_SETTING,
         COMBAT_DOCK_ACTIVE_BORDER_SETTING,

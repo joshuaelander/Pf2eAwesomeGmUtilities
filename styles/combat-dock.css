@@ -787,6 +787,19 @@
   top: 40px;
 }
 
+/* When Initiative badge is hidden, tuck Delayed/Hidden badges cleanly into the top-left corner */
+.pf2e-cd-card:not(:has(.pf2e-cd-init-badge)) .pf2e-cd-delayed-badge {
+  top: 3px;
+}
+
+.pf2e-cd-card:not(:has(.pf2e-cd-init-badge)) .pf2e-cd-hidden-badge {
+  top: 3px;
+}
+
+.pf2e-cd-card.is-delayed:not(:has(.pf2e-cd-init-badge)) .pf2e-cd-hidden-badge {
+  top: 22px;
+}
+
 /* Top-Right Compact PF2e Condition Icons */
 .pf2e-cd-conds {
   position: absolute;

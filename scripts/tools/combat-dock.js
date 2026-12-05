@@ -30,6 +30,7 @@ export const COMBAT_DOCK_ACTIVE_POS_SETTING = "combatDockActivePosition";
 export const COMBAT_DOCK_ACTIVE_BORDER_SETTING = "combatDockActiveBorder";
 export const COMBAT_DOCK_IMAGE_SOURCE_SETTING = "combatDockImageSource";
 export const COMBAT_DOCK_BG_OPACITY_SETTING = "combatDockBgOpacity";
+export const COMBAT_DOCK_SHOW_INIT_SETTING = "combatDockShowInitiative";
 
 const DELAY_FLAG_KEY = "combatDockDelayed";
 
@@ -373,6 +374,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const activeScale = this.controller.getActiveScale();
     const activePos = this.controller.getActivePosition();
     const hasActiveBorder = this.controller.isActiveBorderEnabled();
+    const showInitiative = this.controller.isShowInitiativeEnabled();
     const imageSource = this.controller.getImageSource();
     const bgOpacity = this.controller.getBgOpacity();
     const bgAlpha = (bgOpacity / 100).toFixed(2);
@@ -577,6 +579,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       activeScaleClass: `active-scale-${activeScale}`,
       activePosClass: `active-pos-${activePos}`,
       hasActiveBorder,
+      showInitiative,
       bgAlpha,
       isBgTransparent,
       visibleCombatantCount,
@@ -1220,6 +1223,15 @@ class CombatDockController {
       return Boolean(game.settings.get(MODULE_ID, COMBAT_DOCK_ACTIVE_BORDER_SETTING));
     } catch {
       return false;
+    }
+  }
+
+  isShowInitiativeEnabled() {
+    try {
+      if (!game?.settings?.settings?.has?.(`${MODULE_ID}.${COMBAT_DOCK_SHOW_INIT_SETTING}`)) return true;
+      return Boolean(game.settings.get(MODULE_ID, COMBAT_DOCK_SHOW_INIT_SETTING));
+    } catch {
+      return true;
     }
   }
 
