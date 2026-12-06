@@ -31,6 +31,7 @@ export const COMBAT_DOCK_ACTIVE_BORDER_SETTING = "combatDockActiveBorder";
 export const COMBAT_DOCK_IMAGE_SOURCE_SETTING = "combatDockImageSource";
 export const COMBAT_DOCK_BG_OPACITY_SETTING = "combatDockBgOpacity";
 export const COMBAT_DOCK_SHOW_INIT_SETTING = "combatDockShowInitiative";
+export const COMBAT_DOCK_ANIMATE_SETTING = "combatDockTurnAnimation";
 
 const DELAY_FLAG_KEY = "combatDockDelayed";
 
@@ -300,6 +301,11 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._onResizeBound = foundry.utils.debounce(() => this._updateSafeBounds(), 120);
     this._resizeBound = false;
     this._boundsRafId = null;
+    this._lastTurnKey = "";
+    this._lastCombatId = "";
+    this._lastActiveId = "";
+    this._pendingFlip = null;
+    this._activeAnimations = [];
   }
 
   static DEFAULT_OPTIONS = {
@@ -346,12 +352,18 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   render(options = {}, _legacyOptions = {}) {
     if (typeof options === "boolean") options = { force: options };
+    this._captureFlipSnapshot();
     return super.render(options, _legacyOptions);
   }
 
   async close(options = {}) {
     this._clearHoverState();
     this._closeRejoinMenu();
+    this._cancelActiveAnimations();
+    this._pendingFlip = null;
+    this._lastTurnKey = "";
+    this._lastCombatId = "";
+    this._lastActiveId = "";
     if (this._boundsRafId !== null) {
       cancelAnimationFrame(this._boundsRafId);
       this._boundsRafId = null;
@@ -361,6 +373,113 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this._resizeBound = false;
     }
     return super.close({ animate: false, ...options });
+  }
+
+  /* ----------------------------------------------------------------------- */
+  /* Optional GPU-Only FLIP Turn Slide Animation (Zero Cost When OFF)        */
+  /* ----------------------------------------------------------------------- */
+
+  _computeTurnKey() {
+    const c = game.combat;
+    if (!c?.started) return "";
+    return `${c.id}:${c.round ?? 0}:${c.turn ?? -1}:${c.combatant?.id || ""}`;
+  }
+
+  _cancelActiveAnimations() {
+    if (!this._activeAnimations.length) return;
+    for (const anim of this._activeAnimations) {
+      try { anim.cancel(); } catch { /* ignore */ }
+    }
+    this._activeAnimations.length = 0;
+  }
+
+  _captureFlipSnapshot() {
+    if (!this.controller.isTurnAnimationEnabled()) return;
+    if (!this.rendered || this._collapsed || !this.element) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+
+    const nextKey = this._computeTurnKey();
+    const combatId = game.combat?.id || "";
+    if (!nextKey || !this._lastTurnKey || this._lastCombatId !== combatId || nextKey === this._lastTurnKey) {
+      return;
+    }
+    if (this._pendingFlip) return;
+
+    this._cancelActiveAnimations();
+    const track = this.element.querySelector(".pf2e-cd-track");
+    if (!track) return;
+
+    const rects = new Map();
+    const items = track.querySelectorAll(".pf2e-cd-card[data-combatant-id], .pf2e-cd-round-divider[data-flip-key]");
+    for (const el of items) {
+      const key = el.dataset.combatantId || el.dataset.flipKey;
+      if (!key) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0) rects.set(key, { left: r.left, width: r.width });
+    }
+    if (rects.size === 0) return;
+
+    this._pendingFlip = {
+      rects,
+      trackWidth: track.getBoundingClientRect().width || 400,
+      prevActiveId: this._lastActiveId
+    };
+  }
+
+  _playPendingFlip(track) {
+    const flip = this._pendingFlip;
+    this._pendingFlip = null;
+    if (!flip || !track || typeof Element.prototype.animate !== "function") return;
+
+    const items = track.querySelectorAll(".pf2e-cd-card[data-combatant-id], .pf2e-cd-round-divider[data-flip-key]");
+    const wrapThreshold = flip.rects.size >= 4 ? Math.max(200, Math.min(300, flip.trackWidth * 0.45)) : Infinity;
+    const duration = 210;
+    const easing = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+    for (const el of items) {
+      const key = el.dataset.combatantId || el.dataset.flipKey;
+      const old = key ? flip.rects.get(key) : null;
+      if (!old) continue;
+
+      const now = el.getBoundingClientRect();
+      const dx = Math.round(old.left - now.left);
+      const isNewActive = el.classList.contains("is-active") && key !== flip.prevActiveId;
+
+      if (Math.abs(dx) < 2 && !isNewActive) continue;
+
+      let keyframes;
+      if (Math.abs(dx) > wrapThreshold) {
+        const nudge = dx > 0 ? -16 : 16;
+        keyframes = [
+          { opacity: 0.25, transform: `translate3d(${nudge}px, 0, 0)` },
+          { opacity: 1, transform: "translate3d(0, 0, 0)" }
+        ];
+      } else if (isNewActive) {
+        keyframes = [
+          { transform: `translate3d(${dx}px, 0, 0) scale(0.92)` },
+          { transform: "translate3d(0, 0, 0) scale(1)" }
+        ];
+      } else {
+        keyframes = [
+          { transform: `translate3d(${dx}px, 0, 0)` },
+          { transform: "translate3d(0, 0, 0)" }
+        ];
+      }
+
+      try {
+        const anim = el.animate(keyframes, { duration, easing });
+        this._activeAnimations.push(anim);
+        const cleanup = () => {
+          const i = this._activeAnimations.indexOf(anim);
+          if (i >= 0) this._activeAnimations.splice(i, 1);
+          if (this._activeAnimations.length === 0) {
+            this._syncOverflowArrows();
+          }
+        };
+        anim.addEventListener("finish", cleanup, { once: true });
+        anim.addEventListener("cancel", cleanup, { once: true });
+      } catch { /* ignore */ }
+    }
   }
 
   /* ----------------------------------------------------------------------- */
@@ -648,6 +767,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   _syncOverflowArrows() {
+    if (this._activeAnimations.length > 0) return;
     const track = this.element?.querySelector(".pf2e-cd-track");
     const leftBtn = this.element?.querySelector(".pf2e-cd-scroll-btn.is-left");
     const rightBtn = this.element?.querySelector(".pf2e-cd-scroll-btn.is-right");
@@ -771,11 +891,15 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     const shell = root.querySelector(".pf2e-cd-shell");
-    if (!shell) return;
+    if (!shell) {
+      this._pendingFlip = null;
+      return;
+    }
 
     const track = shell.querySelector(".pf2e-cd-track");
     if (track) {
       this._scrollActiveIntoView();
+      this._playPendingFlip(track);
       track.addEventListener("scroll", () => this._syncOverflowArrows(), { passive: true });
       track.addEventListener("wheel", (e) => {
         if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
@@ -832,6 +956,13 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
       e.preventDefault();
       this._toggleTargetCombatant(card.dataset.combatantId, e);
     });
+
+    if (!track) {
+      this._pendingFlip = null;
+    }
+    this._lastTurnKey = this._computeTurnKey();
+    this._lastCombatId = game.combat?.id || "";
+    this._lastActiveId = game.combat?.started ? (game.combat.combatant?.id || "") : "";
   }
 
   async _handleControlAction(action, btn, event) {
@@ -1232,6 +1363,15 @@ class CombatDockController {
       return Boolean(game.settings.get(MODULE_ID, COMBAT_DOCK_SHOW_INIT_SETTING));
     } catch {
       return true;
+    }
+  }
+
+  isTurnAnimationEnabled() {
+    try {
+      if (!game?.settings?.settings?.has?.(`${MODULE_ID}.${COMBAT_DOCK_ANIMATE_SETTING}`)) return false;
+      return Boolean(game.settings.get(MODULE_ID, COMBAT_DOCK_ANIMATE_SETTING));
+    } catch {
+      return false;
     }
   }
 

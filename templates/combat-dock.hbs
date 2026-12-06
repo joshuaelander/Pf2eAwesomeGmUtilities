@@ -73,7 +73,7 @@
         <div class="pf2e-cd-track">
           {{#each entries}}
             {{#if this.isDivider}}
-              <div class="pf2e-cd-round-divider" title="Round {{this.nextRound}}">
+              <div class="pf2e-cd-round-divider" data-flip-key="divider-{{this.nextRound}}" title="Round {{this.nextRound}}">
                 <span>R{{this.nextRound}}</span>
               </div>
             {{else}}

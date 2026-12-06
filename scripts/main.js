@@ -68,7 +68,8 @@ import {
   COMBAT_DOCK_ACTIVE_BORDER_SETTING,
   COMBAT_DOCK_IMAGE_SOURCE_SETTING,
   COMBAT_DOCK_BG_OPACITY_SETTING,
-  COMBAT_DOCK_SHOW_INIT_SETTING
+  COMBAT_DOCK_SHOW_INIT_SETTING,
+  COMBAT_DOCK_ANIMATE_SETTING
 } from "./tools/combat-dock.js";
 import { isUserGM, resolveHtmlRoot } from "./utils.js";
 
@@ -681,6 +682,16 @@ function registerSettings() {
     }
   });
 
+  // Combat Tracker Dock: Optional Lightweight Turn Slide Animation (Default OFF -> zero animation overhead when disabled)
+  game.settings.register(MODULE_ID, COMBAT_DOCK_ANIMATE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockTurnAnimation.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockTurnAnimation.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: false
+  });
+
   // Level 1-20 Build Planner & Guided Level-Up (Opt-In World Setting, Default OFF)
   game.settings.register(MODULE_ID, "enableLevelPlanner", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Name"),
@@ -759,6 +770,7 @@ function injectSettingsSectionHeaders(html) {
         COMBAT_DOCK_IMAGE_SOURCE_SETTING,
         COMBAT_DOCK_BG_OPACITY_SETTING,
         COMBAT_DOCK_SHOW_INIT_SETTING,
+        COMBAT_DOCK_ANIMATE_SETTING,
         COMBAT_DOCK_ACTIVE_SCALE_SETTING,
         COMBAT_DOCK_ACTIVE_POS_SETTING,
         COMBAT_DOCK_ACTIVE_BORDER_SETTING,

@@ -393,6 +393,10 @@
       "CombatDockShowInitiative": {
         "Name": "Combat Dock: Show Initiative Numbers on Cards",
         "Hint": "Displays each combatant's rolled initiative number in the top-left corner of their card. Disable for cleaner portraits once initiative is rolled (unrolled combatants still show a roll button, and hover tooltips still show initiative)."
+      },
+      "CombatDockTurnAnimation": {
+        "Name": "Combat Dock: Turn Slide Animation",
+        "Hint": "Adds a brief GPU-composited slide transition when advancing or rewinding combat turns. Default OFF (zero animation overhead when disabled; also respects OS Reduced Motion)."
       }
     }
   }
