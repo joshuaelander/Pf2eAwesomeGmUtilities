@@ -95,6 +95,22 @@
                     {{/if}}
                   {{/if}}
 
+                  <!-- 2B. PF2E XP TYPE (Top line value) -->
+                  {{#if isXp}}
+                    <div class="widget-progress-metric">
+                      <span class="widget-metric-val" style="color: {{theme.border}};">{{value}}</span>
+                      <span class="widget-metric-max">/{{max}} XP</span>
+                    </div>
+                    {{#if @root.isGM}}
+                      <div class="widget-mini-steppers">
+                        <button type="button" class="widget-mini-btn" data-action="adjust-value" data-id="{{id}}" data-delta="-10" title="-10 XP">-10</button>
+                        {{#if isXpLevelReady}}
+                          <button type="button" class="widget-mini-btn widget-xp-lvl-btn" data-action="xp-level-up" data-id="{{id}}" title="{{xpLevelUpTooltip}}"><i class="fa-solid fa-angles-up"></i></button>
+                        {{/if}}
+                      </div>
+                    {{/if}}
+                  {{/if}}
+
                   <!-- 3. CLOCK TYPE (Top line value) -->
                   {{#if isClock}}
                     <div class="widget-clock-metric">
@@ -151,6 +167,20 @@
                 <div class="widget-slim-progress-track" style="border-color: rgba(255,255,255,0.1);">
                   <div class="widget-slim-progress-fill" style="width: {{progressPercent}}%; background: {{theme.border}}; box-shadow: 0 0 6px {{theme.glow}};"></div>
                 </div>
+              {{/if}}
+
+              <!-- PF2e XP Bar & Quick Award Buttons -->
+              {{#if isXp}}
+                <div class="widget-slim-progress-track {{#if isXpLevelReady}}xp-ready{{/if}}" style="border-color: rgba(255,255,255,0.1);">
+                  <div class="widget-slim-progress-fill" style="width: {{progressPercent}}%; background: {{theme.border}}; box-shadow: 0 0 6px {{theme.glow}};"></div>
+                </div>
+                {{#if @root.isGM}}
+                  <div class="widget-xp-awards-row">
+                    {{#each xpAwards}}
+                      <button type="button" class="widget-xp-chip" data-action="adjust-value" data-id="{{../id}}" data-delta="{{amount}}" title="{{title}}">{{label}}</button>
+                    {{/each}}
+                  </div>
+                {{/if}}
               {{/if}}
 
               <!-- Clock Segment Donut & Slices -->

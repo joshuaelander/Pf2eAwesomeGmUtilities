@@ -181,6 +181,39 @@
                 </div>
               {{/if}}
 
+              <!-- 2B. PF2E EXPERIENCE POINTS (XP) -->
+              {{#if isXp}}
+                <div class="xp-layout">
+                  <div class="progress-bar-container {{#if isXpLevelReady}}xp-ready{{/if}}" style="border-color: {{theme.border}};">
+                    <div class="progress-bar-fill" style="width: {{progressPercent}}%; background: {{theme.border}}; box-shadow: 0 0 10px {{theme.glow}};"></div>
+                    <div class="progress-bar-overlay-text">
+                      <strong>{{value}}</strong> / {{max}} XP ({{progressPercent}}%)
+                      {{#if isXpLevelReady}}
+                        <span class="xp-ready-pill"><i class="fa-solid fa-star"></i> {{localize "PF2E_AWESOME_GM.ResourceTracker.Xp.LevelUpReady"}}</span>
+                      {{/if}}
+                    </div>
+                  </div>
+
+                  <div class="xp-award-steppers">
+                    {{#each xpAwards}}
+                      <button type="button" class="step-btn xp-award-btn" data-action="adjust-value" data-id="{{../id}}" data-delta="{{amount}}" title="{{title}}">{{label}}</button>
+                    {{/each}}
+                  </div>
+
+                  <div class="xp-util-row">
+                    <div class="xp-undo-btns">
+                      <button type="button" class="step-btn xp-sub-btn" data-action="adjust-value" data-id="{{id}}" data-delta="-10" title="Subtract 10 XP">-10</button>
+                      <button type="button" class="step-btn xp-sub-btn" data-action="adjust-value" data-id="{{id}}" data-delta="-40" title="Subtract 40 XP">-40</button>
+                    </div>
+                    {{#if isXpLevelReady}}
+                      <button type="button" class="step-btn xp-levelup-btn" data-action="xp-level-up" data-id="{{id}}" title="{{xpLevelUpTooltip}}">
+                        <i class="fa-solid fa-angles-up"></i> {{xpLevelUpLabel}}
+                      </button>
+                    {{/if}}
+                  </div>
+                </div>
+              {{/if}}
+
               <!-- 3. RADIAL SEGMENTED CLOCK -->
               {{#if isClock}}
                 <div class="clock-layout">

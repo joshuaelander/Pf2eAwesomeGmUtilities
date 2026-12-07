@@ -45,7 +45,29 @@ export const GM_UTILITIES_MENU_ICON = "fa-solid fa-dragon";
 
 export const DEFAULT_SESSION_SCENES = [];
 
+export const PF2E_XP_AWARDS = [
+  { amount: 10, label: "+10", title: "Minor Accomplishment (+10 XP)" },
+  { amount: 30, label: "+30", title: "Moderate Accomplishment (+30 XP)" },
+  { amount: 40, label: "+40", title: "Trivial Encounter (+40 XP)" },
+  { amount: 80, label: "+80", title: "Moderate Encounter (+80 XP)" },
+  { amount: 100, label: "+100", title: "Major Accomplishment (+100 XP)" },
+  { amount: 120, label: "+120", title: "Severe Encounter (+120 XP)" },
+  { amount: 160, label: "+160", title: "Extreme Encounter (+160 XP)" }
+];
+
 export const DEFAULT_RESOURCE_PRESETS = [
+  {
+    presetId: "pf2e-xp",
+    name: "Party Experience Points (XP)",
+    category: "party",
+    type: "xp",
+    value: 0,
+    min: 0,
+    max: 1000,
+    color: "gold",
+    icon: "fa-solid fa-star",
+    notes: "Standard PF2e leveling (1,000 XP per level; 800 Fast / 1,200 Slow)."
+  },
   {
     presetId: "rations",
     name: "Rations / Food",

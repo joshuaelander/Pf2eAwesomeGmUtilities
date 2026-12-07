@@ -107,12 +107,18 @@
         "TypeStage": "Affliction Stages (Disease / Poison / Curse)",
         "TypeReputation": "Reputation Subsystem (-50 to +50)",
         "TypeAttitude": "NPC Social Attitude (Hostile to Helpful)",
+        "TypeXp": "PF2e Experience Points (XP)",
         "LinkedActor": "Linked Player Character",
         "NoneParty": "[ None - Global / Party ]",
         "CurrentValue": "Current Value",
         "MinValue": "Minimum Value",
         "MaxValue": "Maximum Value / Target",
         "ClockSegments": "Clock Segments / Slices",
+        "StartingFilled": "Starting Filled Segments",
+        "XpCurrent": "Current XP",
+        "XpTarget": "XP Needed to Level Up",
+        "XpQuickTargets": "PF2e Speed",
+        "XpInfo": "Includes quick Paizo XP buttons (+10, +30, +40, +80, +100, +120, +160 XP) and overflow-safe Level Up.",
         "Direction": "Count Direction",
         "DirectionUp": "Count Up (0 -> Target, e.g. Victory Points, Alert)",
         "DirectionDown": "Count Down (Target -> 0, e.g. Rations, Doom Timer)",
@@ -158,6 +164,11 @@
         "MakeBetter": "Make attitude better (e.g. successful Make an Impression)",
         "Worse": "Worse",
         "Better": "Better"
+      },
+      "Xp": {
+        "LevelUpReady": "Level Up Ready!",
+        "LevelUpBtn": "Level Up (-{max} XP)",
+        "LevelUpTooltip": "Subtract {max} XP and carry over any excess XP into the next level"
       }
     },
     "ResourceWidget": {

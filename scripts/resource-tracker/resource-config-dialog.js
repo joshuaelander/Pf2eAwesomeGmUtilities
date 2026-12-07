@@ -368,6 +368,7 @@ export class ResourceConfigDialog {
     const types = [
       { key: "counter", label: game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Config.TypeCounter"), selected: currentTracker.type === "counter" },
       { key: "progress", label: game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Config.TypeProgress"), selected: currentTracker.type === "progress" },
+      { key: "xp", label: game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Config.TypeXp"), selected: currentTracker.type === "xp" },
       { key: "clock", label: game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Config.TypeClock"), selected: currentTracker.type === "clock" },
       { key: "stage", label: game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Config.TypeStage"), selected: currentTracker.type === "stage" },
       { key: "reputation", label: game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Config.TypeReputation"), selected: currentTracker.type === "reputation" },
@@ -387,21 +388,33 @@ export class ResourceConfigDialog {
       { key: "countdown", label: game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Config.DirectionDown"), selected: currentTracker.direction === "countdown" }
     ];
 
-    // Presets
+    // Presets with clean type labels
+    const typeDisplayMap = {
+      counter: "Counter",
+      progress: "Progress",
+      xp: "XP",
+      clock: "Clock",
+      stage: "Affliction",
+      reputation: "Reputation",
+      attitude: "Attitude"
+    };
     const presets = DEFAULT_RESOURCE_PRESETS.map(p => ({
       id: p.presetId,
       name: p.name,
       category: p.category,
-      type: p.type
+      type: p.type,
+      typeLabel: typeDisplayMap[p.type] || p.type
     }));
 
-    // Expanded quick icons for PF2e resources and subsystems
+    // 26 quick icons filling 2 complete 13-icon rows cleanly
     const quickIcons = [
+      { icon: "fa-solid fa-star", title: "XP / Experience" },
       { icon: "fa-solid fa-bread-slice", title: "Food / Bread" },
       { icon: "fa-solid fa-droplet", title: "Water / Potion" },
       { icon: "fa-solid fa-campground", title: "Camp / Supplies" },
       { icon: "fa-solid fa-trophy", title: "Victory Points" },
       { icon: "fa-solid fa-clock", title: "Clock / Time" },
+      { icon: "fa-solid fa-hourglass-half", title: "Countdown / Timer" },
       { icon: "fa-solid fa-bell", title: "Alert / Alarm" },
       { icon: "fa-solid fa-triangle-exclamation", title: "Danger / Alert" },
       { icon: "fa-solid fa-biohazard", title: "Disease / Sickened" },
@@ -414,6 +427,9 @@ export class ResourceConfigDialog {
       { icon: "fa-solid fa-fire", title: "Torches / Fire" },
       { icon: "fa-solid fa-scroll", title: "Lore / Research" },
       { icon: "fa-solid fa-book-bookmark", title: "Research / Study" },
+      { icon: "fa-solid fa-wand-magic-sparkles", title: "Magic / Focus" },
+      { icon: "fa-solid fa-compass", title: "Exploration / Travel" },
+      { icon: "fa-solid fa-dragon", title: "Threat / Boss" },
       { icon: "fa-solid fa-scale-balanced", title: "Reputation / Balance" },
       { icon: "fa-solid fa-award", title: "Reputation / Renown" },
       { icon: "fa-solid fa-handshake", title: "Attitude / Social" },
@@ -431,6 +447,13 @@ export class ResourceConfigDialog {
           { stage: 5, name: "Stage 5", effect: currentTracker.stages?.[4]?.effect || "" }
         ];
 
+    const initialType = currentTracker.type || "counter";
+    const isClock = initialType === "clock";
+    const isStage = initialType === "stage";
+    const isReputation = initialType === "reputation";
+    const isAttitude = initialType === "attitude";
+    const isXp = initialType === "xp";
+
     const context = {
       isNew,
       tracker: currentTracker,
@@ -442,7 +465,16 @@ export class ResourceConfigDialog {
       directions,
       presets,
       quickIcons,
-      stages
+      stages,
+      isClock,
+      isStage,
+      isReputation,
+      isAttitude,
+      isXp,
+      showDirection: initialType === "counter" || initialType === "progress" || isClock,
+      showMinMax: !isStage && !isAttitude,
+      hideMin: isClock || isXp,
+      hideMax: isClock
     };
 
     const content = await foundry.applications.handlebars.renderTemplate(
@@ -521,21 +553,66 @@ export class ResourceConfigDialog {
     const root = ResourceConfigDialog._resolveRoot(rootCandidate);
     if (!root) return;
 
-    // 1. Dynamic Type Visibility
+    // 1. Dynamic Type Visibility (uses `.is-hidden` so CSS !important grid/flex rules never bleed through)
     const typeSelect = root.querySelector('[name="type"]');
     const clockGroup = root.querySelector(".clock-options-group");
+    const directionGroup = root.querySelector(".direction-options-group");
     const stageGroup = root.querySelector(".stage-options-group");
     const reputationGroup = root.querySelector(".reputation-options-group");
     const attitudeGroup = root.querySelector(".attitude-options-group");
+    const xpGroup = root.querySelector(".xp-options-group");
     const minMaxGroup = root.querySelector(".min-max-group");
+    const minCol = root.querySelector(".min-col");
+    const maxCol = root.querySelector(".max-col");
+    const valColLabel = root.querySelector(".val-col-label");
+    const maxColLabel = root.querySelector(".max-col-label");
+
+    const labelCurrentDefault = game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Config.CurrentValue");
+    const labelClockFilled = game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Config.StartingFilled");
+    const labelXpCurrent = game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Config.XpCurrent");
+    const labelMaxDefault = game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Config.MaxValue");
+    const labelXpTarget = game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Config.XpTarget");
+
+    const syncXpSpeedButtons = () => {
+      const maxInput = root.querySelector('[name="max"]');
+      const curMax = Number(maxInput?.value);
+      root.querySelectorAll(".xp-speed-btn").forEach(btn => {
+        btn.classList.toggle("active", Number(btn.dataset.xpMax) === curMax);
+      });
+    };
 
     const updateTypeVisibility = () => {
       const type = typeSelect ? typeSelect.value : "counter";
-      if (clockGroup) clockGroup.style.display = type === "clock" ? "block" : "none";
-      if (stageGroup) stageGroup.style.display = type === "stage" ? "block" : "none";
-      if (reputationGroup) reputationGroup.style.display = type === "reputation" ? "block" : "none";
-      if (attitudeGroup) attitudeGroup.style.display = type === "attitude" ? "block" : "none";
-      if (minMaxGroup) minMaxGroup.style.display = (type === "stage" || type === "attitude") ? "none" : "";
+      const isClock = type === "clock";
+      const isStage = type === "stage";
+      const isReputation = type === "reputation";
+      const isAttitude = type === "attitude";
+      const isXp = type === "xp";
+      const showDirection = type === "counter" || type === "progress" || isClock;
+      const showMinMax = !isStage && !isAttitude;
+
+      clockGroup?.classList.toggle("is-hidden", !isClock);
+      directionGroup?.classList.toggle("is-hidden", !showDirection);
+      stageGroup?.classList.toggle("is-hidden", !isStage);
+      reputationGroup?.classList.toggle("is-hidden", !isReputation);
+      attitudeGroup?.classList.toggle("is-hidden", !isAttitude);
+      xpGroup?.classList.toggle("is-hidden", !isXp);
+
+      if (minMaxGroup) {
+        minMaxGroup.classList.toggle("is-hidden", !showMinMax);
+        minMaxGroup.classList.toggle("one-col-mode", isClock);
+        minMaxGroup.classList.toggle("two-col-mode", isXp);
+      }
+      minCol?.classList.toggle("is-hidden", isClock || isXp);
+      maxCol?.classList.toggle("is-hidden", isClock);
+
+      if (valColLabel) {
+        valColLabel.textContent = isClock ? labelClockFilled : (isXp ? labelXpCurrent : labelCurrentDefault);
+      }
+      if (maxColLabel) {
+        maxColLabel.textContent = isXp ? labelXpTarget : labelMaxDefault;
+      }
+      if (isXp) syncXpSpeedButtons();
     };
 
     if (typeSelect) {
@@ -546,6 +623,8 @@ export class ResourceConfigDialog {
         const minInput = root.querySelector('[name="min"]');
         const maxInput = root.querySelector('[name="max"]');
         const valInput = root.querySelector('[name="value"]');
+        const clockSelect = root.querySelector('[name="clockSegments"]');
+        const dirSelect = root.querySelector('[name="direction"]');
         if (type === "reputation") {
           if (minInput && Number(minInput.value) >= 0) minInput.value = -50;
           if (maxInput && Number(maxInput.value) <= 20) maxInput.value = 50;
@@ -556,9 +635,49 @@ export class ResourceConfigDialog {
           if (valInput) valInput.value = 3;
           const attSelect = root.querySelector('[name="attitudeSelect"]');
           if (attSelect) attSelect.value = "3";
+        } else if (type === "xp") {
+          if (minInput) minInput.value = 0;
+          if (maxInput && Number(maxInput.value) < 100) maxInput.value = 1000;
+          if (valInput && Number(valInput.value) === 10) valInput.value = 0;
+          if (dirSelect) dirSelect.value = "countup";
+          syncXpSpeedButtons();
+        } else if (type === "clock") {
+          const segs = Number(clockSelect?.value) || 6;
+          if (minInput) minInput.value = 0;
+          if (maxInput) maxInput.value = segs;
+          if (valInput && Number(valInput.value) > segs) valInput.value = 0;
         }
       });
       updateTypeVisibility();
+    }
+
+    // Sync Clock Max when Clock Segments dropdown changes
+    const clockSegSelect = root.querySelector('[name="clockSegments"]');
+    if (clockSegSelect) {
+      clockSegSelect.addEventListener("change", () => {
+        const segs = Number(clockSegSelect.value) || 6;
+        const maxInput = root.querySelector('[name="max"]');
+        const valInput = root.querySelector('[name="value"]');
+        if (maxInput) maxInput.value = segs;
+        if (valInput && Number(valInput.value) > segs) valInput.value = segs;
+      });
+    }
+
+    // Quick XP Level Speed Buttons (800 Fast / 1000 Standard / 1200 Slow)
+    root.querySelectorAll(".xp-speed-btn").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        const target = Number(btn.dataset.xpMax);
+        const maxInput = root.querySelector('[name="max"]');
+        if (maxInput && Number.isFinite(target) && target > 0) {
+          maxInput.value = target;
+          syncXpSpeedButtons();
+        }
+      });
+    });
+    const maxInputEl = root.querySelector('[name="max"]');
+    if (maxInputEl) {
+      maxInputEl.addEventListener("input", syncXpSpeedButtons);
     }
 
     // 2. Preset Selection Auto-fill
@@ -594,6 +713,7 @@ export class ResourceConfigDialog {
         if (dirSelect) dirSelect.value = preset.direction || "countup";
         const attSelect = root.querySelector('[name="attitudeSelect"]');
         if (attSelect && preset.type === "attitude") attSelect.value = String(preset.value || 3);
+        if (preset.type === "xp") syncXpSpeedButtons();
         if (iconInput) {
           iconInput.value = preset.icon;
           ResourceConfigDialog._updateIconPreview(root, preset.icon);
@@ -893,9 +1013,14 @@ export class ResourceConfigDialog {
     const root = ResourceConfigDialog._resolveRoot(rootCandidate);
     if (!root) return;
     const previewContainer = root.querySelector(".icon-preview-box");
+    const val = (iconValue || "").trim();
+
+    root.querySelectorAll(".quick-icon-pill").forEach(p => {
+      p.classList.toggle("active", p.dataset.icon === val);
+    });
+
     if (!previewContainer) return;
 
-    const val = (iconValue || "").trim();
     if (!val) {
       previewContainer.innerHTML = `<i class="fa-solid fa-box" style="font-size: 22px; color: var(--pf2e-gm-text-muted);"></i>`;
       return;
@@ -931,6 +1056,7 @@ export class ResourceConfigDialog {
     const isClock = type === "clock";
     const isReputation = type === "reputation";
     const isAttitude = type === "attitude";
+    const isXp = type === "xp";
 
     const parseNum = (raw, fallback) => {
       if (raw === "" || raw == null) return fallback;
@@ -938,8 +1064,8 @@ export class ResourceConfigDialog {
       return Number.isNaN(n) ? fallback : n;
     };
 
-    const min = isReputation ? parseNum(getVal("min"), -50) : (isAttitude ? 1 : parseNum(getVal("min"), 0));
-    const max = isReputation ? parseNum(getVal("max"), 50) : (isAttitude ? 5 : parseNum(getVal("max"), 20));
+    const min = isReputation ? parseNum(getVal("min"), -50) : (isAttitude ? 1 : (isXp ? 0 : parseNum(getVal("min"), 0)));
+    const max = isReputation ? parseNum(getVal("max"), 50) : (isAttitude ? 5 : (isXp ? Math.max(100, parseNum(getVal("max"), 1000)) : parseNum(getVal("max"), 20)));
     const rawVal = isAttitude ? parseNum(getVal("attitudeSelect") || getVal("value"), 3) : parseNum(getVal("value"), 0);
     const clockSegments = parseNum(getVal("clockSegments"), 6);
     const rawName = getVal("name").trim();
@@ -979,7 +1105,9 @@ export class ResourceConfigDialog {
         ? Math.max(0, Math.min(clockSegments, rawVal))
         : isAttitude
           ? Math.max(1, Math.min(5, rawVal || 3))
-          : Math.max(min, Math.min(max, rawVal));
+          : isXp
+            ? Math.max(0, rawVal)
+            : Math.max(min, Math.min(max, rawVal));
 
     const isPinned = Boolean(root.querySelector('[name="isPinned"]')?.checked);
     const visibleToPlayers = Boolean(root.querySelector('[name="visibleToPlayers"]')?.checked);
@@ -990,10 +1118,10 @@ export class ResourceConfigDialog {
       category: getVal("category") || "party",
       type: type,
       value: clampedVal,
-      min: isStage ? 1 : isClock ? 0 : isAttitude ? 1 : min,
+      min: isStage ? 1 : isClock ? 0 : isAttitude ? 1 : isXp ? 0 : min,
       max: isStage ? maxStages : isClock ? clockSegments : isAttitude ? 5 : max,
       clockSegments: clockSegments,
-      direction: getVal("direction") || "countup",
+      direction: isXp ? "countup" : (getVal("direction") || "countup"),
       actorId: getVal("actorId") || "",
       color: getVal("color") || "gold",
       icon: getVal("icon").trim() || "fa-solid fa-box",

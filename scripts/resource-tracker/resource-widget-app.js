@@ -7,6 +7,7 @@
 import {
   MODULE_ID,
   COLOR_THEMES,
+  PF2E_XP_AWARDS,
   getReputationTier,
   NPC_ATTITUDES,
   getAttitudeInfo
@@ -211,6 +212,7 @@ export class ResourceWidgetApp extends HandlebarsApplicationMixin(ApplicationV2)
       // Type flags
       const isCounter = t.type === "counter";
       const isProgress = t.type === "progress";
+      const isXp = t.type === "xp";
       const isClock = t.type === "clock";
       const isStage = t.type === "stage";
       const isReputation = t.type === "reputation";
@@ -219,7 +221,7 @@ export class ResourceWidgetApp extends HandlebarsApplicationMixin(ApplicationV2)
 
       // Numerical range calculation
       const minVal = t.min ?? 0;
-      const maxVal = t.max ?? 100;
+      const maxVal = t.max ?? (isXp ? 1000 : 100);
       const currentVal = t.value ?? minVal;
 
       // Progress bar percentage
@@ -228,6 +230,11 @@ export class ResourceWidgetApp extends HandlebarsApplicationMixin(ApplicationV2)
         100,
         Math.max(0, Math.round(((currentVal - minVal) / range) * 100))
       );
+
+      const isXpLevelReady = Boolean(isXp && currentVal >= maxVal);
+      const xpLevelUpTooltip = isXp
+        ? game.i18n.format("PF2E_AWESOME_GM.ResourceTracker.Xp.LevelUpTooltip", { max: maxVal })
+        : "";
 
       // Clock slice data
       let clockSlices = [];
@@ -297,11 +304,16 @@ export class ResourceWidgetApp extends HandlebarsApplicationMixin(ApplicationV2)
 
       return {
         ...t,
+        max: maxVal,
         theme,
         linkedActor,
         isImageIcon,
         isCounter,
         isProgress,
+        isXp,
+        isXpLevelReady,
+        xpLevelUpTooltip,
+        xpAwards: isXp ? PF2E_XP_AWARDS : [],
         isClock,
         isStage,
         isReputation,
@@ -553,6 +565,12 @@ export class ResourceWidgetApp extends HandlebarsApplicationMixin(ApplicationV2)
         if (!game.user.isGM) return;
         const delta = parseInt(actionEl.dataset.delta, 10) || 0;
         await game.pf2eAwesomeGmUtilities?.resourceTracker?.adjust(trackerId, delta);
+        break;
+      }
+
+      case "xp-level-up": {
+        if (!game.user.isGM) return;
+        await game.pf2eAwesomeGmUtilities?.resourceTracker?.app?.levelUpXp(trackerId);
         break;
       }
 

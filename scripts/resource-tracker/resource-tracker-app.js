@@ -10,6 +10,7 @@ import {
   COLOR_THEMES,
   DEFAULT_RESOURCE_PRESETS,
   DEFAULT_RESOURCE_TRACKERS,
+  PF2E_XP_AWARDS,
   REPUTATION_TIERS,
   getReputationTier,
   NPC_ATTITUDES,
@@ -210,6 +211,7 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
       // Type flags
       const isCounter = t.type === "counter";
       const isProgress = t.type === "progress";
+      const isXp = t.type === "xp";
       const isClock = t.type === "clock";
       const isStage = t.type === "stage";
       const isReputation = t.type === "reputation";
@@ -218,7 +220,7 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
 
       // Numerical range calculation
       const minVal = t.min ?? 0;
-      const maxVal = t.max ?? 100;
+      const maxVal = t.max ?? (isXp ? 1000 : 100);
       const currentVal = t.value ?? minVal;
 
       // Progress bar percentage
@@ -227,6 +229,15 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
         100,
         Math.max(0, Math.round(((currentVal - minVal) / range) * 100))
       );
+
+      // PF2e XP tracker metadata
+      const isXpLevelReady = Boolean(isXp && currentVal >= maxVal);
+      const xpLevelUpLabel = isXp
+        ? game.i18n.format("PF2E_AWESOME_GM.ResourceTracker.Xp.LevelUpBtn", { max: maxVal })
+        : "";
+      const xpLevelUpTooltip = isXp
+        ? game.i18n.format("PF2E_AWESOME_GM.ResourceTracker.Xp.LevelUpTooltip", { max: maxVal })
+        : "";
 
       // Clock slice data
       let clockSlices = [];
@@ -309,11 +320,17 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
 
       return {
         ...t,
+        max: maxVal,
         theme,
         linkedActor,
         isImageIcon,
         isCounter,
         isProgress,
+        isXp,
+        isXpLevelReady,
+        xpLevelUpLabel,
+        xpLevelUpTooltip,
+        xpAwards: isXp ? PF2E_XP_AWARDS : [],
         isClock,
         isStage,
         isReputation,
@@ -552,6 +569,11 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
         break;
       }
 
+      case "xp-level-up": {
+        await this.levelUpXp(trackerId);
+        break;
+      }
+
       case "set-clock-segment": {
         const seg = parseInt(actionEl.dataset.segment, 10);
         await this.setClockSegment(trackerId, seg);
@@ -656,7 +678,25 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
     if (tracker.type === "stage") return { min: 1, max: tracker.stages?.length || 5 };
     if (tracker.type === "attitude") return { min: 1, max: 5 };
     if (tracker.type === "reputation") return { min: tracker.min ?? -50, max: tracker.max ?? 50 };
+    if (tracker.type === "xp") return { min: tracker.min ?? 0, max: Number.POSITIVE_INFINITY };
     return { min: tracker.min ?? 0, max: tracker.max ?? 100 };
+  }
+
+  /**
+   * Subtracts one level threshold (e.g. 1000 XP) while preserving carryover XP.
+   * @param {string} id Tracker ID
+   */
+  async levelUpXp(id) {
+    const trackers = game.settings.get(MODULE_ID, "resourceTrackers") || [];
+    const tracker = trackers.find(t => t.id === id);
+    if (!tracker || tracker.type !== "xp") return;
+
+    const min = tracker.min ?? 0;
+    const threshold = Math.max(1, Number(tracker.max) || 1000);
+    const current = Number(tracker.value) || 0;
+    tracker.value = Math.max(min, current - threshold);
+
+    await this.saveTrackers(trackers);
   }
 
   /**
@@ -731,6 +771,8 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
       tracker.value = 3;
     } else if (tracker.type === "reputation") {
       tracker.value = 0;
+    } else if (tracker.type === "xp") {
+      tracker.value = tracker.min ?? 0;
     } else {
       tracker.value = tracker.direction === "countdown" ? (tracker.max ?? 100) : (tracker.min ?? 0);
     }
@@ -896,19 +938,23 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
           <span class="stat-label">Range: <strong>${min} &mdash; ${max}</strong></span>
         </div>
       `;
-    } else if (tracker.type === "progress") {
+    } else if (tracker.type === "progress" || tracker.type === "xp") {
       const min = tracker.min ?? 0;
-      const max = tracker.max ?? 100;
+      const max = tracker.max ?? (tracker.type === "xp" ? 1000 : 100);
       const val = tracker.value ?? min;
       const range = Math.max(1, max - min);
       const pct = Math.min(100, Math.max(0, Math.round(((val - min) / range) * 100)));
+      const unit = tracker.type === "xp" ? " XP" : "";
+      const readyTag = (tracker.type === "xp" && val >= max)
+        ? ` <span style="color: var(--pf2e-gm-yellow-bright); font-weight: bold;">&bull; ${escapeHtml(game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Xp.LevelUpReady"))}</span>`
+        : "";
       bodyHtml = `
         <div class="pf2e-resource-progress-stat">
           <div class="progress-bar-rail" style="background: rgba(0,0,0,0.5); border-radius: 4px; overflow: hidden; height: 14px; border: 1px solid ${theme.border};">
             <div class="progress-bar-fill" style="width: ${pct}%; background: ${theme.border}; height: 100%;"></div>
           </div>
           <div class="progress-labels" style="display: flex; justify-content: space-between; font-size: 0.85em; margin-top: 4px;">
-            <span><strong>${val}</strong> / ${max}</span>
+            <span><strong>${val}</strong> / ${max}${unit}${readyTag}</span>
             <span><strong>${pct}%</strong></span>
           </div>
         </div>

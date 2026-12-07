@@ -1255,6 +1255,104 @@
   gap: 10px !important;
 }
 
+.resource-config-form .form-row.three-col.two-col-mode {
+  grid-template-columns: 1fr 1fr !important;
+}
+
+.resource-config-form .form-row.three-col.one-col-mode {
+  grid-template-columns: 1fr !important;
+}
+
+/* Type-specific contextual options container inside Tracker Details */
+.resource-config-form .type-specific-panel {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  padding: 10px !important;
+  margin-top: 2px !important;
+  background: var(--pf2e-gm-bg-inset) !important;
+  border: 1px solid var(--pf2e-gm-border-subtle) !important;
+  border-radius: 6px !important;
+}
+
+.resource-config-form .xp-speed-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  margin-bottom: 6px !important;
+}
+
+.resource-config-form .xp-speed-label {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  color: var(--pf2e-gm-text-cream) !important;
+}
+
+.resource-config-form .xp-speed-btns {
+  display: inline-flex !important;
+  gap: 5px !important;
+  flex-wrap: wrap !important;
+}
+
+.resource-config-form .xp-speed-btn {
+  background: var(--pf2e-gm-bg-btn) !important;
+  border: 1px solid var(--pf2e-gm-border-btn) !important;
+  color: var(--pf2e-gm-text-btn) !important;
+  padding: 3px 9px !important;
+  height: auto !important;
+  width: auto !important;
+  margin: 0 !important;
+  border-radius: 4px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: all 0.12s ease !important;
+}
+
+.resource-config-form .xp-speed-btn:hover {
+  background: var(--pf2e-gm-bg-btn-hover) !important;
+  border-color: var(--pf2e-gm-yellow) !important;
+  color: var(--pf2e-gm-text-white) !important;
+}
+
+.resource-config-form .xp-speed-btn.active {
+  background: rgba(var(--pf2e-gm-yellow-rgb), 0.18) !important;
+  border-color: var(--pf2e-gm-yellow) !important;
+  color: var(--pf2e-gm-yellow-bright) !important;
+}
+
+.resource-config-form .xp-info-box {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  background: rgba(var(--pf2e-gm-yellow-rgb), 0.1) !important;
+  border: 1px solid rgba(var(--pf2e-gm-yellow-rgb), 0.35) !important;
+  border-radius: 5px !important;
+  padding: 7px 10px !important;
+  font-size: 11px !important;
+  line-height: 1.4 !important;
+  color: var(--pf2e-gm-text-secondary) !important;
+}
+
+.resource-config-form .xp-info-box i {
+  color: var(--pf2e-gm-yellow-bright) !important;
+  font-size: 13px !important;
+  flex-shrink: 0 !important;
+}
+
+/* Guaranteed hiding utility that overrides .form-group / .form-row !important rules */
+.resource-config-form .form-group.is-hidden,
+.resource-config-form .form-row.is-hidden,
+.resource-config-form .stage-options-group.is-hidden,
+.resource-config-form .is-hidden {
+  display: none !important;
+}
+
 /* Floating Widget & Player Visibility Checkbox Cards */
 .widget-visibility-row {
   display: grid !important;
@@ -1430,9 +1528,8 @@
 }
 
 .resource-config-form .quick-icons-palette {
-  display: flex !important;
-  flex-direction: row !important;
-  flex-wrap: wrap !important;
+  display: grid !important;
+  grid-template-columns: repeat(13, minmax(0, 1fr)) !important;
   gap: 6px !important;
   align-items: center !important;
   width: 100% !important;
@@ -1441,13 +1538,11 @@
 }
 
 .resource-config-form .quick-icon-pill {
-  width: 32px !important;
+  width: 100% !important;
   height: 32px !important;
-  min-width: 32px !important;
-  max-width: 32px !important;
+  min-width: 0 !important;
   min-height: 32px !important;
   max-height: 32px !important;
-  flex: 0 0 32px !important;
   padding: 0 !important;
   margin: 0 !important;
   display: inline-flex !important;
@@ -1462,6 +1557,13 @@
   line-height: 1 !important;
   transition: all 0.15s ease !important;
   box-sizing: border-box !important;
+}
+
+.resource-config-form .quick-icon-pill.active {
+  background: rgba(var(--pf2e-gm-yellow-rgb), 0.2) !important;
+  border-color: var(--pf2e-gm-yellow) !important;
+  color: var(--pf2e-gm-yellow-bright) !important;
+  box-shadow: 0 0 8px rgba(var(--pf2e-gm-yellow-rgb), 0.35) !important;
 }
 
 .resource-config-form .quick-icon-pill:hover {
@@ -2418,4 +2520,116 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ==========================================================================
+   PF2e Experience Points (XP) Tracker Layout (Panel & Floating HUD)
+   ========================================================================== */
+
+.xp-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.progress-bar-container.xp-ready {
+  box-shadow: 0 0 12px rgba(var(--pf2e-gm-yellow-rgb), 0.55), inset 0 2px 5px rgba(0, 0, 0, 0.7);
+}
+
+.xp-ready-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: rgba(var(--pf2e-gm-bg-sidebar-rgb), 0.85);
+  border: 1px solid var(--pf2e-gm-yellow-bright);
+  color: var(--pf2e-gm-yellow-bright);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.xp-award-steppers {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.xp-award-btn {
+  padding: 5px 4px;
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.xp-util-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.xp-undo-btns {
+  display: flex;
+  gap: 4px;
+}
+
+.xp-sub-btn {
+  padding: 3px 8px;
+  font-size: 11px;
+  color: var(--pf2e-gm-text-subtle);
+}
+
+.xp-levelup-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  font-size: 11px;
+  background: var(--pf2e-gm-cta-bg);
+  border-color: var(--pf2e-gm-yellow);
+  color: var(--pf2e-gm-yellow-bright);
+  box-shadow: 0 0 8px rgba(var(--pf2e-gm-yellow-rgb), 0.35);
+}
+
+.xp-levelup-btn:hover {
+  background: var(--pf2e-gm-cta-bg-hover);
+  border-color: var(--pf2e-gm-yellow-bright);
+  color: var(--pf2e-gm-text-white);
+}
+
+/* Floating HUD XP Quick-Award Chips */
+.widget-xp-awards-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.widget-xp-chip {
+  background: var(--pf2e-gm-bg-btn);
+  border: 1px solid rgba(var(--pf2e-gm-cream-rgb), 0.22);
+  color: var(--pf2e-gm-text-btn);
+  border-radius: 3px;
+  padding: 2px 1px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.1s ease;
+}
+
+.widget-xp-chip:hover {
+  background: var(--pf2e-gm-bg-btn-hover);
+  border-color: var(--pf2e-gm-yellow);
+  color: var(--pf2e-gm-yellow-bright);
+}
+
+.widget-xp-lvl-btn {
+  background: var(--pf2e-gm-cta-bg) !important;
+  border-color: var(--pf2e-gm-yellow) !important;
+  color: var(--pf2e-gm-yellow-bright) !important;
 }
