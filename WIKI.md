@@ -22,9 +22,10 @@ All GM tools can be opened from the **Session GM Utilities** and **Planning GM U
 12. [Combat Tracker Dock (Opt-In)](#12-combat-tracker-dock-opt-in)
 13. [Quick Shapes & Area Effects (GM Only)](#13-quick-shapes--area-effects-gm-only)
 14. [AP Player's Guide Generator (GM Only)](#14-ap-players-guide-generator-gm-only)
-15. [Performance Profiler (GM Only, Opt-In)](#15-performance-profiler-gm-only-opt-in)
-16. [Module Settings](#16-module-settings)
-17. [Default Keybindings](#17-default-keybindings)
+15. [Custom Item & Rule Element Builder (GM Only)](#15-custom-item--rule-element-builder-gm-only)
+16. [Performance Profiler (GM Only, Opt-In)](#16-performance-profiler-gm-only-opt-in)
+17. [Module Settings](#17-module-settings)
+18. [Default Keybindings](#18-default-keybindings)
 
 ---
 
@@ -215,7 +216,19 @@ Open from the **Planning GM Utilities** toolbar menu (or the `PF2e Player's Guid
 
 ---
 
-## 15. Performance Profiler (GM Only, Opt-In)
+## 15. Custom Item & Rule Element Builder (GM Only)
+
+Open from the **Planning GM Utilities** menu (**Custom Item Builder**) or the `PF2e Custom Item & Rule Builder` macro. Lets you build homebrew PF2e items, relics, and rule elements visually without having to memorize JSON keys.
+
+- **Build New or Edit Existing:** Create a new Worn/Held Item, Weapon, Armor, Consumable, Effect, Feat/Boon, or Relic (with aspect & Minor/Major/Grand gift helpers), **or** drag any existing item from your Items sidebar or a player's sheet onto the top panel to edit its rules directly.
+- **1-Click Starter Rules:** Instantly add common rules like skill bonuses, `+5 ft` speed, `+1d6` fire damage, level-scaling resistance, Darkvision, Fly speed, critical-hit roll notes, toggleable glowing light, or a Relic Gift starter bundle.
+- **Visual Rule Editor:** Configure `FlatModifier`, `DamageDice`, `Resistance`, `Weakness`, `Immunity`, `Sense`, `BaseSpeed`, `RollOption` (sheet toggle switches), `Note`, `TokenLight`, `GrantItem` (drag-and-drop any feat/condition/item to auto-fill its UUID), and Languages.
+- **Easy Toggle Wiring:** Adding a **Toggle Switch** (`RollOption`) automatically makes it selectable in the **When Active** dropdown of every other rule on the item so activated powers and relic gifts work with zero manual predicate typing.
+- **Create, Give, or Copy JSON:** Create the item in your Items sidebar, drop it straight onto the selected token's inventory, save updated rules back onto an existing item, or expand **Live PF2e JSON Preview** to copy clean JSON.
+
+---
+
+## 16. Performance Profiler (GM Only, Opt-In)
 
 Disabled by default and strictly GM-only. Enable **Enable Performance Checker & Module Profiler** in Module Settings, then press `Shift + P` or click the gauge icon in the **GM Utilities** menu.
 
@@ -227,7 +240,7 @@ Disabled by default and strictly GM-only. Enable **Enable Performance Checker & 
 
 ---
 
-## 16. Module Settings
+## 17. Module Settings
 
 Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities** (GM-only):
 
@@ -263,7 +276,7 @@ Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities
 
 ---
 
-## 17. Default Keybindings
+## 18. Default Keybindings
 
 All shortcuts can be changed under **Configure Controls → PF2e Awesome GM Utilities**:
 

@@ -44,6 +44,9 @@ export const QUICK_SHAPES_MACRO_ICON = "icons/svg/portal.svg";
 export const PLAYERS_GUIDE_MACRO_NAME = "PF2e Player's Guide Generator";
 export const PLAYERS_GUIDE_MACRO_ICON = "icons/svg/book.svg";
 
+export const RULE_BUILDER_MACRO_NAME = "PF2e Custom Item & Rule Builder";
+export const RULE_BUILDER_MACRO_ICON = "icons/svg/upgrade.svg";
+
 export const MACRO_FOLDER_NAME = "PF2e Awesome GM Utilities";
 export const MACRO_FOLDER_COLOR = "#7a0b0b";
 

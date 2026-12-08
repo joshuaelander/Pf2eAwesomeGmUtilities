@@ -30,6 +30,8 @@ import {
   QUICK_SHAPES_MACRO_ICON,
   PLAYERS_GUIDE_MACRO_NAME,
   PLAYERS_GUIDE_MACRO_ICON,
+  RULE_BUILDER_MACRO_NAME,
+  RULE_BUILDER_MACRO_ICON,
   MACRO_FOLDER_NAME,
   MACRO_FOLDER_COLOR,
   GM_UTILITIES_MENU_ICON,
@@ -83,6 +85,7 @@ import {
   handleQuickShapeRegionEvent
 } from "./tools/quick-shapes.js";
 import { PlayersGuideApp } from "./tools/players-guide.js";
+import { RuleBuilderApp } from "./tools/rule-builder.js";
 import { isUserGM, resolveHtmlRoot } from "./utils.js";
 
 let soundPadInstance = null;
@@ -97,6 +100,7 @@ let gmScreenInstance = null;
 let fileBrowserInstance = null;
 let quickShapesInstance = null;
 let playersGuideInstance = null;
+let ruleBuilderInstance = null;
 
 function getSoundPad() {
   if (!soundPadInstance) {
@@ -226,6 +230,13 @@ function getPlayersGuide() {
     playersGuideInstance = new PlayersGuideApp();
   }
   return playersGuideInstance;
+}
+
+function getRuleBuilder() {
+  if (!ruleBuilderInstance) {
+    ruleBuilderInstance = new RuleBuilderApp();
+  }
+  return ruleBuilderInstance;
 }
 
 function rerenderOpenCharacterSheets() {
@@ -1132,6 +1143,14 @@ const SCENE_CONTROL_TOOLS = {
     button: true,
     onClick: () => getPlayersGuide().toggle()
   },
+  ruleBuilder: {
+    name: "pf2e-rule-builder",
+    title: "Custom Item Builder",
+    icon: "fa-solid fa-hammer",
+    visible: true,
+    button: true,
+    onClick: () => getRuleBuilder().toggle()
+  },
   journalStyler: {
     name: "pf2e-journal-styler",
     title: "AP Journal Editor",
@@ -1319,6 +1338,7 @@ function registerSceneControls(controls) {
   if (isGM) {
     const planningTools = [
       selectTokensTool,
+      T.ruleBuilder,
       T.playersGuide,
       T.placeSceneLink,
       T.journalStyler,
@@ -1432,6 +1452,11 @@ const DESIRED_MACROS = [
     name: PLAYERS_GUIDE_MACRO_NAME,
     icon: PLAYERS_GUIDE_MACRO_ICON,
     command: `game.pf2eAwesomeGmUtilities.playersGuide.toggle();`
+  },
+  {
+    name: RULE_BUILDER_MACRO_NAME,
+    icon: RULE_BUILDER_MACRO_ICON,
+    command: `game.pf2eAwesomeGmUtilities.ruleBuilder.toggle();`
   }
 ];
 
@@ -1718,6 +1743,13 @@ Hooks.once("ready", async () => {
       get app() { return getPlayersGuide(); },
       toggle: () => getPlayersGuide().toggle(),
       render: (options = { force: true }) => getPlayersGuide().render(options)
+    };
+
+    game.pf2eAwesomeGmUtilities.ruleBuilder = {
+      get app() { return getRuleBuilder(); },
+      toggle: () => getRuleBuilder().toggle(),
+      render: (options = { force: true }) => getRuleBuilder().render(options),
+      openForItem: (itemDoc) => getRuleBuilder().openForItem(itemDoc)
     };
 
     game.pf2eAwesomeGmUtilities.performanceMonitor = {

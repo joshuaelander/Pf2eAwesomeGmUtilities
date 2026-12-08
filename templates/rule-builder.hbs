@@ -1,0 +1,592 @@
+<div class="rb-root">
+  <div class="rb-scroll-body">
+
+    {{!-- 1. Target Item / Drag-and-Drop Banner --}}
+    <section class="rb-card rb-target-drop">
+      {{#if isEditingExisting}}
+      <div class="rb-editing-bar">
+        <img class="rb-item-thumb" src="{{editingItemMeta.img}}" alt="" />
+        <div class="rb-editing-info">
+          <span class="rb-editing-kicker">Editing Existing PF2e Item</span>
+          <strong>{{editingItemMeta.name}}</strong>
+          {{#if editingItemMeta.ownerName}}
+          <span class="rb-editing-owner">Owned by {{editingItemMeta.ownerName}} · Type: {{editingItemMeta.type}}</span>
+          {{else}}
+          <span class="rb-editing-owner">World Item · Type: {{editingItemMeta.type}}</span>
+          {{/if}}
+        </div>
+        <button type="button" class="rb-btn-subtle" data-action="clearTargetItem">
+          <i class="fa-solid fa-plus"></i> Switch to New Item
+        </button>
+      </div>
+      {{else}}
+      <div class="rb-card-head">
+        <i class="fa-solid fa-wand-magic-sparkles"></i>
+        <span>Custom Item Setup</span>
+        <span class="rb-head-hint"><i class="fa-solid fa-file-import"></i> Tip: Drag any existing Item here to edit its rules directly</span>
+      </div>
+
+      {{!-- Item Type Selector --}}
+      <div class="rb-type-bar">
+        {{#each itemTypes}}
+        <button
+          type="button"
+          class="rb-type-btn {{#if this.active}}is-active{{/if}}"
+          data-action="selectItemType"
+          data-item-type="{{this.id}}">
+          <i class="{{this.iconClass}}"></i>
+          <span>{{this.label}}</span>
+        </button>
+        {{/each}}
+      </div>
+
+      <div class="rb-item-grid">
+        <label class="rb-field rb-span-2">
+          <span>Item Name</span>
+          <input type="text" class="rb-input" value="{{item.name}}" data-rb-item="name" placeholder="e.g. Sunblade of the Dawn, Cloak of Embers" />
+        </label>
+        <label class="rb-field">
+          <span>Level</span>
+          <input type="number" class="rb-input" min="0" max="25" value="{{item.level}}" data-rb-item="level" />
+        </label>
+        <label class="rb-field">
+          <span>Price (gp)</span>
+          <input type="number" class="rb-input" min="0" value="{{item.priceGp}}" data-rb-item="priceGp" />
+        </label>
+        <label class="rb-field">
+          <span>Rarity</span>
+          <select class="rb-select" data-rb-item="rarity">
+            {{#each rarities}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="rb-field rb-span-2">
+          <span>Extra Traits (comma-separated, optional)</span>
+          <input type="text" class="rb-input" value="{{item.extraTraits}}" data-rb-item="extraTraits" placeholder="e.g. fire, light, shadow, aura" />
+        </label>
+      </div>
+
+      <div class="rb-trait-row">
+        {{#each quickTraits}}
+        <button
+          type="button"
+          class="rb-pill {{#if this.active}}is-active{{/if}}"
+          data-action="toggleTrait"
+          data-trait="{{this.id}}">
+          {{this.label}}
+        </button>
+        {{/each}}
+      </div>
+
+      {{#if isRelic}}
+      <div class="rb-relic-bar">
+        <label class="rb-field">
+          <span>Relic Aspect</span>
+          <select class="rb-select" data-rb-item="relicAspect">
+            {{#each relicAspects}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="rb-field">
+          <span>Relic Gift Tier</span>
+          <select class="rb-select" data-rb-item="relicTier">
+            <option value="minor" {{#if isRelicMinor}}selected{{/if}}>Minor Gift (Lvl 1–8)</option>
+            <option value="major" {{#if isRelicMajor}}selected{{/if}}>Major Gift (Lvl 9–16)</option>
+            <option value="grand" {{#if isRelicGrand}}selected{{/if}}>Grand Gift (Lvl 17–20)</option>
+          </select>
+        </label>
+      </div>
+      {{/if}}
+
+      <label class="rb-field">
+        <span>Item Description / Flavor (Optional)</span>
+        <textarea class="rb-textarea" rows="2" data-rb-item="description" placeholder="Short description or activation flavor text...">{{item.description}}</textarea>
+      </label>
+      {{/if}}
+    </section>
+
+    {{!-- 2. 1-Click Quick Recipes --}}
+    <section class="rb-card rb-recipes-card">
+      <div class="rb-card-head">
+        <i class="fa-solid fa-bolt"></i>
+        <span>1-Click Starter Rules</span>
+        <span class="rb-head-hint">Instantly appends a working PF2e rule you can customize below</span>
+      </div>
+      <div class="rb-recipe-row">
+        {{#each recipes}}
+        <button type="button" class="rb-recipe-btn" data-action="applyRecipe" data-recipe="{{this.id}}">
+          <i class="{{this.icon}}"></i>
+          <span>{{this.label}}</span>
+        </button>
+        {{/each}}
+      </div>
+    </section>
+
+    {{!-- 3. Guided Visual Rule Element Builder --}}
+    <section class="rb-card rb-builder-card">
+      <div class="rb-card-head">
+        <i class="fa-solid fa-sliders"></i>
+        <span>{{#if isEditingRule}}Edit Rule Element{{else}}Build a Rule Element{{/if}}</span>
+      </div>
+
+      <div class="rb-kind-grid">
+        {{#each ruleKinds}}
+        <button
+          type="button"
+          class="rb-kind-btn {{#if this.active}}is-active{{/if}}"
+          data-action="selectRuleKind"
+          data-kind="{{this.id}}"
+          title="{{this.desc}}">
+          <i class="{{this.icon}}"></i>
+          <span>{{this.label}}</span>
+        </button>
+        {{/each}}
+      </div>
+
+      <p class="rb-kind-desc">{{activeKindDef.desc}}</p>
+
+      <div class="rb-ed-body">
+
+        {{!-- FlatModifier --}}
+        {{#if isFlatMod}}
+        <div class="rb-ed-grid">
+          <label class="rb-field">
+            <span>Target Stat / Roll</span>
+            <select class="rb-select" data-rb-ed="modSelector">
+              {{#each modSelectorGroups}}
+              <optgroup label="{{this.group}}">
+                {{#each this.items}}
+                <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+                {{/each}}
+              </optgroup>
+              {{/each}}
+            </select>
+          </label>
+          <label class="rb-field">
+            <span>Bonus Type</span>
+            <select class="rb-select" data-rb-ed="modType">
+              <option value="item" {{#if isModItem}}selected{{/if}}>Item Bonus</option>
+              <option value="status" {{#if isModStatus}}selected{{/if}}>Status Bonus</option>
+              <option value="circumstance" {{#if isModCirc}}selected{{/if}}>Circumstance Bonus</option>
+              <option value="untyped" {{#if isModUntyped}}selected{{/if}}>Untyped</option>
+            </select>
+          </label>
+          <label class="rb-field">
+            <span>Value or PF2e Formula</span>
+            <input type="text" class="rb-input" value="{{ed.modValue}}" data-rb-ed="modValue" placeholder="e.g. 1, 2, 5, floor(@actor.level / 2)" />
+          </label>
+          <label class="rb-field">
+            <span>Custom Label (Optional)</span>
+            <input type="text" class="rb-input" value="{{ed.modLabel}}" data-rb-ed="modLabel" placeholder="Defaults to item name" />
+          </label>
+        </div>
+        <div class="rb-preset-chips">
+          <span class="rb-preset-lbl">Quick Values:</span>
+          <button type="button" class="rb-mini-chip" data-action="applyValuePreset" data-field="modValue" data-val="1">+1</button>
+          <button type="button" class="rb-mini-chip" data-action="applyValuePreset" data-field="modValue" data-val="2">+2</button>
+          <button type="button" class="rb-mini-chip" data-action="applyValuePreset" data-field="modValue" data-val="3">+3</button>
+          <button type="button" class="rb-mini-chip" data-action="applyValuePreset" data-field="modValue" data-val="5">+5</button>
+          <button type="button" class="rb-mini-chip" data-action="applyValuePreset" data-field="modValue" data-val="10">+10</button>
+          <button type="button" class="rb-mini-chip" data-action="applyValuePreset" data-field="modValue" data-val="max(1, floor(@actor.level / 2))">Half Level</button>
+          <button type="button" class="rb-mini-chip" data-action="applyValuePreset" data-field="modValue" data-val="@actor.level">Full Level</button>
+        </div>
+        {{/if}}
+
+        {{!-- DamageDice --}}
+        {{#if isDamageDice}}
+        <div class="rb-ed-grid">
+          <label class="rb-field">
+            <span>Applies To</span>
+            <select class="rb-select" data-rb-ed="dmgSelector">
+              <option value="{item|_id}-damage" {{#if isDmgThisWeapon}}selected{{/if}}>This Weapon Only</option>
+              <option value="strike-damage" {{#if isDmgStrike}}selected{{/if}}>All Strikes</option>
+              <option value="melee-strike-damage" {{#if isDmgMelee}}selected{{/if}}>Melee Strikes Only</option>
+              <option value="ranged-strike-damage" {{#if isDmgRanged}}selected{{/if}}>Ranged Strikes Only</option>
+            </select>
+          </label>
+          <label class="rb-field">
+            <span>Damage Type</span>
+            <select class="rb-select" data-rb-ed="dmgType">
+              {{#each damageTypes}}
+              <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="rb-field">
+            <span>Number of Dice</span>
+            <input type="number" class="rb-input" min="1" max="10" value="{{ed.dmgDiceNumber}}" data-rb-ed="dmgDiceNumber" />
+          </label>
+          <label class="rb-field">
+            <span>Die Size</span>
+            <select class="rb-select" data-rb-ed="dmgDieSize">
+              <option value="d4" {{#if isDie4}}selected{{/if}}>d4</option>
+              <option value="d6" {{#if isDie6}}selected{{/if}}>d6</option>
+              <option value="d8" {{#if isDie8}}selected{{/if}}>d8</option>
+              <option value="d10" {{#if isDie10}}selected{{/if}}>d10</option>
+              <option value="d12" {{#if isDie12}}selected{{/if}}>d12</option>
+            </select>
+          </label>
+          <label class="rb-field">
+            <span>Damage Category</span>
+            <select class="rb-select" data-rb-ed="dmgCategory">
+              <option value="" {{#if isCatNormal}}selected{{/if}}>Normal Damage</option>
+              <option value="persistent" {{#if isCatPersistent}}selected{{/if}}>Persistent Damage</option>
+              <option value="precision" {{#if isCatPrecision}}selected{{/if}}>Precision Damage</option>
+              <option value="splash" {{#if isCatSplash}}selected{{/if}}>Splash Damage</option>
+            </select>
+          </label>
+          <label class="rb-field">
+            <span>Custom Label (Optional)</span>
+            <input type="text" class="rb-input" value="{{ed.dmgLabel}}" data-rb-ed="dmgLabel" placeholder="Defaults to item name" />
+          </label>
+        </div>
+        <label class="rb-check">
+          <input type="checkbox" data-rb-ed="dmgCritical" {{#if ed.dmgCritical}}checked{{/if}} />
+          <span>Critical Hit Only (adds extra dice only on a critical hit)</span>
+        </label>
+        {{/if}}
+
+        {{!-- Resistance --}}
+        {{#if isResistance}}
+        <div class="rb-ed-grid">
+          <label class="rb-field">
+            <span>Damage Type</span>
+            <select class="rb-select" data-rb-ed="iwrType">
+              {{#each iwrTypes}}
+              <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="rb-field">
+            <span>Resistance Value / Formula</span>
+            <input type="text" class="rb-input" value="{{ed.iwrValue}}" data-rb-ed="iwrValue" placeholder="e.g. 5 or max(5, floor(@actor.level / 2))" />
+          </label>
+          <label class="rb-field rb-span-2">
+            <span>Exceptions / Bypasses (optional, comma-separated)</span>
+            <input type="text" class="rb-input" value="{{ed.iwrExceptions}}" data-rb-ed="iwrExceptions" placeholder="e.g. silver, cold-iron, ghost-touch, adamantine" />
+          </label>
+        </div>
+        <div class="rb-preset-chips">
+          <span class="rb-preset-lbl">Quick Values:</span>
+          <button type="button" class="rb-mini-chip" data-action="applyValuePreset" data-field="iwrValue" data-val="5">5</button>
+          <button type="button" class="rb-mini-chip" data-action="applyValuePreset" data-field="iwrValue" data-val="10">10</button>
+          <button type="button" class="rb-mini-chip" data-action="applyValuePreset" data-field="iwrValue" data-val="15">15</button>
+          <button type="button" class="rb-mini-chip" data-action="applyValuePreset" data-field="iwrValue" data-val="max(5, floor(@actor.level / 2))">Half Level (min 5)</button>
+          <button type="button" class="rb-mini-chip" data-action="applyValuePreset" data-field="iwrValue" data-val="@actor.level">Full Level</button>
+        </div>
+        {{/if}}
+
+        {{!-- Weakness --}}
+        {{#if isWeakness}}
+        <div class="rb-ed-grid">
+          <label class="rb-field">
+            <span>Damage Type</span>
+            <select class="rb-select" data-rb-ed="iwrType">
+              {{#each iwrTypes}}
+              <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="rb-field">
+            <span>Weakness Value / Formula</span>
+            <input type="text" class="rb-input" value="{{ed.iwrValue}}" data-rb-ed="iwrValue" placeholder="e.g. 5" />
+          </label>
+        </div>
+        {{/if}}
+
+        {{!-- Immunity --}}
+        {{#if isImmunity}}
+        <div class="rb-ed-grid">
+          <label class="rb-field rb-span-2">
+            <span>Immunity Type</span>
+            <select class="rb-select" data-rb-ed="immType">
+              {{#each immTypes}}
+              <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+        </div>
+        {{/if}}
+
+        {{!-- Sense --}}
+        {{#if isSense}}
+        <div class="rb-ed-grid">
+          <label class="rb-field">
+            <span>Sense</span>
+            <select class="rb-select" data-rb-ed="senseSelector">
+              {{#each senseTypes}}
+              <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          {{#if senseNeedsRange}}
+          <label class="rb-field">
+            <span>Acuity</span>
+            <select class="rb-select" data-rb-ed="senseAcuity">
+              <option value="imprecise" {{#if isAcuityImprecise}}selected{{/if}}>Imprecise</option>
+              <option value="precise" {{#if isAcuityPrecise}}selected{{/if}}>Precise</option>
+              <option value="vague" {{#if isAcuityVague}}selected{{/if}}>Vague</option>
+            </select>
+          </label>
+          <label class="rb-field">
+            <span>Range (ft)</span>
+            <input type="number" class="rb-input" min="5" step="5" value="{{ed.senseRange}}" data-rb-ed="senseRange" />
+          </label>
+          {{/if}}
+        </div>
+        {{/if}}
+
+        {{!-- BaseSpeed --}}
+        {{#if isBaseSpeed}}
+        <div class="rb-ed-grid">
+          <label class="rb-field">
+            <span>Movement Type</span>
+            <select class="rb-select" data-rb-ed="speedSelector">
+              <option value="fly" {{#if isSpeedFly}}selected{{/if}}>Fly Speed</option>
+              <option value="swim" {{#if isSpeedSwim}}selected{{/if}}>Swim Speed</option>
+              <option value="climb" {{#if isSpeedClimb}}selected{{/if}}>Climb Speed</option>
+              <option value="burrow" {{#if isSpeedBurrow}}selected{{/if}}>Burrow Speed</option>
+            </select>
+          </label>
+          <label class="rb-field">
+            <span>Speed (ft or Formula)</span>
+            <input type="text" class="rb-input" value="{{ed.speedValue}}" data-rb-ed="speedValue" placeholder="e.g. 30 or @actor.system.attributes.speed.total" />
+          </label>
+        </div>
+        <div class="rb-preset-chips">
+          <span class="rb-preset-lbl">Quick Values:</span>
+          <button type="button" class="rb-mini-chip" data-action="applyValuePreset" data-field="speedValue" data-val="20">20 ft</button>
+          <button type="button" class="rb-mini-chip" data-action="applyValuePreset" data-field="speedValue" data-val="30">30 ft</button>
+          <button type="button" class="rb-mini-chip" data-action="applyValuePreset" data-field="speedValue" data-val="40">40 ft</button>
+          <button type="button" class="rb-mini-chip" data-action="applyValuePreset" data-field="speedValue" data-val="@actor.system.attributes.speed.total">Match Land Speed</button>
+        </div>
+        {{/if}}
+
+        {{!-- RollOption (Toggle Switch) --}}
+        {{#if isRollOption}}
+        <div class="rb-ed-grid">
+          <label class="rb-field">
+            <span>Toggle Label (Shown on Character Sheet)</span>
+            <input type="text" class="rb-input" value="{{ed.optLabel}}" data-rb-ed="optLabel" placeholder="e.g. Ignite Blade, Dragon Stance" />
+          </label>
+          <label class="rb-field">
+            <span>Option Slug (Auto-filled)</span>
+            <input type="text" class="rb-input" value="{{ed.optSlug}}" data-rb-ed="optSlug" />
+          </label>
+        </div>
+        <label class="rb-check">
+          <input type="checkbox" data-rb-ed="optDefault" {{#if ed.optDefault}}checked{{/if}} />
+          <span>Start Toggled ON by default</span>
+        </label>
+        <p class="rb-hint-line"><i class="fa-solid fa-circle-info"></i> After adding a Toggle Switch, it automatically appears in the <strong>When Active</strong> dropdown for every other rule on this item!</p>
+        {{/if}}
+
+        {{!-- Roll Note --}}
+        {{#if isNote}}
+        <div class="rb-ed-grid">
+          <label class="rb-field">
+            <span>Appears On Roll</span>
+            <select class="rb-select" data-rb-ed="noteSelector">
+              <option value="strike-attack-roll" {{#if isNoteStrike}}selected{{/if}}>Strike Attack Rolls</option>
+              <option value="saving-throw" {{#if isNoteSave}}selected{{/if}}>Saving Throws</option>
+              <option value="perception" {{#if isNotePerception}}selected{{/if}}>Perception Checks</option>
+              <option value="skill-check" {{#if isNoteSkill}}selected{{/if}}>Skill Checks</option>
+              <option value="all" {{#if isNoteAll}}selected{{/if}}>All Rolls</option>
+            </select>
+          </label>
+          <label class="rb-field">
+            <span>Degree of Success Filter</span>
+            <select class="rb-select" data-rb-ed="noteOutcome">
+              <option value="criticalSuccess" {{#if isOutCrit}}selected{{/if}}>Critical Success Only</option>
+              <option value="success" {{#if isOutSuccess}}selected{{/if}}>Success &amp; Critical Success</option>
+              <option value="failure" {{#if isOutFail}}selected{{/if}}>Failure &amp; Critical Failure</option>
+              <option value="" {{#if isOutAlways}}selected{{/if}}>Always Show</option>
+            </select>
+          </label>
+          <label class="rb-field rb-span-2">
+            <span>Note Title</span>
+            <input type="text" class="rb-input" value="{{ed.noteTitle}}" data-rb-ed="noteTitle" placeholder="e.g. Blinding Flash" />
+          </label>
+          <label class="rb-field rb-span-2">
+            <span>Note Text (supports @Check, @Damage, @Condition)</span>
+            <textarea class="rb-textarea" rows="2" data-rb-ed="noteText">{{ed.noteText}}</textarea>
+          </label>
+        </div>
+        {{/if}}
+
+        {{!-- TokenLight --}}
+        {{#if isTokenLight}}
+        <div class="rb-ed-grid">
+          <label class="rb-field">
+            <span>Bright Light (ft)</span>
+            <input type="number" class="rb-input" min="0" step="5" value="{{ed.lightBright}}" data-rb-ed="lightBright" />
+          </label>
+          <label class="rb-field">
+            <span>Dim Light (ft)</span>
+            <input type="number" class="rb-input" min="0" step="5" value="{{ed.lightDim}}" data-rb-ed="lightDim" />
+          </label>
+          <label class="rb-field">
+            <span>Light Tint</span>
+            <select class="rb-select" data-rb-ed="lightColor">
+              {{#each lightColors}}
+              <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="rb-field">
+            <span>Animation</span>
+            <select class="rb-select" data-rb-ed="lightAnim">
+              <option value="torch" {{#if isAnimTorch}}selected{{/if}}>Flickering Torch</option>
+              <option value="pulse" {{#if isAnimPulse}}selected{{/if}}>Soft Pulse</option>
+              <option value="lightdome" {{#if isAnimDome}}selected{{/if}}>Magical Glow</option>
+              <option value="" {{#if isAnimNone}}selected{{/if}}>Static (No Animation)</option>
+            </select>
+          </label>
+        </div>
+        {{/if}}
+
+        {{!-- GrantItem --}}
+        {{#if isGrantItem}}
+        <div class="rb-grant-drop">
+          <i class="fa-solid fa-file-import"></i>
+          <div>
+            <strong>Drag &amp; Drop any PF2e Feat, Spell, Action, Effect, or Condition here</strong>
+            {{#if ed.grantLabel}}
+            <div class="rb-grant-loaded">Selected: <strong>{{ed.grantLabel}}</strong></div>
+            {{/if}}
+          </div>
+        </div>
+        <label class="rb-field">
+          <span>Item UUID</span>
+          <input type="text" class="rb-input" value="{{ed.grantUuid}}" data-rb-ed="grantUuid" placeholder="Compendium.pf2e.feats-srd.Item...." />
+        </label>
+        {{/if}}
+
+        {{!-- Language --}}
+        {{#if isLanguage}}
+        <div class="rb-ed-grid">
+          <label class="rb-field rb-span-2">
+            <span>Language to Grant</span>
+            <select class="rb-select" data-rb-ed="langSlug">
+              {{#each languages}}
+              <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+        </div>
+        {{/if}}
+
+        {{!-- Shared Predicate Picker (for everything except RollOption) --}}
+        {{#if showPredicate}}
+        <div class="rb-predicate-row">
+          <label class="rb-field">
+            <span>When Active (Predicate)</span>
+            <select class="rb-select" data-rb-ed="predicatePreset">
+              {{#each predicateOptions}}
+              <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="rb-field">
+            <span>Additional Predicate (Optional)</span>
+            <input type="text" class="rb-input" value="{{ed.predicateCustom}}" data-rb-ed="predicateCustom" placeholder="e.g. target:trait:undead" />
+          </label>
+        </div>
+        {{/if}}
+
+        <div class="rb-ed-actions">
+          <button type="button" class="rb-btn-primary" data-action="commitRule">
+            <i class="fa-solid {{#if isEditingRule}}fa-check{{else}}fa-plus{{/if}}"></i>
+            <span>{{#if isEditingRule}}Update Rule{{else}}Add Rule to Item{{/if}}</span>
+          </button>
+          {{#if isEditingRule}}
+          <button type="button" class="rb-btn-subtle" data-action="cancelEditRule">Cancel Edit</button>
+          {{/if}}
+        </div>
+      </div>
+    </section>
+
+    {{!-- 4. Active Rules on This Item --}}
+    <section class="rb-card">
+      <div class="rb-card-head">
+        <i class="fa-solid fa-list-check"></i>
+        <span>Item Rule Elements ({{rulesCount}})</span>
+        {{#if hasRules}}
+        <span class="rb-head-actions">
+          <button type="button" class="rb-mini-chip" data-action="copyJson" title="Copy clean PF2e JSON array to clipboard">
+            <i class="fa-regular fa-copy"></i> Copy JSON
+          </button>
+          <button type="button" class="rb-mini-chip is-danger" data-action="clearAllRules">Clear All</button>
+        </span>
+        {{/if}}
+      </div>
+
+      {{#if hasRules}}
+      <ul class="rb-rules-list">
+        {{#each rulesDisplay}}
+        <li class="rb-rule-row {{#if this.isEditing}}is-editing{{/if}}">
+          <span class="rb-rule-badge">{{this.badge}}</span>
+          <div class="rb-rule-info">
+            <span class="rb-rule-text">{{this.text}}</span>
+            {{#if this.meta}}
+            <span class="rb-rule-meta">{{this.meta}}</span>
+            {{/if}}
+          </div>
+          <div class="rb-rule-btns">
+            <button type="button" class="rb-icon-btn" data-action="editRule" data-index="{{this.index}}" title="Edit rule">
+              <i class="fa-solid fa-pen"></i>
+            </button>
+            <button type="button" class="rb-icon-btn" data-action="duplicateRule" data-index="{{this.index}}" title="Duplicate rule">
+              <i class="fa-regular fa-clone"></i>
+            </button>
+            <button type="button" class="rb-icon-btn is-danger" data-action="deleteRule" data-index="{{this.index}}" title="Remove rule">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </li>
+        {{/each}}
+      </ul>
+      {{else}}
+      <p class="rb-empty">No rule elements added yet. Pick a 1-click starter recipe above or build a custom rule.</p>
+      {{/if}}
+
+      <details class="rb-json-details" {{#if jsonOpen}}open{{/if}}>
+        <summary class="rb-json-summary">
+          <i class="fa-solid fa-code"></i> Live PF2e JSON Preview
+        </summary>
+        <pre class="rb-json-pre">{{cleanJson}}</pre>
+      </details>
+    </section>
+
+  </div>
+
+  {{!-- Pinned Action Footer --}}
+  <footer class="rb-footer">
+    {{#if isEditingExisting}}
+      <button type="button" class="rb-btn-primary" data-action="saveToExisting">
+        <i class="fa-solid fa-floppy-disk"></i>
+        <span>Save Rules to "{{editingItemMeta.name}}"</span>
+      </button>
+      <button type="button" class="rb-btn-subtle" data-action="createWorldItem">
+        <i class="fa-regular fa-copy"></i>
+        <span>Save as New World Copy</span>
+      </button>
+    {{else}}
+      <button type="button" class="rb-btn-primary" data-action="createWorldItem">
+        <i class="fa-solid fa-hammer"></i>
+        <span>Create in Items Sidebar</span>
+      </button>
+      <button
+        type="button"
+        class="rb-btn-subtle"
+        data-action="giveToSelectedToken"
+        {{#unless hasSelectedToken}}disabled{{/unless}}
+        title="{{#if hasSelectedToken}}Add directly to {{selectedTokenName}}'s inventory{{else}}Select a token on the canvas first{{/if}}">
+        <i class="fa-solid fa-user-plus"></i>
+        <span>{{#if hasSelectedToken}}Give to {{selectedTokenName}}{{else}}Give to Selected Token{{/if}}</span>
+      </button>
+    {{/if}}
+  </footer>
+</div>

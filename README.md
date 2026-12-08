@@ -12,6 +12,7 @@ See [WIKI.md](WIKI.md) for usage guides, tips, and settings.
 - **Party Placement:** Click anywhere on a map to place the whole party in a neat grid formation.
 - **Quick Shapes (GM Only):** Quickly drop PF2e bursts, emanations, 90° cones, lines, and squares on the map, with optional area effects like darkness, difficult terrain, damage zones, poison clouds, and fog.
 - **AP Player's Guide Generator (GM Only):** Scan your adventure's journals, scenes, actors, or compendiums to build a spoiler-free Player's Guide journal with recommended skills, languages, lore, and build watch-outs.
+- **Custom Item & Rule Element Builder (GM Only):** Visually build custom PF2e equipment, weapons, armor, consumables, effects, feats, and relics—or drag in any existing item to add automated rule elements without writing JSON by hand.
 - **Map Pins & Scene Links:** Drag scenes onto a world or regional map to create clickable pins that jump to other scenes.
 - **AP Journal Styler:** Add Adventure Path read-aloud boxes, callouts, skill check DC tables, and clickable map/creature/item cards to Foundry journals.
 - **PF2e GM Screen:** Quick-reference PF2e Remaster GM screen with search, DC and counteract calculators, encounter XP builder, and condition popouts.

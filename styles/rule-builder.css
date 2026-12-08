@@ -1,0 +1,634 @@
+/**
+ * PF2e Awesome GM Utilities — Custom Item & Rule Element Builder
+ * Strictly uses centralized CSS custom properties from styles/theme.css (zero raw hex, zero green).
+ */
+
+.pf2e-rb-window .window-content {
+  padding: 0 !important;
+  background: var(--pf2e-gm-bg-main) !important;
+  color: var(--pf2e-gm-text-primary);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.rb-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.rb-scroll-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 14px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rb-scroll-body > * {
+  flex: 0 0 auto;
+}
+
+.rb-card {
+  background: var(--pf2e-gm-bg-card);
+  border: 1px solid var(--pf2e-gm-border-card);
+  border-radius: 7px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rb-target-drop.is-dragover,
+.rb-grant-drop.is-dragover {
+  border-color: var(--pf2e-gm-yellow-bright) !important;
+  box-shadow: 0 0 0 2px rgba(var(--pf2e-gm-yellow-rgb), 0.35);
+}
+
+.rb-card-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--pf2e-gm-text-cream);
+}
+
+.rb-card-head i {
+  color: var(--pf2e-gm-yellow);
+}
+
+.rb-head-hint {
+  margin-left: auto;
+  font-size: 0.7rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--pf2e-gm-text-muted);
+}
+
+.rb-head-actions {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 5px;
+}
+
+/* Editing Existing Item Banner */
+.rb-editing-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rb-item-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  border: 1px solid var(--pf2e-gm-border-red);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.rb-editing-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.rb-editing-kicker {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--pf2e-gm-yellow-bright);
+}
+
+.rb-editing-owner {
+  font-size: 0.73rem;
+  color: var(--pf2e-gm-text-muted);
+}
+
+/* Item Type Bar */
+.rb-type-bar {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.rb-type-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: auto !important;
+  min-height: 44px !important;
+  padding: 6px 4px !important;
+  line-height: 1.15 !important;
+  background: var(--pf2e-gm-bg-btn);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 6px;
+  color: var(--pf2e-gm-text-subtle);
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rb-type-btn:hover {
+  background: var(--pf2e-gm-bg-btn-hover);
+  color: var(--pf2e-gm-text-white);
+}
+
+.rb-type-btn.is-active {
+  background: var(--pf2e-gm-crimson-btn-bg);
+  border-color: rgba(var(--pf2e-gm-yellow-rgb), 0.72);
+  color: var(--pf2e-gm-text-white);
+}
+
+.rb-type-btn.is-active i {
+  color: var(--pf2e-gm-yellow-bright);
+}
+
+.rb-item-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px 8px;
+}
+
+.rb-ed-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 10px;
+}
+
+.rb-span-2 {
+  grid-column: span 2;
+}
+
+.rb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--pf2e-gm-text-label);
+}
+
+.rb-input,
+.rb-select,
+.rb-textarea {
+  width: 100%;
+  background: var(--pf2e-gm-bg-input) !important;
+  color: var(--pf2e-gm-text-primary) !important;
+  border: 1px solid var(--pf2e-gm-border-input) !important;
+  border-radius: 4px !important;
+  font-size: 0.78rem !important;
+  padding: 4px 7px !important;
+}
+
+.rb-input,
+.rb-select {
+  height: 28px !important;
+}
+
+.rb-textarea {
+  resize: vertical;
+  min-height: 44px;
+  line-height: 1.35;
+}
+
+/* Trait Pills & Relic Bar */
+.rb-trait-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.rb-pill {
+  display: inline-flex;
+  align-items: center;
+  height: auto !important;
+  min-height: 24px !important;
+  padding: 3px 9px !important;
+  line-height: 1.2 !important;
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 999px;
+  color: var(--pf2e-gm-text-subtle);
+  font-size: 0.71rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rb-pill:hover {
+  border-color: var(--pf2e-gm-border-bright);
+  color: var(--pf2e-gm-text-white);
+}
+
+.rb-pill.is-active {
+  background: rgba(var(--pf2e-gm-purple-rgb), 0.28);
+  border-color: var(--pf2e-gm-purple-bright);
+  color: var(--pf2e-gm-purple-pale);
+}
+
+.rb-relic-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 7px 9px;
+  background: rgba(var(--pf2e-gm-purple-rgb), 0.12);
+  border: 1px solid rgba(var(--pf2e-gm-purple-rgb), 0.42);
+  border-radius: 6px;
+}
+
+/* 1-Click Recipes */
+.rb-recipe-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.rb-recipe-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: auto !important;
+  min-height: 27px !important;
+  padding: 4px 9px !important;
+  line-height: 1.2 !important;
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 5px;
+  color: var(--pf2e-gm-text-btn);
+  font-size: 0.73rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rb-recipe-btn i {
+  color: var(--pf2e-gm-yellow);
+  font-size: 0.74rem;
+}
+
+.rb-recipe-btn:hover {
+  background: var(--pf2e-gm-bg-btn-hover);
+  border-color: rgba(var(--pf2e-gm-yellow-rgb), 0.65);
+  color: var(--pf2e-gm-text-white);
+}
+
+/* Rule Kind Picker Grid */
+.rb-kind-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.rb-kind-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: auto !important;
+  min-height: 46px !important;
+  padding: 6px 4px !important;
+  line-height: 1.15 !important;
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 6px;
+  color: var(--pf2e-gm-text-subtle);
+  font-size: 0.69rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+}
+
+.rb-kind-btn:hover {
+  background: var(--pf2e-gm-bg-btn-hover);
+  color: var(--pf2e-gm-text-white);
+}
+
+.rb-kind-btn.is-active {
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.22);
+  border-color: var(--pf2e-gm-cyan);
+  color: var(--pf2e-gm-text-white);
+}
+
+.rb-kind-btn.is-active i {
+  color: var(--pf2e-gm-yellow-bright);
+}
+
+.rb-kind-desc {
+  margin: 0;
+  font-size: 0.73rem;
+  color: var(--pf2e-gm-text-muted);
+}
+
+.rb-ed-body {
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 6px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rb-preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.rb-preset-lbl {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--pf2e-gm-text-muted);
+}
+
+.rb-mini-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: auto !important;
+  min-height: 22px !important;
+  padding: 2px 8px !important;
+  line-height: 1.2 !important;
+  background: var(--pf2e-gm-bg-btn);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 4px;
+  color: var(--pf2e-gm-text-btn);
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rb-mini-chip:hover {
+  background: var(--pf2e-gm-bg-btn-hover);
+  border-color: var(--pf2e-gm-border-btn);
+  color: var(--pf2e-gm-text-white);
+}
+
+.rb-mini-chip.is-danger {
+  color: var(--pf2e-gm-rose-soft);
+  border-color: rgba(var(--pf2e-gm-rose-rgb), 0.45);
+}
+
+.rb-mini-chip.is-danger:hover {
+  background: var(--pf2e-gm-danger-btn-bg);
+  color: var(--pf2e-gm-text-white);
+}
+
+.rb-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--pf2e-gm-text-secondary);
+  cursor: pointer;
+}
+
+.rb-check input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--pf2e-gm-purple);
+}
+
+.rb-hint-line {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--pf2e-gm-text-muted);
+}
+
+.rb-hint-line i {
+  color: var(--pf2e-gm-yellow);
+  margin-right: 4px;
+}
+
+.rb-grant-drop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--pf2e-gm-border-btn);
+  border-radius: 6px;
+  background: var(--pf2e-gm-bg-sidebar);
+  font-size: 0.75rem;
+  color: var(--pf2e-gm-text-secondary);
+}
+
+.rb-grant-drop i {
+  font-size: 1.1rem;
+  color: var(--pf2e-gm-yellow);
+}
+
+.rb-grant-loaded {
+  margin-top: 2px;
+  color: var(--pf2e-gm-cyan-bright);
+}
+
+.rb-predicate-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--pf2e-gm-border-subtle);
+}
+
+.rb-ed-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Active Rules List */
+.rb-rules-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rb-rule-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 5px;
+}
+
+.rb-rule-row.is-editing {
+  border-color: var(--pf2e-gm-yellow-bright);
+  background: rgba(var(--pf2e-gm-yellow-rgb), 0.1);
+}
+
+.rb-rule-badge {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(var(--pf2e-gm-purple-rgb), 0.25);
+  border: 1px solid rgba(var(--pf2e-gm-purple-rgb), 0.55);
+  color: var(--pf2e-gm-purple-pale);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.rb-rule-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.rb-rule-text {
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: var(--pf2e-gm-text-primary);
+}
+
+.rb-rule-meta {
+  font-size: 0.69rem;
+  color: var(--pf2e-gm-cyan-bright);
+}
+
+.rb-rule-btns {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.rb-icon-btn {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--pf2e-gm-bg-btn);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 4px;
+  color: var(--pf2e-gm-text-subtle);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.rb-icon-btn:hover {
+  background: var(--pf2e-gm-bg-btn-hover);
+  color: var(--pf2e-gm-text-white);
+}
+
+.rb-icon-btn.is-danger:hover {
+  background: var(--pf2e-gm-danger-btn-bg);
+  border-color: var(--pf2e-gm-rose);
+  color: var(--pf2e-gm-text-white);
+}
+
+.rb-empty {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--pf2e-gm-text-muted);
+  font-style: italic;
+}
+
+/* Collapsible JSON Preview */
+.rb-json-details {
+  border-top: 1px solid var(--pf2e-gm-border-subtle);
+  padding-top: 6px;
+}
+
+.rb-json-summary {
+  cursor: pointer;
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--pf2e-gm-text-subtle);
+  user-select: none;
+}
+
+.rb-json-summary:hover {
+  color: var(--pf2e-gm-text-white);
+}
+
+.rb-json-pre {
+  margin: 6px 0 0 0;
+  padding: 8px 10px;
+  max-height: 180px;
+  overflow: auto;
+  background: var(--pf2e-gm-bg-input);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 5px;
+  font-size: 0.71rem;
+  line-height: 1.4;
+  color: var(--pf2e-gm-cyan-soft);
+}
+
+/* Footer */
+.rb-footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 9px 14px;
+  background: var(--pf2e-gm-bg-sidebar);
+  border-top: 1px solid var(--pf2e-gm-border-card);
+}
+
+.rb-btn-primary,
+.rb-btn-subtle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: auto !important;
+  min-height: 34px !important;
+  padding: 7px 14px !important;
+  line-height: 1.2 !important;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rb-btn-primary {
+  background: var(--pf2e-gm-cta-bg);
+  border: 1px solid var(--pf2e-gm-cta-border);
+  color: var(--pf2e-gm-text-white);
+  box-shadow: var(--pf2e-gm-cta-shadow);
+}
+
+.rb-btn-primary:hover:not(:disabled) {
+  background: var(--pf2e-gm-cta-bg-hover);
+  box-shadow: var(--pf2e-gm-cta-shadow-hover);
+}
+
+.rb-btn-subtle {
+  background: var(--pf2e-gm-bg-btn);
+  border: 1px solid var(--pf2e-gm-border-btn);
+  color: var(--pf2e-gm-text-btn);
+}
+
+.rb-btn-subtle:hover:not(:disabled) {
+  background: var(--pf2e-gm-bg-btn-hover);
+  border-color: var(--pf2e-gm-border-bright);
+  color: var(--pf2e-gm-text-white);
+}
+
+.rb-btn-primary:disabled,
+.rb-btn-subtle:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}

@@ -308,6 +308,9 @@
     "PlayersGuide": {
       "Title": "AP Player's Guide Generator"
     },
+    "RuleBuilder": {
+      "Title": "Custom Item & Rule Builder"
+    },
     "Settings": {
       "AutoStopOtherMusic": {
         "Name": "Auto-Stop Other Music Tracks",
