@@ -26,6 +26,8 @@ import {
   FILE_BROWSER_MACRO_ICON,
   STICKY_NOTES_MACRO_NAME,
   STICKY_NOTES_MACRO_ICON,
+  QUICK_SHAPES_MACRO_NAME,
+  QUICK_SHAPES_MACRO_ICON,
   MACRO_FOLDER_NAME,
   MACRO_FOLDER_COLOR,
   GM_UTILITIES_MENU_ICON,
@@ -71,6 +73,7 @@ import {
   COMBAT_DOCK_SHOW_INIT_SETTING,
   COMBAT_DOCK_ANIMATE_SETTING
 } from "./tools/combat-dock.js";
+import { QuickShapesApp, handleQuickShapeRegionEvent } from "./tools/quick-shapes.js";
 import { isUserGM, resolveHtmlRoot } from "./utils.js";
 
 let soundPadInstance = null;
@@ -83,6 +86,7 @@ let characterCheckerInstance = null;
 let levelPlannerInstance = null;
 let gmScreenInstance = null;
 let fileBrowserInstance = null;
+let quickShapesInstance = null;
 
 function getSoundPad() {
   if (!soundPadInstance) {
@@ -198,6 +202,13 @@ function getFileBrowser() {
     fileBrowserInstance = new FileBrowserApp();
   }
   return fileBrowserInstance;
+}
+
+function getQuickShapes() {
+  if (!quickShapesInstance) {
+    quickShapesInstance = new QuickShapesApp();
+  }
+  return quickShapesInstance;
 }
 
 function rerenderOpenCharacterSheets() {
@@ -950,6 +961,21 @@ function registerKeybindings() {
     restricted: true,
     precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL
   });
+
+  game.keybindings.register(MODULE_ID, "toggleQuickShapes", {
+    name: "Toggle Quick Shapes",
+    hint: "Quickly open or close the Quick Shapes & Area Effects tool.",
+    editable: [
+      { key: "KeyT", modifiers: ["Shift"] }
+    ],
+    onDown: () => {
+      if (!game.user?.isGM) return false;
+      getQuickShapes().toggle();
+      return true;
+    },
+    restricted: true,
+    precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL
+  });
 }
 
 function countVisibleTrackers(isGM) {
@@ -1046,6 +1072,14 @@ const SCENE_CONTROL_TOOLS = {
     visible: true,
     button: true,
     onClick: () => SceneLinks.openPlacementPicker()
+  },
+  quickShapes: {
+    name: "pf2e-quick-shapes",
+    title: "Quick Shapes",
+    icon: "fa-solid fa-draw-polygon",
+    visible: true,
+    button: true,
+    onClick: () => getQuickShapes().toggle()
   },
   journalStyler: {
     name: "pf2e-journal-styler",
@@ -1149,6 +1183,10 @@ function registerSceneControls(controls) {
       insertTool(scenesControl, SCENE_CONTROL_TOOLS.sceneSwitcher);
       insertTool(scenesControl, SCENE_CONTROL_TOOLS.placeSceneLink);
     }
+    const regionsControl = findControl("regions") || findControl("region");
+    if (regionsControl) {
+      insertTool(regionsControl, SCENE_CONTROL_TOOLS.quickShapes);
+    }
   }
 
   // Primary Utilities control group (Performance Checker is strictly GM-only; Level Planner is opt-in)
@@ -1156,7 +1194,7 @@ function registerSceneControls(controls) {
   const plannerEnabled = isLevelPlannerEnabled();
   const T = SCENE_CONTROL_TOOLS;
   const activeTools = (isGM
-    ? [selectTokensTool, T.gmScreen, T.soundPad, T.sceneSwitcher, T.placeParty, T.placeSceneLink, T.journalStyler, T.stickyNotes, T.fileBrowser, T.resourceTracker, T.resourceWidget, T.characterChecker, ...(plannerEnabled ? [T.levelPlanner] : []), ...(perfEnabled ? [T.performanceMonitor] : [])]
+    ? [selectTokensTool, T.gmScreen, T.soundPad, T.sceneSwitcher, T.placeParty, T.quickShapes, T.placeSceneLink, T.journalStyler, T.stickyNotes, T.fileBrowser, T.resourceTracker, T.resourceWidget, T.characterChecker, ...(plannerEnabled ? [T.levelPlanner] : []), ...(perfEnabled ? [T.performanceMonitor] : [])]
     : [selectTokensTool, T.resourceWidget, ...(plannerEnabled ? [T.levelPlanner] : [])]
   ).map((tool, index) => ({ ...tool, order: index }));
 
@@ -1287,6 +1325,11 @@ const DESIRED_MACROS = [
     name: STICKY_NOTES_MACRO_NAME,
     icon: STICKY_NOTES_MACRO_ICON,
     command: `game.pf2eAwesomeGmUtilities.stickyNotes.createNote();`
+  },
+  {
+    name: QUICK_SHAPES_MACRO_NAME,
+    icon: QUICK_SHAPES_MACRO_ICON,
+    command: `game.pf2eAwesomeGmUtilities.quickShapes.toggle();`
   }
 ];
 
@@ -1554,6 +1597,17 @@ Hooks.once("ready", async () => {
       openNote: (id) => stickyNotesManager.openNote(id),
       hideAll: () => stickyNotesManager.hideAllOpen(),
       openJournal: () => stickyNotesManager.openTargetJournalSheet()
+    };
+
+    QuickShapesApp.initializeHooks();
+    game.pf2eAwesomeGmUtilities.quickShapes = {
+      get app() { return getQuickShapes(); },
+      toggle: () => getQuickShapes().toggle(),
+      render: (options = { force: true }) => getQuickShapes().render(options),
+      place: () => getQuickShapes().startCanvasPlacement(),
+      placeOnToken: () => getQuickShapes().placeOnSelectedToken(),
+      clear: () => getQuickShapes().clearSceneQuickShapes(),
+      handleRegionEvent: (event, region, behavior) => handleQuickShapeRegionEvent(event, region, behavior)
     };
 
     game.pf2eAwesomeGmUtilities.performanceMonitor = {

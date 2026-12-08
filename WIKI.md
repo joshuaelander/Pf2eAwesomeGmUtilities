@@ -20,9 +20,10 @@ All GM tools can be opened from the **PF2e GM Utilities** button group on the le
 10. [Quick File Browser & Batch Uploader (GM Only)](#10-quick-file-browser--batch-uploader-gm-only)
 11. [Floating GM Sticky Notes (GM Only)](#11-floating-gm-sticky-notes-gm-only)
 12. [Combat Tracker Dock (Opt-In)](#12-combat-tracker-dock-opt-in)
-13. [Performance Checker (GM Only, Opt-In)](#13-performance-checker-gm-only-opt-in)
-14. [Module Settings](#14-module-settings)
-15. [Default Keybindings](#15-default-keybindings)
+13. [Quick Shapes & Area Effects (GM Only)](#13-quick-shapes--area-effects-gm-only)
+14. [Performance Checker (GM Only, Opt-In)](#14-performance-checker-gm-only-opt-in)
+15. [Module Settings](#15-module-settings)
+16. [Default Keybindings](#16-default-keybindings)
 
 ---
 
@@ -186,7 +187,23 @@ Disabled by default. Enable **Enable Lightweight Combat Tracker Dock (Opt-In)** 
 
 ---
 
-## 13. Performance Checker (GM Only, Opt-In)
+## 13. Quick Shapes & Area Effects (GM Only)
+
+Open with `Shift + T`, the **GM Utilities** menu, or the Regions toolbar. Lets you place PF2e measured shapes and tactical zones on the map without digging through region menus.
+
+- **Shapes & PF2e Sizes:** Pick **Burst**, **Emanation**, **90° Cone**, **Line** (5, 10, or 15 ft wide), or **Square / Box**, choose a quick PF2e size or type a custom distance, pick a color, and choose **Everyone** or **GM Only** visibility.
+- **Placing Shapes:** Click **Place on Canvas** to place with a live preview (scroll wheel rotates cones and lines; right-click or press `ESC` to cancel), or click **On Token** to center a burst, emanation, or square directly on the selected token (with an optional **Follow Selected Token** toggle).
+- **Advanced Area Effects (Hidden by Default):** Expand **Advanced: Area Effects** when you need more than a plain shape:
+  - **Area of Darkness:** Choose between **Rank 2 (Darkvision Sees)** using native region darkness so darkvision tokens still see inside while normal/low-light vision sees pitch black, **Rank 4 (Conceals Darkvision)** which also applies PF2e **Concealed** to tokens inside, or **Rank 4 (Blocks Sight)** which spawns a Foundry darkness light source to suppress torches and physically block sight. Includes a 1-click **Fix Scene Global Light Threshold** button if your current map's Global Illumination is overriding region darkness.
+  - **Difficult Terrain:** Adds Difficult Terrain (×2) or Greater Difficult Terrain (×3) ground movement cost directly to the region (ignoring Flight).
+  - **Fog / Obscuring Mist:** Automatically applies PF2e **Concealed** (DC 5) or **Hidden** (DC 11) to tokens inside the fog (including tokens already standing there when you drop it) and automatically removes it when they leave or when the fog is deleted.
+  - **Area of Damage & Sickness / Poison Cloud:** Automatically triggers targeted PF2e chat cards (`@Check` / `@Damage`) when tokens enter or start/end their turn inside, with a 1-click **Apply Condition** button (or optional auto-apply condition on entry + automatic **Concealed** inside poison clouds).
+  - **Bright Light / Torch & Custom Zones:** Drop quick light sources or custom zones that can automatically apply any common PF2e condition while a token is inside.
+- **Active on Scene List:** Any Quick Shapes placed on the current scene appear at the bottom with buttons to pan/ping them, toggle player visibility, re-post their chat card, delete one (removing its linked darkness or light automatically), or **Clear All** without touching normal scene regions.
+
+---
+
+## 14. Performance Checker (GM Only, Opt-In)
 
 Disabled by default and strictly GM-only. Enable **Enable Performance Checker & Module Profiler** in Module Settings, then press `Shift + P` or click the gauge icon in the **GM Utilities** menu.
 
@@ -198,7 +215,7 @@ Disabled by default and strictly GM-only. Enable **Enable Performance Checker & 
 
 ---
 
-## 14. Module Settings
+## 15. Module Settings
 
 Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities** (GM-only):
 
@@ -233,7 +250,7 @@ Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities
 
 ---
 
-## 15. Default Keybindings
+## 16. Default Keybindings
 
 All shortcuts can be changed under **Configure Controls → PF2e Awesome GM Utilities**:
 
@@ -246,4 +263,5 @@ All shortcuts can be changed under **Configure Controls → PF2e Awesome GM Util
 | PF2e GM Screen | `Shift + G` | GM |
 | Quick File Browser | `Shift + F` | GM |
 | GM Sticky Note | `Shift + N` | GM |
+| Quick Shapes | `Shift + T` | GM |
 | Performance Checker *(when enabled)* | `Shift + P` | GM |

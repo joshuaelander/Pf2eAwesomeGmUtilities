@@ -299,6 +299,12 @@
       "RejoinAfterTooltip": "Choose which combatant to rejoin after",
       "CancelDelayTooltip": "Cancel Delay status without changing initiative"
     },
+    "QuickShapes": {
+      "Title": "Quick Shapes",
+      "PlaceOnCanvas": "Place on Canvas",
+      "PlaceOnToken": "On Token",
+      "ClearAll": "Clear All"
+    },
     "Settings": {
       "AutoStopOtherMusic": {
         "Name": "Auto-Stop Other Music Tracks",

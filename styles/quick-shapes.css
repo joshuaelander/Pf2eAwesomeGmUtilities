@@ -1,0 +1,886 @@
+/**
+ * PF2e Awesome GM Utilities — Quick Shapes & Tactical Area Effects
+ * Strictly uses centralized CSS custom properties from styles/theme.css (zero raw hex, zero green).
+ */
+
+.pf2e-quick-shapes-window .window-content {
+  padding: 0 !important;
+  background: var(--pf2e-gm-bg-main) !important;
+  color: var(--pf2e-gm-text-primary);
+  display: flex;
+  flex-direction: column;
+  max-height: 78vh;
+  overflow: hidden;
+}
+
+.pf2e-quick-shapes-window.is-placing {
+  opacity: 0.32 !important;
+  pointer-events: none !important;
+  transition: opacity 0.14s ease;
+}
+
+.qs-root {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.qs-scroll-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 10px 12px 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.qs-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qs-card {
+  background: var(--pf2e-gm-bg-card);
+  border: 1px solid var(--pf2e-gm-border-card);
+  border-radius: 7px;
+  padding: 8px 10px;
+}
+
+.qs-compact-card {
+  gap: 8px;
+}
+
+/* ------------------------------------------------------------------------- */
+/* 1. Shape Picker Bar                                                       */
+/* ------------------------------------------------------------------------- */
+
+.qs-shape-bar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.qs-shape-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px;
+  background: var(--pf2e-gm-bg-btn);
+  color: var(--pf2e-gm-text-subtle);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.1;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.qs-shape-btn i {
+  font-size: 1rem;
+  color: var(--pf2e-gm-text-label);
+}
+
+.qs-shape-btn:hover {
+  background: var(--pf2e-gm-bg-btn-hover);
+  border-color: var(--pf2e-gm-border-red);
+  color: var(--pf2e-gm-text-white);
+}
+
+.qs-shape-btn.is-active {
+  background: var(--pf2e-gm-crimson-btn-bg);
+  border-color: rgba(var(--pf2e-gm-yellow-rgb), 0.72);
+  color: var(--pf2e-gm-text-white);
+  box-shadow: var(--pf2e-gm-shadow-card);
+}
+
+.qs-shape-btn.is-active i {
+  color: var(--pf2e-gm-yellow-bright);
+}
+
+.qs-shape-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--pf2e-gm-text-muted);
+  padding: 0 2px;
+}
+
+.qs-shape-hint i {
+  color: var(--pf2e-gm-yellow);
+  font-size: 0.72rem;
+}
+
+/* ------------------------------------------------------------------------- */
+/* 2. Size Presets & Rows                                                    */
+/* ------------------------------------------------------------------------- */
+
+.qs-row-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qs-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pf2e-gm-text-cream);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.qs-sub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--pf2e-gm-border-subtle);
+}
+
+.qs-sub-label {
+  font-size: 0.75rem;
+  color: var(--pf2e-gm-text-secondary);
+  font-weight: 600;
+}
+
+.qs-inline-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.qs-num-input {
+  width: 62px !important;
+  height: 24px !important;
+  padding: 2px 6px !important;
+  background: var(--pf2e-gm-bg-input) !important;
+  color: var(--pf2e-gm-text-white) !important;
+  border: 1px solid var(--pf2e-gm-border-input) !important;
+  border-radius: 4px !important;
+  font-size: 0.78rem !important;
+  font-weight: 700;
+  text-align: right;
+}
+
+.qs-unit-tag {
+  font-size: 0.74rem;
+  color: var(--pf2e-gm-text-muted);
+}
+
+.qs-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.qs-chip {
+  flex: 1 0 auto;
+  min-width: 48px;
+  padding: 4px 7px;
+  background: var(--pf2e-gm-bg-inset);
+  color: var(--pf2e-gm-text-btn);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.qs-chip:hover {
+  background: var(--pf2e-gm-bg-btn-hover);
+  border-color: var(--pf2e-gm-border-btn);
+  color: var(--pf2e-gm-text-white);
+}
+
+.qs-chip.is-active {
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.22);
+  border-color: var(--pf2e-gm-cyan);
+  color: var(--pf2e-gm-cyan-tint-text);
+}
+
+.qs-pill-group {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.qs-pill-wrap {
+  flex-wrap: wrap;
+}
+
+.qs-tier-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.qs-warning-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 8px;
+  background: rgba(var(--pf2e-gm-yellow-rgb), 0.12);
+  border: 1px solid rgba(var(--pf2e-gm-yellow-rgb), 0.48);
+  border-radius: 5px;
+}
+
+.qs-warning-text {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.71rem;
+  line-height: 1.35;
+  color: var(--pf2e-gm-text-cream);
+}
+
+.qs-warning-text i {
+  margin-top: 2px;
+  color: var(--pf2e-gm-yellow-bright);
+  flex-shrink: 0;
+}
+
+.qs-fix-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 8px;
+  background: var(--pf2e-gm-crimson-btn-bg);
+  border: 1px solid rgba(var(--pf2e-gm-yellow-rgb), 0.65);
+  border-radius: 5px;
+  color: var(--pf2e-gm-text-white);
+  font-size: 0.73rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.qs-fix-btn:hover {
+  background: var(--pf2e-gm-cta-bg);
+  border-color: var(--pf2e-gm-cta-border);
+}
+
+.qs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  background: var(--pf2e-gm-bg-inset);
+  color: var(--pf2e-gm-text-subtle);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.qs-pill:hover {
+  background: var(--pf2e-gm-bg-btn-hover);
+  color: var(--pf2e-gm-text-white);
+}
+
+.qs-pill.is-active {
+  background: rgba(var(--pf2e-gm-purple-rgb), 0.26);
+  border-color: var(--pf2e-gm-purple-bright);
+  color: var(--pf2e-gm-purple-pale);
+}
+
+/* ------------------------------------------------------------------------- */
+/* 3. Color Swatches                                                         */
+/* ------------------------------------------------------------------------- */
+
+.qs-swatches {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.qs-swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--qs-dot);
+  border: 2px solid rgba(var(--pf2e-gm-cream-rgb), 0.25);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.qs-swatch:hover {
+  transform: scale(1.12);
+  border-color: var(--pf2e-gm-text-white);
+}
+
+.qs-swatch.is-active {
+  transform: scale(1.16);
+  border-color: var(--pf2e-gm-yellow-bright);
+  box-shadow: 0 0 0 2px rgba(var(--pf2e-gm-yellow-rgb), 0.4);
+}
+
+/* ------------------------------------------------------------------------- */
+/* 4. Collapsible Advanced Options Drawer                                    */
+/* ------------------------------------------------------------------------- */
+
+.qs-advanced {
+  background: var(--pf2e-gm-bg-card);
+  border: 1px solid var(--pf2e-gm-border-card);
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.qs-advanced[open] {
+  border-color: rgba(var(--pf2e-gm-purple-rgb), 0.5);
+}
+
+.qs-advanced-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--pf2e-gm-bg-elevated);
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--pf2e-gm-text-cream);
+}
+
+.qs-advanced-summary::-webkit-details-marker {
+  display: none;
+}
+
+.qs-advanced-summary:hover {
+  background: var(--pf2e-gm-bg-btn-hover);
+  color: var(--pf2e-gm-text-white);
+}
+
+.qs-advanced-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.qs-advanced-title i {
+  color: var(--pf2e-gm-purple-bright);
+}
+
+.qs-advanced-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.qs-active-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(var(--pf2e-gm-purple-rgb), 0.28);
+  border: 1px solid var(--pf2e-gm-purple-bright);
+  color: var(--pf2e-gm-purple-pale);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.qs-chevron {
+  font-size: 0.72rem;
+  color: var(--pf2e-gm-text-muted);
+  transition: transform 0.16s ease;
+}
+
+.qs-advanced[open] .qs-chevron {
+  transform: rotate(180deg);
+}
+
+.qs-advanced-body {
+  padding: 9px 10px 10px 10px;
+  border-top: 1px solid var(--pf2e-gm-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qs-effect-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.qs-effect-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 4px;
+  background: var(--pf2e-gm-bg-inset);
+  color: var(--pf2e-gm-text-subtle);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.qs-effect-card i {
+  font-size: 0.9rem;
+  color: var(--pf2e-gm-text-label);
+}
+
+.qs-effect-card:hover {
+  background: var(--pf2e-gm-bg-btn-hover);
+  border-color: var(--pf2e-gm-border-btn);
+  color: var(--pf2e-gm-text-white);
+}
+
+.qs-effect-card.is-active {
+  background: rgba(var(--pf2e-gm-purple-rgb), 0.25);
+  border-color: var(--pf2e-gm-purple-bright);
+  color: var(--pf2e-gm-text-white);
+}
+
+.qs-effect-card.is-active i {
+  color: var(--pf2e-gm-yellow-bright);
+}
+
+.qs-effect-summary {
+  margin: 0;
+  font-size: 0.73rem;
+  line-height: 1.35;
+  color: var(--pf2e-gm-text-muted);
+}
+
+.qs-effect-opts {
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 6px;
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.qs-effect-opts .qs-sub-row {
+  padding-top: 0;
+  border-top: none;
+}
+
+.qs-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 8px;
+}
+
+.qs-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.71rem;
+  font-weight: 600;
+  color: var(--pf2e-gm-text-label);
+}
+
+.qs-field-full {
+  width: 100%;
+}
+
+.qs-text-input,
+.qs-select {
+  height: 26px !important;
+  padding: 2px 7px !important;
+  background: var(--pf2e-gm-bg-input) !important;
+  color: var(--pf2e-gm-text-primary) !important;
+  border: 1px solid var(--pf2e-gm-border-input) !important;
+  border-radius: 4px !important;
+  font-size: 0.76rem !important;
+  width: 100%;
+}
+
+.qs-check-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: var(--pf2e-gm-text-secondary);
+  cursor: pointer;
+}
+
+.qs-check-inline input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--pf2e-gm-purple);
+}
+
+.qs-mini-note {
+  margin: 0;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  color: var(--pf2e-gm-text-muted);
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.qs-mini-note i {
+  margin-top: 2px;
+  color: var(--pf2e-gm-yellow);
+  flex-shrink: 0;
+}
+
+.qs-advanced-footer {
+  padding-top: 7px;
+  border-top: 1px solid var(--pf2e-gm-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.qs-link-btn {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 2px 6px;
+  background: transparent;
+  border: none;
+  color: var(--pf2e-gm-rose-soft);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.qs-link-btn:hover {
+  color: var(--pf2e-gm-text-white);
+  text-decoration: underline;
+}
+
+/* ------------------------------------------------------------------------- */
+/* 5. Active Quick Shapes List                                               */
+/* ------------------------------------------------------------------------- */
+
+.qs-placed-section {
+  background: var(--pf2e-gm-bg-sidebar);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 7px;
+  padding: 8px 9px;
+}
+
+.qs-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background: rgba(var(--pf2e-gm-rose-rgb), 0.16);
+  border: 1px solid rgba(var(--pf2e-gm-rose-rgb), 0.45);
+  border-radius: 4px;
+  color: var(--pf2e-gm-rose-soft);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.qs-clear-btn:hover {
+  background: var(--pf2e-gm-danger-btn-bg);
+  color: var(--pf2e-gm-text-white);
+}
+
+.qs-placed-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 155px;
+  overflow-y: auto;
+}
+
+.qs-placed-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px;
+  background: var(--pf2e-gm-bg-card);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 5px;
+}
+
+.qs-placed-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: var(--qs-dot);
+  color: var(--pf2e-gm-text-white);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  flex-shrink: 0;
+  border: 1px solid rgba(var(--pf2e-gm-cream-rgb), 0.35);
+}
+
+.qs-placed-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.qs-placed-name {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--pf2e-gm-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qs-placed-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.67rem;
+}
+
+.qs-placed-badge {
+  color: var(--pf2e-gm-yellow-bright);
+  font-weight: 600;
+}
+
+.qs-placed-gm {
+  padding: 0 5px;
+  border-radius: 3px;
+  background: rgba(var(--pf2e-gm-purple-rgb), 0.22);
+  color: var(--pf2e-gm-purple-soft);
+  font-weight: 600;
+}
+
+.qs-placed-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.qs-icon-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--pf2e-gm-bg-btn);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 4px;
+  color: var(--pf2e-gm-text-subtle);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.qs-icon-btn:hover {
+  background: var(--pf2e-gm-bg-btn-hover);
+  border-color: var(--pf2e-gm-border-btn);
+  color: var(--pf2e-gm-text-white);
+}
+
+.qs-icon-btn.is-danger:hover {
+  background: var(--pf2e-gm-danger-btn-bg);
+  border-color: var(--pf2e-gm-rose);
+  color: var(--pf2e-gm-text-white);
+}
+
+/* ------------------------------------------------------------------------- */
+/* 6. Pinned Footer Action Bar                                               */
+/* ------------------------------------------------------------------------- */
+
+.qs-footer {
+  flex: 0 0 auto;
+  padding: 8px 12px 10px 12px;
+  background: var(--pf2e-gm-bg-sidebar);
+  border-top: 1px solid var(--pf2e-gm-border-card);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.qs-preview-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: var(--pf2e-gm-text-cream);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qs-preview-strip i {
+  color: var(--pf2e-gm-yellow);
+  flex-shrink: 0;
+}
+
+.qs-preview-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qs-action-row {
+  display: flex;
+  gap: 6px;
+}
+
+.qs-btn-primary,
+.qs-btn-secondary {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  min-width: 0;
+  transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.qs-btn-primary span,
+.qs-btn-secondary span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qs-btn-primary {
+  background: var(--pf2e-gm-cta-bg);
+  border: 1px solid var(--pf2e-gm-cta-border);
+  color: var(--pf2e-gm-text-white);
+  box-shadow: var(--pf2e-gm-cta-shadow);
+}
+
+.qs-btn-primary:hover:not(:disabled) {
+  background: var(--pf2e-gm-cta-bg-hover);
+  box-shadow: var(--pf2e-gm-cta-shadow-hover);
+}
+
+.qs-btn-secondary {
+  background: var(--pf2e-gm-bg-btn);
+  border: 1px solid var(--pf2e-gm-border-btn);
+  color: var(--pf2e-gm-text-btn);
+}
+
+.qs-btn-secondary:hover:not(:disabled) {
+  background: var(--pf2e-gm-bg-btn-hover);
+  border-color: var(--pf2e-gm-border-bright);
+  color: var(--pf2e-gm-text-white);
+}
+
+.qs-btn-primary:disabled,
+.qs-btn-secondary:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* ------------------------------------------------------------------------- */
+/* 7. Chat Reference Card                                                    */
+/* ------------------------------------------------------------------------- */
+
+.pf2e-qs-chat-card {
+  background: var(--pf2e-gm-bg-card);
+  border: 1px solid var(--pf2e-gm-border-red);
+  border-radius: 6px;
+  overflow: hidden;
+  color: var(--pf2e-gm-text-primary);
+}
+
+.pf2e-qs-chat-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  background: var(--pf2e-gm-header-bg);
+  color: var(--pf2e-gm-text-header);
+  border-bottom: 1px solid var(--pf2e-gm-border-subtle);
+}
+
+.pf2e-qs-chat-header i {
+  font-size: 0.95rem;
+  color: var(--pf2e-gm-yellow-bright);
+}
+
+.pf2e-qs-chat-titles {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.pf2e-qs-chat-titles span {
+  font-size: 0.72rem;
+  color: var(--pf2e-gm-text-cream);
+  opacity: 0.9;
+}
+
+.pf2e-qs-chat-body {
+  padding: 7px 9px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.pf2e-qs-chat-body p {
+  margin: 0 0 5px 0;
+}
+
+.pf2e-qs-chat-body p:last-child {
+  margin-bottom: 0;
+}
+
+.pf2e-qs-chat-target {
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--pf2e-gm-border-subtle);
+  color: var(--pf2e-gm-yellow-bright);
+}
+
+.pf2e-qs-chat-actions {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.pf2e-qs-chat-apply-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 8px;
+  background: var(--pf2e-gm-crimson-btn-bg);
+  border: 1px solid rgba(var(--pf2e-gm-yellow-rgb), 0.65);
+  border-radius: 5px;
+  color: var(--pf2e-gm-text-white);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pf2e-qs-chat-apply-btn:hover {
+  background: var(--pf2e-gm-cta-bg);
+  border-color: var(--pf2e-gm-cta-border);
+}
