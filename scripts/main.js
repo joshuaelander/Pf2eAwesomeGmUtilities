@@ -1447,8 +1447,8 @@ function registerSceneControls(controls) {
   registerGroup(
     buildControlGroup(
       "pf2e-gm-utilities",
-      isGM ? "Session GM Utilities" : "PF2e Trackers HUD",
-      isGM ? GM_UTILITIES_MENU_ICON : "fa-solid fa-layer-group",
+      isGM ? "Session GM Utilities" : "Player Utilities",
+      GM_UTILITIES_MENU_ICON,
       sessionTools
     )
   );
