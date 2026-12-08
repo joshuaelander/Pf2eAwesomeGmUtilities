@@ -1,0 +1,927 @@
+/* ============================================================================
+ * PF2e Awesome GM Utilities — Better PF2e Shop & Merchant UI
+ * Uses centralized theme.css tokens (Obsidian Black, Cream, Crimson, Gold,
+ * Royal Blue, Expert Purple & Rose — Zero Green, Zero Raw Hex).
+ * ============================================================================ */
+
+.pf2e-shop-window .window-content {
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--pf2e-gm-bg-main);
+  color: var(--pf2e-gm-text-primary);
+}
+
+.shop-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--pf2e-gm-bg-main);
+  color: var(--pf2e-gm-text-primary);
+  position: relative;
+}
+
+.shop-root.is-dragover::after {
+  content: "Drop PF2e Item Here to Stock Shop";
+  position: absolute;
+  inset: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--pf2e-gm-yellow-bright);
+  background: rgba(var(--pf2e-gm-bg-window-rgb), 0.9);
+  border: 2px dashed var(--pf2e-gm-yellow);
+  border-radius: 8px;
+  pointer-events: none;
+  z-index: 30;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Top Header Bar (Merchant & Customer Selectors)                            */
+/* ------------------------------------------------------------------------- */
+
+.shop-header {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--pf2e-gm-hero-bg);
+  border-bottom: 1px solid var(--pf2e-gm-border-card);
+}
+
+.shop-header-left,
+.shop-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.shop-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid var(--pf2e-gm-border-btn);
+  background: var(--pf2e-gm-bg-input);
+  flex: 0 0 auto;
+}
+
+.shop-picker-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.shop-micro-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--pf2e-gm-text-muted);
+}
+
+.shop-picker-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.shop-select,
+.shop-select-sm,
+.shop-search-input,
+.shop-field input,
+.shop-mini-num input,
+.shop-qty-input {
+  background: var(--pf2e-gm-bg-input) !important;
+  color: var(--pf2e-gm-text-primary) !important;
+  border: 1px solid var(--pf2e-gm-border-input) !important;
+  border-radius: 5px !important;
+  font-size: 0.82rem !important;
+  height: 28px !important;
+  padding: 2px 8px !important;
+}
+
+.shop-select {
+  min-width: 170px;
+  max-width: 240px;
+}
+
+.shop-select-buyer {
+  min-width: 145px;
+  max-width: 195px;
+}
+
+.shop-select-sm {
+  min-width: 130px;
+}
+
+.shop-purse-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--pf2e-gm-yellow-bright);
+  background: rgba(var(--pf2e-gm-yellow-rgb), 0.14);
+  border: 1px solid rgba(var(--pf2e-gm-yellow-rgb), 0.45);
+  white-space: nowrap;
+}
+
+.shop-muted-note {
+  font-size: 0.82rem;
+  color: var(--pf2e-gm-text-muted);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Active Pricing Summary Strip                                              */
+/* ------------------------------------------------------------------------- */
+
+.shop-summary-strip {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: var(--pf2e-gm-bg-sidebar);
+  border-bottom: 1px solid var(--pf2e-gm-border-subtle);
+}
+
+.shop-summary-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pf2e-gm-text-muted);
+  margin-right: 2px;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Navigation Tabs & Search                                                  */
+/* ------------------------------------------------------------------------- */
+
+.shop-nav-bar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--pf2e-gm-bg-sidebar);
+  border-bottom: 1px solid var(--pf2e-gm-border-card);
+}
+
+.shop-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.shop-tab {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: auto !important;
+  min-height: 30px !important;
+  line-height: 1.2 !important;
+  padding: 5px 12px !important;
+  border-radius: 6px !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  color: var(--pf2e-gm-text-subtle) !important;
+  background: var(--pf2e-gm-bg-btn) !important;
+  border: 1px solid var(--pf2e-gm-border-subtle) !important;
+  cursor: pointer;
+}
+
+.shop-tab:hover {
+  color: var(--pf2e-gm-text-white) !important;
+  background: var(--pf2e-gm-bg-btn-hover) !important;
+  border-color: var(--pf2e-gm-border-btn) !important;
+}
+
+.shop-tab.is-active {
+  color: var(--pf2e-gm-text-white) !important;
+  background: var(--pf2e-gm-crimson-btn-bg) !important;
+  border-color: var(--pf2e-gm-border-red-strong) !important;
+}
+
+.shop-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(var(--pf2e-gm-bg-input-rgb), 0.7);
+  color: var(--pf2e-gm-text-cream);
+}
+
+.shop-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 190px;
+  flex: 0 1 240px;
+}
+
+.shop-search-wrap i {
+  position: absolute;
+  left: 9px;
+  font-size: 0.75rem;
+  color: var(--pf2e-gm-text-muted);
+  pointer-events: none;
+}
+
+.shop-search-input {
+  width: 100%;
+  padding-left: 26px !important;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Scrollable Main Area                                                      */
+/* ------------------------------------------------------------------------- */
+
+.shop-scroll-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 14px;
+}
+
+.shop-scroll-body > * {
+  flex: 0 0 auto;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Buttons & Icon Buttons (Foundry v14 Safe Height Overrides)                */
+/* ------------------------------------------------------------------------- */
+
+.shop-btn,
+.shop-icon-btn,
+.shop-pill-btn,
+.shop-cat-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  height: auto !important;
+  min-height: 28px !important;
+  line-height: 1.2 !important;
+  padding: 4px 10px !important;
+  border-radius: 5px !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  color: var(--pf2e-gm-text-btn) !important;
+  background: var(--pf2e-gm-bg-btn) !important;
+  border: 1px solid var(--pf2e-gm-border-btn) !important;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.shop-btn:hover:not(:disabled),
+.shop-icon-btn:hover:not(:disabled),
+.shop-pill-btn:hover:not(:disabled),
+.shop-cat-pill:hover:not(:disabled) {
+  color: var(--pf2e-gm-text-white) !important;
+  background: var(--pf2e-gm-bg-btn-hover) !important;
+  border-color: var(--pf2e-gm-border-bright) !important;
+}
+
+.shop-btn:disabled {
+  opacity: 0.45 !important;
+  cursor: not-allowed;
+}
+
+.shop-btn-sm {
+  min-height: 26px !important;
+  padding: 3px 9px !important;
+  font-size: 0.76rem !important;
+}
+
+.shop-btn-ghost {
+  background: var(--pf2e-gm-bg-inset) !important;
+  border-color: var(--pf2e-gm-border-subtle) !important;
+  color: var(--pf2e-gm-text-subtle) !important;
+}
+
+.shop-btn-accent {
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.18) !important;
+  border-color: rgba(var(--pf2e-gm-cyan-rgb), 0.55) !important;
+  color: var(--pf2e-gm-cyan-tint-text) !important;
+}
+
+.shop-btn-accent:hover:not(:disabled) {
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.32) !important;
+  border-color: var(--pf2e-gm-cyan-bright) !important;
+}
+
+.shop-btn-cta,
+.shop-btn-buy {
+  background: var(--pf2e-gm-cta-bg) !important;
+  border-color: var(--pf2e-gm-cta-border) !important;
+  color: var(--pf2e-gm-text-white) !important;
+  box-shadow: var(--pf2e-gm-cta-shadow) !important;
+}
+
+.shop-btn-cta:hover:not(:disabled),
+.shop-btn-buy:hover:not(:disabled) {
+  background: var(--pf2e-gm-cta-bg-hover) !important;
+  box-shadow: var(--pf2e-gm-cta-shadow-hover) !important;
+}
+
+.shop-btn-sell {
+  background: rgba(var(--pf2e-gm-yellow-rgb), 0.16) !important;
+  border-color: rgba(var(--pf2e-gm-yellow-rgb), 0.6) !important;
+  color: var(--pf2e-gm-yellow-bright) !important;
+}
+
+.shop-btn-sell:hover:not(:disabled) {
+  background: rgba(var(--pf2e-gm-yellow-rgb), 0.28) !important;
+  border-color: var(--pf2e-gm-yellow-bright) !important;
+  color: var(--pf2e-gm-text-white) !important;
+}
+
+.shop-icon-btn {
+  width: 28px !important;
+  padding: 4px !important;
+}
+
+.shop-icon-danger:hover:not(:disabled) {
+  background: rgba(var(--pf2e-gm-rose-rgb), 0.28) !important;
+  border-color: var(--pf2e-gm-rose-soft) !important;
+  color: var(--pf2e-gm-rose-soft) !important;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Collapsible GM Pricing & Auto-Stock Drawer                                */
+/* ------------------------------------------------------------------------- */
+
+.shop-gm-drawer {
+  background: var(--pf2e-gm-bg-card);
+  border: 1px solid var(--pf2e-gm-border-card);
+  border-radius: 7px;
+  overflow: visible;
+}
+
+.shop-gm-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--pf2e-gm-text-cream);
+  font-size: 0.84rem;
+  user-select: none;
+}
+
+.shop-gm-summary::-webkit-details-marker {
+  display: none;
+}
+
+.shop-gm-summary-left,
+.shop-gm-summary-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shop-gm-summary-left i {
+  color: var(--pf2e-gm-purple-bright);
+}
+
+.shop-gm-hint {
+  font-size: 0.74rem;
+  color: var(--pf2e-gm-text-muted);
+}
+
+.shop-gm-caret {
+  font-size: 0.76rem;
+  color: var(--pf2e-gm-text-subtle);
+  transition: transform 0.15s ease;
+}
+
+.shop-gm-drawer[open] .shop-gm-caret {
+  transform: rotate(180deg);
+}
+
+.shop-gm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--pf2e-gm-border-subtle);
+}
+
+.shop-gm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.shop-gm-row-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--pf2e-gm-text-label);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.shop-pill-group,
+.shop-inline-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.shop-pill-btn {
+  min-height: 24px !important;
+  padding: 2px 9px !important;
+  font-size: 0.75rem !important;
+}
+
+.shop-pill-btn.is-active,
+.shop-cat-pill.is-active {
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.24) !important;
+  border-color: var(--pf2e-gm-cyan) !important;
+  color: var(--pf2e-gm-cyan-tint-text) !important;
+}
+
+.shop-gm-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .shop-gm-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.shop-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.72rem;
+  color: var(--pf2e-gm-text-subtle);
+}
+
+.shop-field input {
+  width: 100%;
+  text-align: center;
+}
+
+.shop-inline-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--pf2e-gm-text-label);
+}
+
+.shop-gm-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 14px;
+  padding: 6px 8px;
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 6px;
+}
+
+.shop-check-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  color: var(--pf2e-gm-text-secondary);
+  cursor: pointer;
+}
+
+.shop-stock-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--pf2e-gm-strip-bg);
+  border: 1px solid var(--pf2e-gm-border-card);
+  border-radius: 6px;
+}
+
+.shop-mini-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  color: var(--pf2e-gm-text-subtle);
+}
+
+.shop-mini-num input {
+  width: 54px;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Category Filter Bar & Info Banner                                         */
+/* ------------------------------------------------------------------------- */
+
+.shop-cat-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.shop-cat-pill {
+  min-height: 25px !important;
+  padding: 3px 10px !important;
+  border-radius: 999px !important;
+  font-size: 0.76rem !important;
+}
+
+.shop-info-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.1);
+  border: 1px solid rgba(var(--pf2e-gm-cyan-rgb), 0.32);
+  color: var(--pf2e-gm-cyan-soft);
+  font-size: 0.78rem;
+}
+
+.shop-info-banner i {
+  color: var(--pf2e-gm-cyan-bright);
+  flex: 0 0 auto;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Item & Formula Rows                                                       */
+/* ------------------------------------------------------------------------- */
+
+.shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shop-item-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  background: var(--pf2e-gm-bg-card);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 6px;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.shop-item-row:hover {
+  border-color: var(--pf2e-gm-border-btn);
+  background: var(--pf2e-gm-bg-elevated);
+}
+
+.shop-item-img {
+  width: 34px;
+  height: 34px;
+  border-radius: 5px;
+  object-fit: cover;
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  background: var(--pf2e-gm-bg-input);
+  flex: 0 0 auto;
+}
+
+.shop-item-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.shop-item-name {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+  height: auto !important;
+  min-height: 0 !important;
+  line-height: 1.25 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--pf2e-gm-text-white) !important;
+  font-size: 0.86rem !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shop-item-name:hover {
+  color: var(--pf2e-gm-yellow-bright) !important;
+  text-decoration: underline;
+}
+
+.shop-formula-suffix {
+  margin-left: 4px;
+  font-weight: 500;
+  color: var(--pf2e-gm-cyan-bright);
+  font-size: 0.78rem;
+}
+
+.shop-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.shop-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--pf2e-gm-text-subtle);
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  text-transform: capitalize;
+}
+
+.shop-chip-type {
+  color: var(--pf2e-gm-text-label);
+}
+
+.shop-chip-rarity {
+  color: var(--pf2e-gm-purple-soft);
+  border-color: rgba(var(--pf2e-gm-purple-rgb), 0.45);
+  background: rgba(var(--pf2e-gm-purple-rgb), 0.14);
+}
+
+.shop-chip-stock {
+  color: var(--pf2e-gm-text-cream);
+}
+
+.shop-meta-muted {
+  font-size: 0.72rem;
+  color: var(--pf2e-gm-text-muted);
+}
+
+/* Badges */
+.shop-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.shop-badge-discount {
+  color: var(--pf2e-gm-cyan-tint-text);
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.22);
+  border: 1px solid rgba(var(--pf2e-gm-cyan-rgb), 0.5);
+}
+
+.shop-badge-markup {
+  color: var(--pf2e-gm-rose-soft);
+  background: rgba(var(--pf2e-gm-rose-rgb), 0.2);
+  border: 1px solid rgba(var(--pf2e-gm-rose-rgb), 0.5);
+}
+
+.shop-badge-custom {
+  color: var(--pf2e-gm-purple-pale);
+  background: rgba(var(--pf2e-gm-purple-rgb), 0.24);
+  border: 1px solid rgba(var(--pf2e-gm-purple-rgb), 0.55);
+}
+
+.shop-badge-varied {
+  color: var(--pf2e-gm-yellow-bright);
+  background: rgba(var(--pf2e-gm-yellow-rgb), 0.16);
+  border: 1px solid rgba(var(--pf2e-gm-yellow-rgb), 0.48);
+}
+
+.shop-badge-neutral {
+  color: var(--pf2e-gm-text-cream);
+  background: var(--pf2e-gm-bg-elevated);
+  border: 1px solid var(--pf2e-gm-border-card);
+}
+
+/* Price Column */
+.shop-item-price {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 82px;
+  gap: 1px;
+}
+
+.shop-price-strike {
+  font-size: 0.7rem;
+  color: var(--pf2e-gm-text-dim);
+  text-decoration: line-through;
+}
+
+.shop-price-final {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--pf2e-gm-yellow-bright);
+  white-space: nowrap;
+}
+
+.shop-price-final.is-discount {
+  color: var(--pf2e-gm-cyan-bright);
+}
+
+.shop-price-final.is-markup {
+  color: var(--pf2e-gm-rose-soft);
+}
+
+.shop-price-final.is-custom {
+  color: var(--pf2e-gm-purple-soft);
+}
+
+.shop-price-final.is-payout {
+  color: var(--pf2e-gm-yellow-bright);
+}
+
+/* Row Actions */
+.shop-item-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.shop-qty-input {
+  width: 48px !important;
+  text-align: center;
+  padding: 2px 4px !important;
+}
+
+.shop-known-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 5px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--pf2e-gm-cyan-soft);
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.14);
+  border: 1px solid rgba(var(--pf2e-gm-cyan-rgb), 0.4);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Sell Sections & Empty States                                              */
+/* ------------------------------------------------------------------------- */
+
+.shop-sell-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shop-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--pf2e-gm-border-subtle);
+}
+
+.shop-section-head h3 {
+  margin: 0;
+  border: none;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--pf2e-gm-text-cream);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.shop-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 28px 20px;
+  background: var(--pf2e-gm-bg-card);
+  border: 1px dashed var(--pf2e-gm-border-card);
+  border-radius: 8px;
+  color: var(--pf2e-gm-text-subtle);
+}
+
+.shop-empty-card i {
+  font-size: 1.8rem;
+  color: var(--pf2e-gm-yellow);
+}
+
+.shop-empty-card strong {
+  font-size: 0.96rem;
+  color: var(--pf2e-gm-text-cream);
+}
+
+.shop-empty-card p {
+  margin: 0;
+  max-width: 460px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.shop-empty-hero {
+  margin: 24px 0;
+  padding: 36px 24px;
+}
+
+.shop-empty-inline {
+  padding: 12px;
+  border-radius: 6px;
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  color: var(--pf2e-gm-text-muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Chat Transaction Receipt Card                                             */
+/* ------------------------------------------------------------------------- */
+
+.pf2e-shop-receipt {
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--pf2e-gm-border-card);
+  background: var(--pf2e-gm-bg-card);
+  color: var(--pf2e-gm-text-primary);
+  font-size: 0.85rem;
+}
+
+.pf2e-shop-receipt-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  background: var(--pf2e-gm-header-bg);
+  color: var(--pf2e-gm-text-header);
+  font-size: 0.86rem;
+}
+
+.pf2e-shop-receipt-head i {
+  color: var(--pf2e-gm-yellow-bright);
+}
+
+.pf2e-shop-receipt-body {
+  padding: 8px 10px;
+}
+
+.pf2e-shop-receipt-body p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.pf2e-shop-receipt-note {
+  margin-top: 4px !important;
+  font-size: 0.78rem;
+  color: var(--pf2e-gm-cyan-soft);
+}

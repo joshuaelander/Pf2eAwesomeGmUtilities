@@ -16,6 +16,16 @@ import { escapeHtml } from "../utils.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
+export const RULE_BUILDER_ENABLE_SETTING = "enableRuleBuilder";
+
+export function isRuleBuilderEnabled() {
+  try {
+    return Boolean(game.settings?.get(MODULE_ID, RULE_BUILDER_ENABLE_SETTING));
+  } catch {
+    return true;
+  }
+}
+
 /* ------------------------------------------------------------------------- */
 /* Runtime Stylesheet Fallback (Hot-Reload Friendly)                         */
 /* ------------------------------------------------------------------------- */
@@ -534,13 +544,17 @@ export class RuleBuilderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       ui.notifications?.warn("Only the GM can use the Custom Item & Rule Element Builder.");
       return;
     }
+    if (!isRuleBuilderEnabled()) {
+      ui.notifications?.warn("Enable 'Custom Item & Rule Element Builder' in Module Settings first.");
+      return;
+    }
     await ensureRuleBuilderStylesheet();
     if (this.rendered) await this.close();
     else this.render({ force: true });
   }
 
   async openForItem(itemDoc) {
-    if (!game.user?.isGM || !itemDoc) return;
+    if (!game.user?.isGM || !itemDoc || !isRuleBuilderEnabled()) return;
     await ensureRuleBuilderStylesheet();
     this._loadExistingItem(itemDoc);
     this.render({ force: true });

@@ -21,11 +21,12 @@ All GM tools can be opened from the **Session GM Utilities** and **Planning GM U
 11. [Floating GM Sticky Notes (GM Only)](#11-floating-gm-sticky-notes-gm-only)
 12. [Combat Tracker Dock (Opt-In)](#12-combat-tracker-dock-opt-in)
 13. [Quick Shapes & Area Effects (GM Only)](#13-quick-shapes--area-effects-gm-only)
-14. [AP Player's Guide Generator (GM Only)](#14-ap-players-guide-generator-gm-only)
-15. [Custom Item & Rule Element Builder (GM Only)](#15-custom-item--rule-element-builder-gm-only)
-16. [Performance Profiler (GM Only, Opt-In)](#16-performance-profiler-gm-only-opt-in)
-17. [Module Settings](#17-module-settings)
-18. [Default Keybindings](#18-default-keybindings)
+14. [Better PF2e Shop & Merchant UI](#14-better-pf2e-shop--merchant-ui)
+15. [AP Player's Guide Generator (GM Only)](#15-ap-players-guide-generator-gm-only)
+16. [Custom Item & Rule Element Builder (GM Only)](#16-custom-item--rule-element-builder-gm-only)
+17. [Performance Profiler (GM Only, Opt-In)](#17-performance-profiler-gm-only-opt-in)
+18. [Module Settings](#18-module-settings)
+19. [Default Keybindings](#19-default-keybindings)
 
 ---
 
@@ -205,7 +206,18 @@ Open with `Shift + T`, the **GM Utilities** menu, or the Regions toolbar. Lets y
 
 ---
 
-## 14. AP Player's Guide Generator (GM Only)
+## 14. Better PF2e Shop & Merchant UI
+
+Open from the **Session GM Utilities** menu (**Merchant Shop**) or the `PF2e Merchant Shop` macro. Runs directly on native PF2e Merchant (`loot`) actors so your stock, player coins, and crafting formulas always stay in sync with Foundry.
+
+- **Create & Stock Shops Fast:** Click **New Shop** to create a PF2e Merchant actor in one click, drag items straight from your Items sidebar or Compendium onto the shop window (dropping on the **Formulas** tab adds a Crafting Formula), or use **Quick Stock from PF2e Equipment** by theme (General Goods, Alchemist, Blacksmith, Magic Shop, Formula Scribe) and Settlement Max Level.
+- **Discounts, Markups, Custom & Varied Prices:** Open the collapsible **GM Pricing, Discounts & Auto-Stock** drawer to set quick global discounts/markups, separate category adjustments for **Consumables**, **Gear & Arms**, and **Formulas**, or click the tag icon on any row to set an exact custom price (such as `12 gp` or `5 sp`). Turn on **Varied Market Prices** (`±10% / ±20% / ±30%`) and click **Roll Prices** to generate fluctuating prices across the shop's stock.
+- **Full Crafting Formula Buying & Selling:** Automatically prices formulas using official **PF2e Remaster Table 6-13** by item level (plus any shop modifiers or custom prices). Buying a formula adds it straight to the character's PF2e Crafting tab and prevents duplicate purchases. On the **Sell to Merchant** tab, players can sell both inventory items and known formulas at configurable sell rates (either removing the formula or charging a copy fee while keeping the original in their book).
+- **Open for Players & Chat Receipts:** Click **Open for Players** to pop the shop open on all connected players' screens (and automatically ensure Observer access). Purchases and sales are executed safely through the active GM with optional formatted chat receipts.
+
+---
+
+## 15. AP Player's Guide Generator (GM Only)
 
 Open from the **Planning GM Utilities** toolbar menu (or the `PF2e Player's Guide Generator` macro). Scans your campaign or Adventure Path to help players build characters that fit the adventure without spoiling it.
 
@@ -216,7 +228,7 @@ Open from the **Planning GM Utilities** toolbar menu (or the `PF2e Player's Guid
 
 ---
 
-## 15. Custom Item & Rule Element Builder (GM Only)
+## 16. Custom Item & Rule Element Builder (GM Only)
 
 Open from the **Planning GM Utilities** menu (**Custom Item Builder**) or the `PF2e Custom Item & Rule Builder` macro. Lets you build homebrew PF2e items, relics, and rule elements visually without having to memorize JSON keys.
 
@@ -228,7 +240,7 @@ Open from the **Planning GM Utilities** menu (**Custom Item Builder**) or the `P
 
 ---
 
-## 16. Performance Profiler (GM Only, Opt-In)
+## 17. Performance Profiler (GM Only, Opt-In)
 
 Disabled by default and strictly GM-only. Enable **Enable Performance Checker & Module Profiler** in Module Settings, then press `Shift + P` or click the gauge icon in the **GM Utilities** menu.
 
@@ -240,7 +252,7 @@ Disabled by default and strictly GM-only. Enable **Enable Performance Checker & 
 
 ---
 
-## 17. Module Settings
+## 18. Module Settings
 
 Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities** (GM-only):
 
@@ -267,6 +279,9 @@ Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities
 | **Combat Tracker Dock** | Yellow Border on Active Turn | Off | Adds a yellow outline and glow around the active turn card. |
 | **Combat Tracker Dock** | Near-Death Crimson Tint | On | Adds a subtle red tint to living combatants at 25% HP or below. |
 | **Quick Shapes** | Enable Quick Shapes & Area Effects | On | Enables the GM Quick Shapes tool; turn off to hide toolbar buttons and unregister all Quick Shapes hooks. |
+| **Merchant Shop** | Enable Better PF2e Shop & Merchant UI | On | Enables the Merchant Shop window and player storefront; turn off to hide buttons and unregister all shop socket listeners. |
+| **Player's Guide** | Enable AP Player's Guide Generator | On | Enables the GM-only AP Player's Guide Generator in Planning GM Utilities; turn off to hide its toolbar button and skip its macro. |
+| **Custom Item Builder** | Enable Custom Item & Rule Element Builder | On | Enables the GM-only Custom Item & Rule Element Builder in Planning GM Utilities; turn off to hide its toolbar button and skip its macro. |
 | **Macros & General** | Auto-Sync GM Utilities Macros | On | Automatically creates and updates macros in the `PF2e Awesome GM Utilities` folder. |
 | **Performance Checker** | Enable Performance Checker (GM Only) | Off | Enables the GM-only Performance Checker menu button and shortcut. |
 | **Performance Checker** | Stutter / Frame Spike Threshold (ms) | `100ms` | Minimum freeze duration before a frame spike is logged. |
@@ -276,7 +291,7 @@ Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities
 
 ---
 
-## 18. Default Keybindings
+## 19. Default Keybindings
 
 All shortcuts can be changed under **Configure Controls → PF2e Awesome GM Utilities**:
 

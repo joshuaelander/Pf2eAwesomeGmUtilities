@@ -32,6 +32,8 @@ import {
   PLAYERS_GUIDE_MACRO_ICON,
   RULE_BUILDER_MACRO_NAME,
   RULE_BUILDER_MACRO_ICON,
+  MERCHANT_SHOP_MACRO_NAME,
+  MERCHANT_SHOP_MACRO_ICON,
   MACRO_FOLDER_NAME,
   MACRO_FOLDER_COLOR,
   GM_UTILITIES_MENU_ICON,
@@ -84,8 +86,21 @@ import {
   isQuickShapesEnabled,
   handleQuickShapeRegionEvent
 } from "./tools/quick-shapes.js";
-import { PlayersGuideApp } from "./tools/players-guide.js";
-import { RuleBuilderApp } from "./tools/rule-builder.js";
+import {
+  PlayersGuideApp,
+  PLAYERS_GUIDE_ENABLE_SETTING,
+  isPlayersGuideEnabled
+} from "./tools/players-guide.js";
+import {
+  RuleBuilderApp,
+  RULE_BUILDER_ENABLE_SETTING,
+  isRuleBuilderEnabled
+} from "./tools/rule-builder.js";
+import {
+  MerchantShopApp,
+  MERCHANT_SHOP_ENABLE_SETTING,
+  isMerchantShopEnabled
+} from "./tools/merchant-shop.js";
 import { isUserGM, resolveHtmlRoot } from "./utils.js";
 
 let soundPadInstance = null;
@@ -237,6 +252,10 @@ function getRuleBuilder() {
     ruleBuilderInstance = new RuleBuilderApp();
   }
   return ruleBuilderInstance;
+}
+
+function getMerchantShop() {
+  return MerchantShopApp.getInstance();
 }
 
 function rerenderOpenCharacterSheets() {
@@ -751,6 +770,71 @@ function registerSettings() {
     }
   });
 
+  // Better PF2e Shop & Merchant UI (Enable/Disable World Setting, Default ON; zero socket/hooks when disabled)
+  game.settings.register(MODULE_ID, MERCHANT_SHOP_ENABLE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableMerchantShop.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableMerchantShop.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      MerchantShopApp.setEnabled(Boolean(enabled));
+      ui.controls?.render?.({ reset: true });
+      if (game.user?.isGM) {
+        ui.notifications?.info(
+          enabled
+            ? "Better PF2e Shop & Merchant UI enabled!"
+            : "Better PF2e Shop & Merchant UI disabled (socket listener and toolbar buttons removed)."
+        );
+      }
+    }
+  });
+
+  // AP Player's Guide Generator (GM-Only Enable/Disable World Setting, Default ON)
+  game.settings.register(MODULE_ID, PLAYERS_GUIDE_ENABLE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePlayersGuide.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePlayersGuide.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      if (!game.user?.isGM) return;
+      if (!enabled && playersGuideInstance?.rendered) {
+        playersGuideInstance.close();
+      }
+      ui.controls?.render?.({ reset: true });
+      ui.notifications?.info(
+        enabled
+          ? "AP Player's Guide Generator enabled!"
+          : "AP Player's Guide Generator disabled (toolbar button removed)."
+      );
+    }
+  });
+
+  // Custom Item & Rule Element Builder (GM-Only Enable/Disable World Setting, Default ON)
+  game.settings.register(MODULE_ID, RULE_BUILDER_ENABLE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableRuleBuilder.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableRuleBuilder.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      if (!game.user?.isGM) return;
+      if (!enabled && ruleBuilderInstance?.rendered) {
+        ruleBuilderInstance.close();
+      }
+      ui.controls?.render?.({ reset: true });
+      ui.notifications?.info(
+        enabled
+          ? "Custom Item & Rule Element Builder enabled!"
+          : "Custom Item & Rule Element Builder disabled (toolbar button removed)."
+      );
+    }
+  });
+
   // Level 1-20 Build Planner & Guided Level-Up (Opt-In World Setting, Default OFF)
   game.settings.register(MODULE_ID, "enableLevelPlanner", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Name"),
@@ -841,6 +925,24 @@ function injectSettingsSectionHeaders(html) {
       title: "Quick Shapes & Area Effects",
       gmOnly: true,
       keys: [QUICK_SHAPES_ENABLE_SETTING]
+    },
+    {
+      id: "pf2e-gm-hdr-merchantshop",
+      title: "Better PF2e Shop & Merchant UI",
+      gmOnly: true,
+      keys: [MERCHANT_SHOP_ENABLE_SETTING]
+    },
+    {
+      id: "pf2e-gm-hdr-playersguide",
+      title: "AP Player's Guide Generator",
+      gmOnly: true,
+      keys: [PLAYERS_GUIDE_ENABLE_SETTING]
+    },
+    {
+      id: "pf2e-gm-hdr-rulebuilder",
+      title: "Custom Item & Rule Element Builder",
+      gmOnly: true,
+      keys: [RULE_BUILDER_ENABLE_SETTING]
     },
     {
       id: "pf2e-gm-hdr-macros",
@@ -1151,6 +1253,14 @@ const SCENE_CONTROL_TOOLS = {
     button: true,
     onClick: () => getRuleBuilder().toggle()
   },
+  merchantShop: {
+    name: "pf2e-merchant-shop",
+    title: "Merchant Shop",
+    icon: "fa-solid fa-store",
+    visible: true,
+    button: true,
+    onClick: () => getMerchantShop().toggle()
+  },
   journalStyler: {
     name: "pf2e-journal-styler",
     title: "AP Journal Editor",
@@ -1248,6 +1358,9 @@ function registerSceneControls(controls) {
 
   // GM-only tools added to Foundry built-in control groups
   const quickShapesEnabled = isGM && isQuickShapesEnabled();
+  const merchantShopEnabled = isMerchantShopEnabled();
+  const playersGuideEnabled = isGM && isPlayersGuideEnabled();
+  const ruleBuilderEnabled = isGM && isRuleBuilderEnabled();
   if (isGM) {
     const scenesControl = findControl("scenes");
     if (scenesControl) {
@@ -1310,7 +1423,7 @@ function registerSceneControls(controls) {
     };
   };
 
-  // 1. Session GM Utilities (live at-the-table tools for GM; Trackers HUD + optional Level Planner for Players)
+  // 1. Session GM Utilities (live at-the-table tools for GM; Trackers HUD + enabled Player tools for Players)
   const sessionTools = isGM
     ? [
         selectTokensTool,
@@ -1319,11 +1432,17 @@ function registerSceneControls(controls) {
         T.sceneSwitcher,
         T.placeParty,
         ...(quickShapesEnabled ? [T.quickShapes] : []),
+        ...(merchantShopEnabled ? [T.merchantShop] : []),
         T.stickyNotes,
         T.resourceTracker,
         T.resourceWidget
       ]
-    : [selectTokensTool, T.resourceWidget, ...(plannerEnabled ? [T.levelPlanner] : [])];
+    : [
+        selectTokensTool,
+        T.resourceWidget,
+        ...(merchantShopEnabled ? [T.merchantShop] : []),
+        ...(plannerEnabled ? [T.levelPlanner] : [])
+      ];
 
   registerGroup(
     buildControlGroup(
@@ -1338,8 +1457,8 @@ function registerSceneControls(controls) {
   if (isGM) {
     const planningTools = [
       selectTokensTool,
-      T.ruleBuilder,
-      T.playersGuide,
+      ...(ruleBuilderEnabled ? [T.ruleBuilder] : []),
+      ...(playersGuideEnabled ? [T.playersGuide] : []),
       T.placeSceneLink,
       T.journalStyler,
       T.fileBrowser,
@@ -1457,6 +1576,11 @@ const DESIRED_MACROS = [
     name: RULE_BUILDER_MACRO_NAME,
     icon: RULE_BUILDER_MACRO_ICON,
     command: `game.pf2eAwesomeGmUtilities.ruleBuilder.toggle();`
+  },
+  {
+    name: MERCHANT_SHOP_MACRO_NAME,
+    icon: MERCHANT_SHOP_MACRO_ICON,
+    command: `game.pf2eAwesomeGmUtilities.merchantShop.toggle();`
   }
 ];
 
@@ -1499,6 +1623,9 @@ async function syncMacros() {
 
   for (const desired of DESIRED_MACROS) {
     if (desired.name === QUICK_SHAPES_MACRO_NAME && !isQuickShapesEnabled()) continue;
+    if (desired.name === PLAYERS_GUIDE_MACRO_NAME && !isPlayersGuideEnabled()) continue;
+    if (desired.name === RULE_BUILDER_MACRO_NAME && !isRuleBuilderEnabled()) continue;
+    if (desired.name === MERCHANT_SHOP_MACRO_NAME && !isMerchantShopEnabled()) continue;
     const existing = game.macros.find(m =>
       m.flags?.[MODULE_ID]?.isModuleMacro
         ? m.name === desired.name
@@ -1702,6 +1829,15 @@ Hooks.once("ready", async () => {
     refresh: () => combatDockController.sync()
   };
 
+  // Better PF2e Shop & Merchant UI (Socket listener runs on GM & Players only when enabled)
+  MerchantShopApp.setEnabled(isMerchantShopEnabled());
+  game.pf2eAwesomeGmUtilities.merchantShop = {
+    get app() { return getMerchantShop(); },
+    isEnabled: () => isMerchantShopEnabled(),
+    toggle: () => getMerchantShop().toggle(),
+    open: (merchantOrId) => getMerchantShop().openForMerchant(merchantOrId)
+  };
+
   // Performance Checker & Module Profiler API + Quick-Reference GM Screen API (Strictly GM-Only)
   performanceMonitor.onReady();
   if (game.user.isGM) {
@@ -1741,12 +1877,14 @@ Hooks.once("ready", async () => {
 
     game.pf2eAwesomeGmUtilities.playersGuide = {
       get app() { return getPlayersGuide(); },
+      isEnabled: () => isPlayersGuideEnabled(),
       toggle: () => getPlayersGuide().toggle(),
       render: (options = { force: true }) => getPlayersGuide().render(options)
     };
 
     game.pf2eAwesomeGmUtilities.ruleBuilder = {
       get app() { return getRuleBuilder(); },
+      isEnabled: () => isRuleBuilderEnabled(),
       toggle: () => getRuleBuilder().toggle(),
       render: (options = { force: true }) => getRuleBuilder().render(options),
       openForItem: (itemDoc) => getRuleBuilder().openForItem(itemDoc)

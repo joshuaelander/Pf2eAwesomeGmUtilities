@@ -311,6 +311,9 @@
     "RuleBuilder": {
       "Title": "Custom Item & Rule Builder"
     },
+    "MerchantShop": {
+      "Title": "PF2e Merchant Shop"
+    },
     "Settings": {
       "AutoStopOtherMusic": {
         "Name": "Auto-Stop Other Music Tracks",
@@ -427,6 +430,18 @@
       "EnableQuickShapes": {
         "Name": "Enable Quick Shapes & Area Effects",
         "Hint": "Enables the GM Quick Shapes tool for placing PF2e bursts, emanations, cones, lines, squares, and automated tactical areas. Turn OFF to hide its toolbar buttons and unregister all Quick Shapes hooks completely."
+      },
+      "EnableMerchantShop": {
+        "Name": "Enable Better PF2e Shop & Merchant UI",
+        "Hint": "Enables the PF2e Merchant Shop window with discounts, category and custom prices, varied market prices, buying and selling Crafting Formulas, and player storefronts. Turn OFF to hide its buttons and unregister all shop socket listeners."
+      },
+      "EnablePlayersGuide": {
+        "Name": "Enable AP Player's Guide Generator",
+        "Hint": "Enables the GM-only AP Player's Guide Generator in the Planning GM Utilities menu. Turn OFF to hide its toolbar button and skip creating its macro."
+      },
+      "EnableRuleBuilder": {
+        "Name": "Enable Custom Item & Rule Element Builder",
+        "Hint": "Enables the GM-only Custom Item & Rule Element Builder in the Planning GM Utilities menu. Turn OFF to hide its toolbar button and skip creating its macro."
       }
     }
   }

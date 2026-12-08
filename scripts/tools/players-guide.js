@@ -20,6 +20,16 @@ import { escapeHtml } from "../utils.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
+export const PLAYERS_GUIDE_ENABLE_SETTING = "enablePlayersGuide";
+
+export function isPlayersGuideEnabled() {
+  try {
+    return Boolean(game.settings?.get(MODULE_ID, PLAYERS_GUIDE_ENABLE_SETTING));
+  } catch {
+    return true;
+  }
+}
+
 /* ------------------------------------------------------------------------- */
 /* Runtime Stylesheet Fallback (Hot-Reload Friendly)                         */
 /* ------------------------------------------------------------------------- */
@@ -870,6 +880,10 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
   async toggle() {
     if (!game.user?.isGM) {
       ui.notifications?.warn("Only the GM can use the AP Player's Guide Generator.");
+      return;
+    }
+    if (!isPlayersGuideEnabled()) {
+      ui.notifications?.warn("Enable 'AP Player's Guide Generator' in Module Settings first.");
       return;
     }
     await ensurePlayersGuideStylesheet();
