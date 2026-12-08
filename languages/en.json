@@ -417,6 +417,10 @@
       "CombatDockTurnAnimation": {
         "Name": "Combat Dock: Turn Slide Animation",
         "Hint": "Adds a brief GPU-composited slide transition when advancing or rewinding combat turns. Default OFF (zero animation overhead when disabled; also respects OS Reduced Motion)."
+      },
+      "EnableQuickShapes": {
+        "Name": "Enable Quick Shapes & Area Effects",
+        "Hint": "Enables the GM Quick Shapes tool for placing PF2e bursts, emanations, cones, lines, squares, and automated tactical areas. Turn OFF to hide its toolbar buttons and unregister all Quick Shapes hooks completely."
       }
     }
   }

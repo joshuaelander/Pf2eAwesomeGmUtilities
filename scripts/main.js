@@ -73,7 +73,12 @@ import {
   COMBAT_DOCK_SHOW_INIT_SETTING,
   COMBAT_DOCK_ANIMATE_SETTING
 } from "./tools/combat-dock.js";
-import { QuickShapesApp, handleQuickShapeRegionEvent } from "./tools/quick-shapes.js";
+import {
+  QuickShapesApp,
+  QUICK_SHAPES_ENABLE_SETTING,
+  isQuickShapesEnabled,
+  handleQuickShapeRegionEvent
+} from "./tools/quick-shapes.js";
 import { isUserGM, resolveHtmlRoot } from "./utils.js";
 
 let soundPadInstance = null;
@@ -703,6 +708,26 @@ function registerSettings() {
     default: false
   });
 
+  // Quick Shapes & Area Effects (GM-Only Enable/Disable World Setting, Default ON; zero hooks when disabled)
+  game.settings.register(MODULE_ID, QUICK_SHAPES_ENABLE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableQuickShapes.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableQuickShapes.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      if (!game.user?.isGM) return;
+      QuickShapesApp.setEnabled(Boolean(enabled));
+      ui.controls?.render?.({ reset: true });
+      ui.notifications?.info(
+        enabled
+          ? "Quick Shapes & Area Effects enabled!"
+          : "Quick Shapes & Area Effects disabled (all hooks and toolbar buttons removed)."
+      );
+    }
+  });
+
   // Level 1-20 Build Planner & Guided Level-Up (Opt-In World Setting, Default OFF)
   game.settings.register(MODULE_ID, "enableLevelPlanner", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Name"),
@@ -787,6 +812,12 @@ function injectSettingsSectionHeaders(html) {
         COMBAT_DOCK_ACTIVE_BORDER_SETTING,
         COMBAT_DOCK_NEAR_DEATH_SETTING
       ]
+    },
+    {
+      id: "pf2e-gm-hdr-quickshapes",
+      title: "Quick Shapes & Area Effects",
+      gmOnly: true,
+      keys: [QUICK_SHAPES_ENABLE_SETTING]
     },
     {
       id: "pf2e-gm-hdr-macros",
@@ -969,7 +1000,7 @@ function registerKeybindings() {
       { key: "KeyT", modifiers: ["Shift"] }
     ],
     onDown: () => {
-      if (!game.user?.isGM) return false;
+      if (!game.user?.isGM || !isQuickShapesEnabled()) return false;
       getQuickShapes().toggle();
       return true;
     },
@@ -1177,15 +1208,18 @@ function registerSceneControls(controls) {
   };
 
   // GM-only tools added to Foundry built-in control groups
+  const quickShapesEnabled = isGM && isQuickShapesEnabled();
   if (isGM) {
     const scenesControl = findControl("scenes");
     if (scenesControl) {
       insertTool(scenesControl, SCENE_CONTROL_TOOLS.sceneSwitcher);
       insertTool(scenesControl, SCENE_CONTROL_TOOLS.placeSceneLink);
     }
-    const regionsControl = findControl("regions") || findControl("region");
-    if (regionsControl) {
-      insertTool(regionsControl, SCENE_CONTROL_TOOLS.quickShapes);
+    if (quickShapesEnabled) {
+      const regionsControl = findControl("regions") || findControl("region");
+      if (regionsControl) {
+        insertTool(regionsControl, SCENE_CONTROL_TOOLS.quickShapes);
+      }
     }
   }
 
@@ -1194,7 +1228,7 @@ function registerSceneControls(controls) {
   const plannerEnabled = isLevelPlannerEnabled();
   const T = SCENE_CONTROL_TOOLS;
   const activeTools = (isGM
-    ? [selectTokensTool, T.gmScreen, T.soundPad, T.sceneSwitcher, T.placeParty, T.quickShapes, T.placeSceneLink, T.journalStyler, T.stickyNotes, T.fileBrowser, T.resourceTracker, T.resourceWidget, T.characterChecker, ...(plannerEnabled ? [T.levelPlanner] : []), ...(perfEnabled ? [T.performanceMonitor] : [])]
+    ? [selectTokensTool, T.gmScreen, T.soundPad, T.sceneSwitcher, T.placeParty, ...(quickShapesEnabled ? [T.quickShapes] : []), T.placeSceneLink, T.journalStyler, T.stickyNotes, T.fileBrowser, T.resourceTracker, T.resourceWidget, T.characterChecker, ...(plannerEnabled ? [T.levelPlanner] : []), ...(perfEnabled ? [T.performanceMonitor] : [])]
     : [selectTokensTool, T.resourceWidget, ...(plannerEnabled ? [T.levelPlanner] : [])]
   ).map((tool, index) => ({ ...tool, order: index }));
 
@@ -1371,6 +1405,7 @@ async function syncMacros() {
   const toCreate = [];
 
   for (const desired of DESIRED_MACROS) {
+    if (desired.name === QUICK_SHAPES_MACRO_NAME && !isQuickShapesEnabled()) continue;
     const existing = game.macros.find(m =>
       m.flags?.[MODULE_ID]?.isModuleMacro
         ? m.name === desired.name
@@ -1599,9 +1634,10 @@ Hooks.once("ready", async () => {
       openJournal: () => stickyNotesManager.openTargetJournalSheet()
     };
 
-    QuickShapesApp.initializeHooks();
+    QuickShapesApp.setEnabled(isQuickShapesEnabled());
     game.pf2eAwesomeGmUtilities.quickShapes = {
       get app() { return getQuickShapes(); },
+      isEnabled: () => isQuickShapesEnabled(),
       toggle: () => getQuickShapes().toggle(),
       render: (options = { force: true }) => getQuickShapes().render(options),
       place: () => getQuickShapes().startCanvasPlacement(),

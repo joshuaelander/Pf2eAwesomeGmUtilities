@@ -179,31 +179,23 @@
         {{#if isEffectDarkness}}
         <div class="qs-effect-opts">
           <div class="qs-tier-stack">
-            <span class="qs-sub-label">PF2e Darkness Mode</span>
+            <span class="qs-sub-label">PF2e Darkness Rank</span>
             <div class="qs-pill-group qs-pill-wrap">
               <button
                 type="button"
                 class="qs-pill {{#if isDarknessRank2}}is-active{{/if}}"
                 data-action="selectDarknessTier"
                 data-tier="rank2"
-                title="Rank 2 Darkness: Uses Region Darkness (1.0). Normal/Low-Light vision sees pitch black, while Darkvision & Greater Darkvision see normally.">
+                title="Rank 2 Darkness: Pitch black to normal/low-light vision; creatures with Darkvision or Greater Darkvision see normally.">
                 Rank 2 (Darkvision Sees)
               </button>
               <button
                 type="button"
-                class="qs-pill {{#if isDarknessRank4Pf2e}}is-active{{/if}}"
+                class="qs-pill {{#if isDarknessRank4}}is-active{{/if}}"
                 data-action="selectDarknessTier"
-                data-tier="rank4-pf2e"
-                title="Rank 4 PF2e RAW: Pitch black to normal vision, grayscale + auto Concealed (DC 5) to Darkvision; Greater Darkvision ignores Concealed.">
-                Rank 4 (Conceals Darkvision)
-              </button>
-              <button
-                type="button"
-                class="qs-pill {{#if isDarknessRank4Total}}is-active{{/if}}"
-                data-action="selectDarknessTier"
-                data-tier="rank4-total"
-                title="Total Sight Blocker: Spawns a Foundry PointDarknessSource (negative light) that suppresses torches and physically blocks normal darkvision.">
-                Rank 4 (Blocks Sight)
+                data-tier="rank4"
+                title="Rank 4 Magical Darkness: Pitch black to normal vision; targets inside are Concealed (DC 5) to Darkvision; Greater Darkvision sees clearly.">
+                Rank 4 (Magical Darkness)
               </button>
             </div>
           </div>
@@ -212,7 +204,7 @@
           <div class="qs-warning-box">
             <div class="qs-warning-text">
               <i class="fa-solid fa-triangle-exclamation"></i>
-              <span>This scene's Global Illumination ignores Darkness (max 1.0), so normal-vision tokens will still see inside Rank 2 / Rank 4 region darkness.</span>
+              <span>This scene's Global Illumination ignores Darkness (max 1.0), so normal-vision tokens will still see inside Darkness zones.</span>
             </div>
             <button type="button" class="qs-fix-btn" data-action="fixSceneGlobalLight">
               <i class="fa-solid fa-wrench"></i> Fix Scene Global Light Threshold (0.75)
@@ -220,8 +212,8 @@
           </div>
           {{/if}}
 
-          {{#if isDarknessRank4Pf2e}}
-          <label class="qs-check-inline" title="Automatically applies PF2e Concealed (DC 5 flat check) to tokens inside the heightened darkness and removes it on exit.">
+          {{#if isDarknessRank4}}
+          <label class="qs-check-inline" title="Automatically applies PF2e Concealed (DC 5 flat check) to tokens inside heightened magical darkness and removes it on exit.">
             <input type="checkbox" data-qs-field="darknessAutoConcealed" {{#if state.darknessAutoConcealed}}checked{{/if}} />
             <span>Auto-apply Concealed to tokens inside (PF2e Rank 4)</span>
           </label>
@@ -231,20 +223,6 @@
             <input type="checkbox" data-qs-field="darknessHideOutline" {{#if state.darknessHideOutline}}checked{{/if}} />
             <span>Hide shape outline from players (GM sees ring)</span>
           </label>
-
-          {{#if isDarknessRank4Total}}
-            {{#if isCircularForDarkness}}
-            <label class="qs-check-inline">
-              <input type="checkbox" data-qs-field="darknessAnimated" {{#if state.darknessAnimated}}checked{{/if}} />
-              <span>Swirling shadow animation (Black Hole)</span>
-            </label>
-            {{else}}
-            <p class="qs-mini-note">
-              <i class="fa-solid fa-circle-info"></i>
-              Non-circular shapes use Foundry v14's Region Darkness override. Use Burst or Emanation for a PointDarknessSource.
-            </p>
-            {{/if}}
-          {{/if}}
         </div>
         {{/if}}
 
