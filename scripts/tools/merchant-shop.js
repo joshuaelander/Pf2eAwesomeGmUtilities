@@ -102,19 +102,21 @@ const PHYSICAL_TYPES = new Set(["weapon", "armor", "shield", "equipment", "consu
 const CRAFTABLE_TYPES = new Set(["weapon", "armor", "shield", "equipment", "consumable", "backpack"]);
 
 const DEFAULT_SHOP_CONFIG = {
-  globalModifierPct: 0,      // -50 to +100 (e.g. -10 = 10% discount)
-  consumableModifierPct: 0,  // extra % adjustment for consumables
-  gearModifierPct: 0,        // extra % adjustment for weapons/armor/equipment
-  formulaModifierPct: 0,     // extra % adjustment for formulas
-  sellItemPct: 50,           // PF2e standard 50%
-  sellFormulaPct: 50,        // PF2e standard 50%
+  globalModifierPct: 0,      // -90 to +300 (e.g. -10 = 10% buy discount)
+  consumableModifierPct: 0,  // extra buy % adjustment for consumables
+  gearModifierPct: 0,        // extra buy % adjustment for weapons/armor/equipment
+  formulaModifierPct: 0,     // extra buy % adjustment for formulas
+  traitModifiers: [],        // [{ trait: "talisman", pct: -20 }]
+  sellItemPct: 50,           // PF2e standard 50% for gear/weapons/armor/treasure
+  sellConsumablePct: 50,     // independent sell % for consumables (e.g. 25% or 50%)
+  sellFormulaPct: 50,        // PF2e standard 50% for formulas
   sellFormulaKeepsCopy: false, // false = removes formula; true = pays copy fee & keeps in book
-  variedRangePct: 0,         // 0 (off), 10, 15, 20, 30
+  variedRangePct: 0,         // 0 (off), 10, 20, 30
   variedOffsets: {},         // { [itemKey]: pctOffset }
   customPricesCp: {},        // { [itemKey]: exactCopperValue }
   unlimitedStock: false,
   offerStockAsFormulas: true,
-  stockedFormulas: [],       // [{ uuid, name, img, level, customPriceCp? }]
+  stockedFormulas: [],       // [{ uuid, name, img, level, rarity?, traits? }]
   postReceipts: true
 };
 
@@ -125,6 +127,100 @@ const SHOP_THEMES = [
   { id: "magic",      label: "Magic Shop & Runes" },
   { id: "formulas",   label: "Formula Scribe (Crafting Formulas)" }
 ];
+
+const STOCK_RARITIES = [
+  { id: "common",        label: "Common Only" },
+  { id: "uncommon",      label: "Up to Uncommon" },
+  { id: "rare",          label: "Up to Rare" },
+  { id: "all",           label: "Any Rarity" },
+  { id: "uncommon-only", label: "Uncommon Only" },
+  { id: "rare-only",     label: "Rare Only" }
+];
+
+const COMMON_ITEM_TRAITS = [
+  "talisman", "staff", "potion", "elixir", "scroll", "wand",
+  "alchemical", "bomb", "poison", "rune", "snare", "spellheart",
+  "oil", "catalyst", "fulu", "grimoire", "tattoo", "mutagen",
+  "magical", "invested", "consumable", "healing", "precious",
+  "silver", "cold-iron", "adamantine", "ammunition"
+];
+
+const TRAIT_ALIASES = {
+  staffs: "staff",
+  staves: "staff",
+  talismans: "talisman",
+  potions: "potion",
+  elixirs: "elixir",
+  scrolls: "scroll",
+  wands: "wand",
+  bombs: "bomb",
+  poisons: "poison",
+  runes: "rune",
+  snares: "snare",
+  spellhearts: "spellheart",
+  oils: "oil",
+  catalysts: "catalyst",
+  fulus: "fulu",
+  grimoires: "grimoire",
+  tattoos: "tattoo",
+  mutagens: "mutagen",
+  consumables: "consumable",
+  ammo: "ammunition",
+  "cold iron": "cold-iron"
+};
+
+function normalizeTraitSlug(raw) {
+  const cleaned = String(raw ?? "").trim().toLowerCase().replace(/[\s_]+/g, "-");
+  if (!cleaned) return "";
+  return TRAIT_ALIASES[cleaned] || cleaned;
+}
+
+function formatTraitLabel(slug) {
+  return String(slug || "")
+    .split("-")
+    .filter(Boolean)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+function matchesStockRarity(rarity, mode) {
+  const r = String(rarity || "common").toLowerCase();
+  if (mode === "all") return true;
+  if (mode === "uncommon") return r === "common" || r === "uncommon";
+  if (mode === "rare") return r === "common" || r === "uncommon" || r === "rare";
+  if (mode === "uncommon-only") return r === "uncommon";
+  if (mode === "rare-only") return r === "rare";
+  return r === "common";
+}
+
+function getItemTraitSet(item) {
+  const set = new Set();
+  if (!item) return set;
+  const add = (val) => {
+    const slug = normalizeTraitSlug(val);
+    if (slug) set.add(slug);
+  };
+  if (item.traits && typeof item.traits[Symbol.iterator] === "function") {
+    for (const t of item.traits) add(t);
+  }
+  const sysTraits = item.system?.traits?.value;
+  if (Array.isArray(sysTraits)) {
+    for (const t of sysTraits) add(t);
+  }
+  if (item.system?.category) add(item.system.category);
+  if (item.system?.group) add(item.system.group);
+  if (item.system?.material?.type) add(item.system.material.type);
+  if (String(item.system?.usage?.value || "").startsWith("etched-onto")) add("rune");
+  if (item.type) add(item.type);
+  return set;
+}
+
+function getSellRatePct(item, cfg) {
+  const raw = item?.type === "consumable"
+    ? Number(cfg.sellConsumablePct ?? cfg.sellItemPct ?? 50)
+    : Number(cfg.sellItemPct ?? 50);
+  return Math.max(0, Math.min(200, Number.isFinite(raw) ? raw : 50));
+}
 
 function getFormulaBasePriceCp(level) {
   const lvl = Math.min(20, Math.max(0, Math.round(Number(level) || 0)));
@@ -204,52 +300,104 @@ function cpToCoinSpec(cpAmount) {
 
 function getShopConfig(merchantActor) {
   const stored = merchantActor?.flags?.[MODULE_ID]?.shopConfig || {};
+  const sellItemPct = stored.sellItemPct !== undefined ? Number(stored.sellItemPct) : DEFAULT_SHOP_CONFIG.sellItemPct;
+  const sellConsumablePct = stored.sellConsumablePct !== undefined ? Number(stored.sellConsumablePct) : sellItemPct;
   return {
     ...DEFAULT_SHOP_CONFIG,
     ...stored,
+    sellItemPct,
+    sellConsumablePct,
+    traitModifiers: Array.isArray(stored.traitModifiers)
+      ? stored.traitModifiers
+          .filter(t => t && typeof t.trait === "string" && normalizeTraitSlug(t.trait))
+          .map(t => ({ trait: normalizeTraitSlug(t.trait), pct: Number(t.pct) || 0 }))
+      : [],
     variedOffsets: { ...(stored.variedOffsets || {}) },
     customPricesCp: { ...(stored.customPricesCp || {}) },
     stockedFormulas: Array.isArray(stored.stockedFormulas) ? stored.stockedFormulas.map(f => ({ ...f })) : []
   };
 }
 
+function computeTraitModifier(traitSet, cfg) {
+  let traitPct = 0;
+  const matchedTraits = [];
+  if (!traitSet || !traitSet.size || !Array.isArray(cfg.traitModifiers) || !cfg.traitModifiers.length) {
+    return { traitPct, matchedTraits };
+  }
+  for (const rule of cfg.traitModifiers) {
+    const slug = normalizeTraitSlug(rule.trait);
+    const pct = Number(rule.pct) || 0;
+    if (!slug || !pct) continue;
+    if (traitSet.has(slug)) {
+      traitPct += pct;
+      matchedTraits.push({
+        slug,
+        label: `${formatTraitLabel(slug)} ${pct > 0 ? "+" : ""}${pct}%`,
+        tone: pct < 0 ? "discount" : "markup"
+      });
+    }
+  }
+  return { traitPct, matchedTraits };
+}
+
 /**
  * Computes effective buy price in copper for a stocked physical item, applying:
  *  1. Per-item custom price override (wins directly if set!)
- *  2. Base item unit price × (1 + global% + category% + variedOffset%)
+ *  2. Base item unit price × (1 + global% + category% + traitModifiers% + variedOffset%)
  */
 function computeEffectiveItemPrice(item, cfg) {
   const baseCp = getItemUnitBaseCp(item);
   const customKey = `item:${item.id}`;
   if (Number.isFinite(cfg.customPricesCp?.[customKey])) {
     const customCp = Math.max(0, Math.round(cfg.customPricesCp[customKey]));
-    return { baseCp, finalCp: customCp, isCustom: true, variedPct: 0, totalModPct: baseCp > 0 ? Math.round(((customCp - baseCp) / baseCp) * 100) : 0 };
+    return {
+      baseCp,
+      finalCp: customCp,
+      isCustom: true,
+      variedPct: 0,
+      matchedTraits: [],
+      totalModPct: baseCp > 0 ? Math.round(((customCp - baseCp) / baseCp) * 100) : 0
+    };
   }
 
   const catMod = item.type === "consumable"
     ? Number(cfg.consumableModifierPct || 0)
     : Number(cfg.gearModifierPct || 0);
+  const { traitPct, matchedTraits } = computeTraitModifier(getItemTraitSet(item), cfg);
   const variedPct = Number(cfg.variedRangePct || 0) > 0 ? Number(cfg.variedOffsets?.[customKey] || 0) : 0;
-  const totalModPct = Number(cfg.globalModifierPct || 0) + catMod + variedPct;
+  const totalModPct = Number(cfg.globalModifierPct || 0) + catMod + traitPct + variedPct;
   const mult = Math.max(0.05, 1 + totalModPct / 100);
   const finalCp = baseCp > 0 ? Math.max(1, Math.round(baseCp * mult)) : 0;
 
-  return { baseCp, finalCp, isCustom: false, variedPct, totalModPct };
+  return { baseCp, finalCp, isCustom: false, variedPct, matchedTraits, totalModPct };
 }
 
-function computeEffectiveFormulaPrice(formulaKey, level, cfg) {
+function computeEffectiveFormulaPrice(formulaKey, level, cfg, traitsOrItem = null) {
   const baseCp = getFormulaBasePriceCp(level);
   const customKey = `formula:${formulaKey}`;
   if (Number.isFinite(cfg.customPricesCp?.[customKey])) {
     const customCp = Math.max(0, Math.round(cfg.customPricesCp[customKey]));
-    return { baseCp, finalCp: customCp, isCustom: true, variedPct: 0, totalModPct: baseCp > 0 ? Math.round(((customCp - baseCp) / baseCp) * 100) : 0 };
+    return {
+      baseCp,
+      finalCp: customCp,
+      isCustom: true,
+      variedPct: 0,
+      matchedTraits: [],
+      totalModPct: baseCp > 0 ? Math.round(((customCp - baseCp) / baseCp) * 100) : 0
+    };
   }
 
+  let traitSet = null;
+  if (traitsOrItem instanceof Set) traitSet = traitsOrItem;
+  else if (Array.isArray(traitsOrItem)) traitSet = new Set(traitsOrItem.map(normalizeTraitSlug).filter(Boolean));
+  else if (traitsOrItem && typeof traitsOrItem === "object") traitSet = getItemTraitSet(traitsOrItem);
+
+  const { traitPct, matchedTraits } = computeTraitModifier(traitSet, cfg);
   const variedPct = Number(cfg.variedRangePct || 0) > 0 ? Number(cfg.variedOffsets?.[customKey] || 0) : 0;
-  const totalModPct = Number(cfg.globalModifierPct || 0) + Number(cfg.formulaModifierPct || 0) + variedPct;
+  const totalModPct = Number(cfg.globalModifierPct || 0) + Number(cfg.formulaModifierPct || 0) + traitPct + variedPct;
   const mult = Math.max(0.05, 1 + totalModPct / 100);
   const finalCp = Math.max(1, Math.round(baseCp * mult));
-  return { baseCp, finalCp, isCustom: false, variedPct, totalModPct };
+  return { baseCp, finalCp, isCustom: false, variedPct, matchedTraits, totalModPct };
 }
 
 function getSourceCompendiumUuid(item) {
@@ -386,7 +534,7 @@ async function executeShopTransaction(payload, requesterId = null) {
     const formulaDoc = await fromUuid(formulaUuid).catch(() => null);
     const formulaName = payload.formulaName || formulaDoc?.name || "Crafting Formula";
     const level = Number(payload.level ?? formulaDoc?.level ?? formulaDoc?.system?.level?.value ?? 0);
-    const { finalCp } = computeEffectiveFormulaPrice(formulaUuid, level, cfg);
+    const { finalCp } = computeEffectiveFormulaPrice(formulaUuid, level, cfg, formulaDoc);
 
     if (finalCp > buyerCp) {
       return { ok: false, error: `${buyer.name} needs ${formatCp(finalCp)} (has ${formatCp(buyerCp)}).` };
@@ -421,7 +569,7 @@ async function executeShopTransaction(payload, requesterId = null) {
     const availQty = Number(pcItem.system?.quantity ?? 1);
     const sellQty = Math.min(availQty, qty);
     const baseCp = getItemUnitBaseCp(pcItem);
-    const rate = Math.max(0, Math.min(200, Number(cfg.sellItemPct ?? 50))) / 100;
+    const rate = getSellRatePct(pcItem, cfg) / 100;
     const payoutCp = Math.max(0, Math.round(baseCp * rate) * sellQty);
 
     if (payoutCp > 0) {
@@ -497,7 +645,9 @@ async function executeShopTransaction(payload, requesterId = null) {
         uuid: formulaUuid,
         name: formulaName,
         img: formulaDoc?.img || "icons/svg/scroll.svg",
-        level
+        level,
+        rarity: formulaDoc?.rarity || formulaDoc?.system?.traits?.rarity || "common",
+        traits: Array.from(getItemTraitSet(formulaDoc))
       });
       await merchant.setFlag(MODULE_ID, "shopConfig", cfg);
     }
@@ -557,6 +707,9 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
       switchTab: MerchantShopApp._onSwitchTab,
       selectCategory: MerchantShopApp._onSelectCategory,
       setQuickDiscount: MerchantShopApp._onSetQuickDiscount,
+      addTraitModifier: MerchantShopApp._onAddTraitModifier,
+      removeTraitModifier: MerchantShopApp._onRemoveTraitModifier,
+      clearLevelFilter: MerchantShopApp._onClearLevelFilter,
       rollVariedPrices: MerchantShopApp._onRollVariedPrices,
       clearCustomPrices: MerchantShopApp._onClearCustomPrices,
       autoStockShop: MerchantShopApp._onAutoStockShop,
@@ -585,15 +738,21 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._tab = "buy"; // "buy" | "formulas" | "sell"
     this._category = "all";
     this._searchQuery = "";
-    this._restoreSearchPos = null;
+    this._filterMinLvl = "";
+    this._filterMaxLvl = "";
+    this._restoreFocusTarget = null; // { selector, pos }
     this._gmConfigOpen = false;
+    this._draftTrait = "";
+    this._draftTraitPct = -15;
     this._stockTheme = "general";
+    this._stockMinLevel = 0;
     this._stockLevel = 5;
+    this._stockRarity = "common";
     this._stockCount = 15;
     this._isStocking = false;
     this._savedScrollTop = 0;
     this._uiHooks = [];
-    this._formulaCache = new Map(); // uuid -> { name, img, level }
+    this._formulaCache = new Map(); // uuid -> { name, img, level, rarity, traits }
   }
 
   static getInstance() {
@@ -772,7 +931,9 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
       uuid,
       name: doc.name || "Unknown Formula",
       img: doc.img || "icons/svg/scroll.svg",
-      level: Number(doc.level ?? doc.system?.level?.value ?? 0)
+      level: Number(doc.level ?? doc.system?.level?.value ?? 0),
+      rarity: doc.rarity || doc.system?.traits?.rarity || "common",
+      traits: Array.from(getItemTraitSet(doc))
     };
     this._formulaCache.set(uuid, meta);
     return meta;
@@ -787,6 +948,17 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const { merchants, merchant, buyers, buyer } = this._resolveActiveActors();
     const cfg = merchant ? getShopConfig(merchant) : { ...DEFAULT_SHOP_CONFIG };
     const q = (this._searchQuery || "").trim().toLowerCase();
+    const minLvlFilter = this._filterMinLvl !== "" && Number.isFinite(Number(this._filterMinLvl))
+      ? Number(this._filterMinLvl)
+      : null;
+    const maxLvlFilter = this._filterMaxLvl !== "" && Number.isFinite(Number(this._filterMaxLvl))
+      ? Number(this._filterMaxLvl)
+      : null;
+    const matchesLevelFilter = (lvl) => {
+      if (minLvlFilter !== null && lvl < minLvlFilter) return false;
+      if (maxLvlFilter !== null && lvl > maxLvlFilter) return false;
+      return true;
+    };
 
     const buyerCp = Number(buyer?.inventory?.coins?.copperValue ?? 0);
     const buyerKnownFormulaUuids = new Set(
@@ -808,8 +980,10 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
         }
         if (q && !item.name.toLowerCase().includes(q)) continue;
 
-        const pricing = computeEffectiveItemPrice(item, cfg);
         const level = Number(item.level ?? item.system?.level?.value ?? 0);
+        if (!matchesLevelFilter(level)) continue;
+
+        const pricing = computeEffectiveItemPrice(item, cfg);
         const rarity = item.rarity || item.system?.traits?.rarity || "common";
 
         shopItems.push({
@@ -830,6 +1004,7 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
           isDiscount: pricing.finalCp < pricing.baseCp,
           isMarkup: pricing.finalCp > pricing.baseCp,
           isCustom: pricing.isCustom,
+          matchedTraits: pricing.matchedTraits,
           variedBadge: pricing.variedPct !== 0 ? `${pricing.variedPct > 0 ? "+" : ""}${pricing.variedPct}%` : "",
           canAfford: Boolean(buyer && buyerCp >= pricing.finalCp)
         });
@@ -847,6 +1022,8 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
           name: f.name || "Crafting Formula",
           img: f.img || "icons/svg/scroll.svg",
           level: Number(f.level || 0),
+          rarity: f.rarity || "common",
+          traits: Array.isArray(f.traits) ? f.traits : [],
           explicit: true
         });
       }
@@ -860,6 +1037,8 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
             name: item.name,
             img: item.img || "icons/svg/scroll.svg",
             level: Number(item.level ?? item.system?.level?.value ?? 0),
+            rarity: item.rarity || item.system?.traits?.rarity || "common",
+            traits: Array.from(getItemTraitSet(item)),
             explicit: false
           });
         }
@@ -867,12 +1046,13 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     const shopFormulas = Array.from(formulaMap.values())
-      .filter(f => !q || f.name.toLowerCase().includes(q))
+      .filter(f => (!q || f.name.toLowerCase().includes(q)) && matchesLevelFilter(f.level))
       .map(f => {
-        const pricing = computeEffectiveFormulaPrice(f.uuid, f.level, cfg);
+        const pricing = computeEffectiveFormulaPrice(f.uuid, f.level, cfg, f.traits);
         const known = buyerKnownFormulaUuids.has(f.uuid);
         return {
           ...f,
+          isUncommon: f.rarity && f.rarity !== "common",
           basePriceText: formatCp(pricing.baseCp),
           finalPriceText: formatCp(pricing.finalCp),
           finalCp: pricing.finalCp,
@@ -880,6 +1060,7 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
           isDiscount: pricing.finalCp < pricing.baseCp,
           isMarkup: pricing.finalCp > pricing.baseCp,
           isCustom: pricing.isCustom,
+          matchedTraits: pricing.matchedTraits,
           variedBadge: pricing.variedPct !== 0 ? `${pricing.variedPct > 0 ? "+" : ""}${pricing.variedPct}%` : "",
           alreadyKnown: known,
           canAfford: Boolean(buyer && !known && buyerCp >= pricing.finalCp)
@@ -891,22 +1072,27 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const sellItems = [];
     const sellFormulas = [];
     if (this._tab === "sell" && buyer && merchant) {
-      const itemRate = Math.max(0, Math.min(200, Number(cfg.sellItemPct ?? 50))) / 100;
       for (const item of buyer.items || []) {
         if (!PHYSICAL_TYPES.has(item.type) || isCoinTreasure(item)) continue;
         if (item.type === "backpack" && item.contents?.size > 0) continue;
         const qty = Number(item.system?.quantity ?? 1);
         if (qty <= 0) continue;
         if (q && !item.name.toLowerCase().includes(q)) continue;
+        const level = Number(item.level ?? item.system?.level?.value ?? 0);
+        if (!matchesLevelFilter(level)) continue;
         const baseCp = getItemUnitBaseCp(item);
-        const sellCp = Math.max(0, Math.round(baseCp * itemRate));
+        const sellPct = getSellRatePct(item, cfg);
+        const sellCp = Math.max(0, Math.round(baseCp * (sellPct / 100)));
         sellItems.push({
           id: item.id,
           uuid: item.uuid,
           name: item.name,
           img: item.img || "icons/svg/item-bag.svg",
-          level: Number(item.level ?? item.system?.level?.value ?? 0),
+          type: item.type,
+          isConsumable: item.type === "consumable",
+          level,
           qty,
+          sellPct,
           sellPriceText: formatCp(sellCp),
           basePriceText: formatCp(baseCp),
           isEquipped: Boolean(item.isEquipped)
@@ -920,6 +1106,7 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
       for (const fm of resolvedList) {
         if (!fm) continue;
         if (q && !fm.name.toLowerCase().includes(q)) continue;
+        if (!matchesLevelFilter(fm.level)) continue;
         const baseCp = getFormulaBasePriceCp(fm.level);
         const sellCp = Math.max(0, Math.round(baseCp * formulaRate));
         sellFormulas.push({
@@ -947,20 +1134,38 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }));
 
     const themes = SHOP_THEMES.map(t => ({ ...t, selected: t.id === this._stockTheme }));
+    const rarities = STOCK_RARITIES.map(r => ({ ...r, selected: r.id === this._stockRarity }));
+
+    const traitRules = cfg.traitModifiers.map(t => ({
+      trait: t.trait,
+      label: formatTraitLabel(t.trait),
+      pct: t.pct,
+      pctText: `${t.pct > 0 ? "+" : ""}${t.pct}%`,
+      tone: t.pct < 0 ? "discount" : "markup"
+    }));
 
     const priceBadges = [];
     const fmtPct = (v) => `${v > 0 ? "+" : ""}${v}%`;
     if (Number(cfg.globalModifierPct)) {
-      priceBadges.push({ label: `Global ${fmtPct(Number(cfg.globalModifierPct))}`, tone: Number(cfg.globalModifierPct) < 0 ? "discount" : "markup" });
+      priceBadges.push({ label: `Buy Global ${fmtPct(Number(cfg.globalModifierPct))}`, tone: Number(cfg.globalModifierPct) < 0 ? "discount" : "markup" });
     }
     if (Number(cfg.consumableModifierPct)) {
-      priceBadges.push({ label: `Consumables ${fmtPct(Number(cfg.consumableModifierPct))}`, tone: Number(cfg.consumableModifierPct) < 0 ? "discount" : "markup" });
+      priceBadges.push({ label: `Buy Consumables ${fmtPct(Number(cfg.consumableModifierPct))}`, tone: Number(cfg.consumableModifierPct) < 0 ? "discount" : "markup" });
     }
     if (Number(cfg.gearModifierPct)) {
-      priceBadges.push({ label: `Gear ${fmtPct(Number(cfg.gearModifierPct))}`, tone: Number(cfg.gearModifierPct) < 0 ? "discount" : "markup" });
+      priceBadges.push({ label: `Buy Gear ${fmtPct(Number(cfg.gearModifierPct))}`, tone: Number(cfg.gearModifierPct) < 0 ? "discount" : "markup" });
     }
     if (Number(cfg.formulaModifierPct)) {
-      priceBadges.push({ label: `Formulas ${fmtPct(Number(cfg.formulaModifierPct))}`, tone: Number(cfg.formulaModifierPct) < 0 ? "discount" : "markup" });
+      priceBadges.push({ label: `Buy Formulas ${fmtPct(Number(cfg.formulaModifierPct))}`, tone: Number(cfg.formulaModifierPct) < 0 ? "discount" : "markup" });
+    }
+    for (const tr of traitRules) {
+      priceBadges.push({ label: `${tr.label} ${tr.pctText}`, tone: tr.tone });
+    }
+    if (Number(cfg.sellItemPct) !== 50) {
+      priceBadges.push({ label: `Sell Gear ${cfg.sellItemPct}%`, tone: Number(cfg.sellItemPct) > 50 ? "discount" : "neutral" });
+    }
+    if (Number(cfg.sellConsumablePct) !== 50) {
+      priceBadges.push({ label: `Sell Consumables ${cfg.sellConsumablePct}%`, tone: Number(cfg.sellConsumablePct) > 50 ? "discount" : "neutral" });
     }
     if (Number(cfg.variedRangePct) > 0) {
       priceBadges.push({ label: `Market ±${cfg.variedRangePct}%`, tone: "varied" });
@@ -980,6 +1185,12 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
       buyer,
       buyerCoinText: formatCp(buyerCp),
       cfg,
+      hasDiffConsumableSell: Number(cfg.sellConsumablePct) !== Number(cfg.sellItemPct),
+      traitRules,
+      hasTraitRules: traitRules.length > 0,
+      commonTraits: COMMON_ITEM_TRAITS,
+      draftTrait: this._draftTrait,
+      draftTraitPct: this._draftTraitPct,
       priceBadges,
       hasPriceSummary: priceBadges.length > 0,
       isBuyTab: this._tab === "buy",
@@ -987,9 +1198,14 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
       isSellTab: this._tab === "sell",
       categories,
       searchQuery: this._searchQuery,
+      filterMinLvl: this._filterMinLvl,
+      filterMaxLvl: this._filterMaxLvl,
+      hasLevelFilter: this._filterMinLvl !== "" || this._filterMaxLvl !== "",
       gmConfigOpen: this._gmConfigOpen,
       quickDiscounts,
       themes,
+      rarities,
+      stockMinLevel: this._stockMinLevel,
       stockLevel: this._stockLevel,
       stockCount: this._stockCount,
       isStocking: this._isStocking,
@@ -1040,17 +1256,42 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
       });
     }
 
-    // Search input (preserve cursor focus)
+    // Restore focus for search or level filter inputs across live filtering
+    if (this._restoreFocusTarget) {
+      const targetEl = root.querySelector(this._restoreFocusTarget.selector);
+      if (targetEl) {
+        targetEl.focus();
+        if (this._restoreFocusTarget.pos != null) {
+          try { targetEl.setSelectionRange(this._restoreFocusTarget.pos, this._restoreFocusTarget.pos); } catch { /* ignore */ }
+        }
+      }
+      this._restoreFocusTarget = null;
+    }
+
+    // Search input
     const searchEl = root.querySelector("[data-shop-search]");
     if (searchEl) {
-      if (this._restoreSearchPos != null) {
-        searchEl.focus();
-        try { searchEl.setSelectionRange(this._restoreSearchPos, this._restoreSearchPos); } catch { /* ignore */ }
-        this._restoreSearchPos = null;
-      }
       searchEl.addEventListener("input", () => {
         this._searchQuery = searchEl.value;
-        this._restoreSearchPos = searchEl.selectionStart ?? searchEl.value.length;
+        this._restoreFocusTarget = { selector: "[data-shop-search]", pos: searchEl.selectionStart ?? searchEl.value.length };
+        this.render({ force: false });
+      });
+    }
+
+    // Level Min / Max filter inputs
+    const minLvlFilterEl = root.querySelector("[data-shop-filter='minLvl']");
+    if (minLvlFilterEl) {
+      minLvlFilterEl.addEventListener("input", () => {
+        this._filterMinLvl = minLvlFilterEl.value;
+        this._restoreFocusTarget = { selector: "[data-shop-filter='minLvl']", pos: null };
+        this.render({ force: false });
+      });
+    }
+    const maxLvlFilterEl = root.querySelector("[data-shop-filter='maxLvl']");
+    if (maxLvlFilterEl) {
+      maxLvlFilterEl.addEventListener("input", () => {
+        this._filterMaxLvl = maxLvlFilterEl.value;
+        this._restoreFocusTarget = { selector: "[data-shop-filter='maxLvl']", pos: null };
         this.render({ force: false });
       });
     }
@@ -1078,11 +1319,31 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
         });
       }
 
+      // Trait modifier draft inputs
+      const traitNameEl = root.querySelector("[data-shop-trait='name']");
+      if (traitNameEl) {
+        traitNameEl.addEventListener("input", () => { this._draftTrait = traitNameEl.value; });
+        traitNameEl.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            MerchantShopApp._onAddTraitModifier.call(this);
+          }
+        });
+      }
+      const traitPctEl = root.querySelector("[data-shop-trait='pct']");
+      if (traitPctEl) {
+        traitPctEl.addEventListener("input", () => { this._draftTraitPct = Number(traitPctEl.value) || 0; });
+      }
+
       // Quick stock controls
       const themeEl = root.querySelector("[data-shop-stock='theme']");
       if (themeEl) themeEl.addEventListener("change", () => { this._stockTheme = themeEl.value; });
+      const minLvlEl = root.querySelector("[data-shop-stock='minLevel']");
+      if (minLvlEl) minLvlEl.addEventListener("change", () => { this._stockMinLevel = Math.max(0, Math.min(20, Number(minLvlEl.value) || 0)); });
       const lvlEl = root.querySelector("[data-shop-stock='level']");
-      if (lvlEl) lvlEl.addEventListener("change", () => { this._stockLevel = Math.max(0, Math.min(20, Number(lvlEl.value) || 1)); });
+      if (lvlEl) lvlEl.addEventListener("change", () => { this._stockLevel = Math.max(0, Math.min(20, Number(lvlEl.value) || 0)); });
+      const rarityEl = root.querySelector("[data-shop-stock='rarity']");
+      if (rarityEl) rarityEl.addEventListener("change", () => { this._stockRarity = rarityEl.value || "common"; });
       const cntEl = root.querySelector("[data-shop-stock='count']");
       if (cntEl) cntEl.addEventListener("change", () => { this._stockCount = Math.max(1, Math.min(50, Number(cntEl.value) || 15)); });
 
@@ -1119,7 +1380,9 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
                 uuid: srcUuid,
                 name: doc.name,
                 img: doc.img || "icons/svg/scroll.svg",
-                level: Number(doc.level ?? doc.system?.level?.value ?? 0)
+                level: Number(doc.level ?? doc.system?.level?.value ?? 0),
+                rarity: doc.rarity || doc.system?.traits?.rarity || "common",
+                traits: Array.from(getItemTraitSet(doc))
               });
               await merchant.setFlag(MODULE_ID, "shopConfig", cfg);
               ui.notifications?.info(`Added "${doc.name}" formula to ${merchant.name}.`);
@@ -1211,6 +1474,48 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
     cfg.globalModifierPct = Number(target.dataset.val) || 0;
     await merchant.setFlag(MODULE_ID, "shopConfig", cfg);
     game.socket?.emit(SOCKET_EVENT, { type: "merchantShopSync" });
+    this.render({ force: false });
+  }
+
+  static async _onAddTraitModifier() {
+    if (!game.user?.isGM || !this._merchantId) return;
+    const merchant = game.actors?.get(this._merchantId);
+    if (!merchant) return;
+    const slug = normalizeTraitSlug(this._draftTrait);
+    const pct = Math.max(-90, Math.min(300, Math.round(Number(this._draftTraitPct) || 0)));
+    if (!slug) {
+      ui.notifications?.warn("Choose or type a PF2e trait (e.g. talisman, staff, potion, rune).");
+      return;
+    }
+    if (pct === 0) {
+      ui.notifications?.warn("Enter a non-zero % discount or markup (e.g. -20 or +15).");
+      return;
+    }
+    const cfg = getShopConfig(merchant);
+    const existing = cfg.traitModifiers.find(t => t.trait === slug);
+    if (existing) existing.pct = pct;
+    else cfg.traitModifiers.push({ trait: slug, pct });
+    this._draftTrait = "";
+    await merchant.setFlag(MODULE_ID, "shopConfig", cfg);
+    game.socket?.emit(SOCKET_EVENT, { type: "merchantShopSync" });
+    this.render({ force: false });
+  }
+
+  static async _onRemoveTraitModifier(_e, target) {
+    if (!game.user?.isGM || !this._merchantId) return;
+    const merchant = game.actors?.get(this._merchantId);
+    if (!merchant) return;
+    const slug = normalizeTraitSlug(target.dataset.trait);
+    const cfg = getShopConfig(merchant);
+    cfg.traitModifiers = cfg.traitModifiers.filter(t => t.trait !== slug);
+    await merchant.setFlag(MODULE_ID, "shopConfig", cfg);
+    game.socket?.emit(SOCKET_EVENT, { type: "merchantShopSync" });
+    this.render({ force: false });
+  }
+
+  static _onClearLevelFilter() {
+    this._filterMinLvl = "";
+    this._filterMaxLvl = "";
     this.render({ force: false });
   }
 
@@ -1347,17 +1652,21 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.render({ force: false });
 
     try {
-      const index = await pack.getIndex({ fields: ["type", "img", "system.level.value", "system.traits.rarity", "system.traits.value", "system.price.value"] });
-      const maxLvl = Math.max(0, Number(this._stockLevel) || 5);
-      const minLvl = Math.max(0, maxLvl - 4);
+      const index = await pack.getIndex({
+        fields: ["type", "img", "system.level.value", "system.traits.rarity", "system.traits.value", "system.price.value", "system.category", "system.group", "system.usage.value"]
+      });
+      const minLvl = Math.max(0, Math.min(20, Number(this._stockMinLevel) || 0));
+      const maxLvl = Math.max(minLvl, Math.min(20, Number(this._stockLevel) || 0));
+      const rarityMode = this._stockRarity || "common";
+      const rarityLabel = STOCK_RARITIES.find(r => r.id === rarityMode)?.label || "Common Only";
 
       const candidates = [];
       for (const entry of index) {
         if (!PHYSICAL_TYPES.has(entry.type) || entry.type === "treasure") continue;
         const rarity = entry.system?.traits?.rarity || "common";
-        if (rarity !== "common") continue;
+        if (!matchesStockRarity(rarity, rarityMode)) continue;
         const lvl = Number(entry.system?.level?.value ?? 0);
-        if (lvl > maxLvl || (maxLvl >= 4 && lvl < minLvl && entry.type !== "consumable")) continue;
+        if (lvl < minLvl || lvl > maxLvl) continue;
         if (priceObjToCp(entry.system?.price?.value) <= 0) continue;
 
         const traits = Array.isArray(entry.system?.traits?.value) ? entry.system.traits.value : [];
@@ -1367,6 +1676,11 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
         if (this._stockTheme === "formulas" && !CRAFTABLE_TYPES.has(entry.type)) continue;
 
         candidates.push(entry);
+      }
+
+      if (!candidates.length) {
+        ui.notifications?.warn(`No matching PF2e items found for Level ${minLvl}–${maxLvl} (${rarityLabel}).`);
+        return;
       }
 
       // Shuffle & sample
@@ -1388,13 +1702,15 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
             uuid,
             name: entry.name,
             img: entry.img || "icons/svg/scroll.svg",
-            level: Number(entry.system?.level?.value ?? 0)
+            level: Number(entry.system?.level?.value ?? 0),
+            rarity: entry.system?.traits?.rarity || "common",
+            traits: Array.from(getItemTraitSet(entry))
           });
           added++;
         }
         await merchant.setFlag(MODULE_ID, "shopConfig", cfg);
         this._tab = "formulas";
-        ui.notifications?.info(`Stocked ${added} PF2e crafting formulas (up to Level ${maxLvl}) in ${merchant.name}.`);
+        ui.notifications?.info(`Stocked ${added} PF2e crafting formulas (Lvl ${minLvl}–${maxLvl}, ${rarityLabel}) in ${merchant.name}.`);
       } else {
         const docs = await Promise.all(picked.map(e => pack.getDocument(e._id).catch(() => null)));
         const toCreate = [];
@@ -1409,7 +1725,7 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
           toCreate.push(obj);
         }
         if (toCreate.length) await merchant.createEmbeddedDocuments("Item", toCreate);
-        ui.notifications?.info(`Stocked ${toCreate.length} items (up to Level ${maxLvl}) in ${merchant.name}.`);
+        ui.notifications?.info(`Stocked ${toCreate.length} items (Lvl ${minLvl}–${maxLvl}, ${rarityLabel}) in ${merchant.name}.`);
       }
       game.socket?.emit(SOCKET_EVENT, { type: "merchantShopSync" });
     } catch (err) {

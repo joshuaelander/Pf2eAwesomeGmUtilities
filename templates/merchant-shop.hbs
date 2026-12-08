@@ -81,9 +81,23 @@
         </button>
       </nav>
 
-      <div class="shop-search-wrap">
-        <i class="fa-solid fa-magnifying-glass"></i>
-        <input type="text" class="shop-search-input" data-shop-search value="{{searchQuery}}" placeholder="Filter by name..." />
+      <div class="shop-filter-controls">
+        <div class="shop-lvl-filter" title="Filter items and formulas by item level">
+          <span class="shop-lvl-filter-label">Lvl</span>
+          <input type="number" class="shop-lvl-input" min="0" max="20" placeholder="Min" value="{{filterMinLvl}}" data-shop-filter="minLvl" aria-label="Minimum item level" />
+          <span class="shop-lvl-sep">–</span>
+          <input type="number" class="shop-lvl-input" min="0" max="20" placeholder="Max" value="{{filterMaxLvl}}" data-shop-filter="maxLvl" aria-label="Maximum item level" />
+          {{#if hasLevelFilter}}
+            <button type="button" class="shop-lvl-clear" data-action="clearLevelFilter" title="Clear level filter">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          {{/if}}
+        </div>
+
+        <div class="shop-search-wrap">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" class="shop-search-input" data-shop-search value="{{searchQuery}}" placeholder="Filter by name..." />
+        </div>
       </div>
     </div>
 
@@ -116,30 +130,72 @@
               </div>
             </div>
 
-            {{!-- Category Price Modifiers & Sell Rates --}}
-            <div class="shop-gm-grid">
+            {{!-- Buy Price Modifiers (Shop -> PC) --}}
+            <div class="shop-gm-subhead">Buy Price Modifiers (Shop → PC)</div>
+            <div class="shop-gm-grid shop-gm-grid-4">
               <label class="shop-field">
-                <span>Global Mod (%)</span>
+                <span>Global Buy (%)</span>
                 <input type="number" min="-90" max="300" step="5" value="{{cfg.globalModifierPct}}" data-shop-cfg="globalModifierPct" />
               </label>
               <label class="shop-field">
-                <span>Consumables (%)</span>
+                <span>Buy Consumables (%)</span>
                 <input type="number" min="-90" max="300" step="5" value="{{cfg.consumableModifierPct}}" data-shop-cfg="consumableModifierPct" />
               </label>
               <label class="shop-field">
-                <span>Gear &amp; Arms (%)</span>
+                <span>Buy Gear &amp; Arms (%)</span>
                 <input type="number" min="-90" max="300" step="5" value="{{cfg.gearModifierPct}}" data-shop-cfg="gearModifierPct" />
               </label>
               <label class="shop-field">
-                <span>Formulas (%)</span>
+                <span>Buy Formulas (%)</span>
                 <input type="number" min="-90" max="300" step="5" value="{{cfg.formulaModifierPct}}" data-shop-cfg="formulaModifierPct" />
               </label>
+            </div>
+
+            {{!-- Trait-Specific Discounts / Markups --}}
+            <div class="shop-trait-box">
+              <div class="shop-gm-row">
+                <span class="shop-gm-row-label"><i class="fa-solid fa-tags"></i> Trait Discounts / Markups (Buy)</span>
+                <div class="shop-inline-group">
+                  <input type="text" class="shop-trait-input" list="pf2e-shop-trait-list" data-shop-trait="name" value="{{draftTrait}}" placeholder="e.g. talisman, staff, rune, potion..." />
+                  <datalist id="pf2e-shop-trait-list">
+                    {{#each commonTraits}}
+                      <option value="{{this}}"></option>
+                    {{/each}}
+                  </datalist>
+                  <label class="shop-mini-num">
+                    <span>Mod %</span>
+                    <input type="number" min="-90" max="300" step="5" value="{{draftTraitPct}}" data-shop-trait="pct" />
+                  </label>
+                  <button type="button" class="shop-btn shop-btn-sm shop-btn-accent" data-action="addTraitModifier">
+                    <i class="fa-solid fa-plus"></i> Add Trait Rule
+                  </button>
+                </div>
+              </div>
+              {{#if hasTraitRules}}
+                <div class="shop-trait-list">
+                  {{#each traitRules}}
+                    <button type="button" class="shop-trait-chip shop-badge-{{this.tone}}" data-action="removeTraitModifier" data-trait="{{this.trait}}" title="Click to remove {{this.label}} rule">
+                      <span>{{this.label}} <strong>{{this.pctText}}</strong></span>
+                      <i class="fa-solid fa-xmark"></i>
+                    </button>
+                  {{/each}}
+                </div>
+              {{/if}}
+            </div>
+
+            {{!-- Sell Payout Rates (PC -> Shop) --}}
+            <div class="shop-gm-subhead">Sell Payout Rates (PC → Shop)</div>
+            <div class="shop-gm-grid shop-gm-grid-3">
               <label class="shop-field">
-                <span>Sell Item Rate (%)</span>
+                <span>Sell Gear &amp; Arms (%)</span>
                 <input type="number" min="0" max="200" step="5" value="{{cfg.sellItemPct}}" data-shop-cfg="sellItemPct" />
               </label>
               <label class="shop-field">
-                <span>Sell Formula (%)</span>
+                <span>Sell Consumables (%)</span>
+                <input type="number" min="0" max="200" step="5" value="{{cfg.sellConsumablePct}}" data-shop-cfg="sellConsumablePct" />
+              </label>
+              <label class="shop-field">
+                <span>Sell Formulas (%)</span>
                 <input type="number" min="0" max="200" step="5" value="{{cfg.sellFormulaPct}}" data-shop-cfg="sellFormulaPct" />
               </label>
             </div>
@@ -192,6 +248,15 @@
                     <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
                   {{/each}}
                 </select>
+                <select class="shop-select-sm" data-shop-stock="rarity" aria-label="Allowed Rarity">
+                  {{#each rarities}}
+                    <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+                  {{/each}}
+                </select>
+                <label class="shop-mini-num">
+                  <span>Min Lvl</span>
+                  <input type="number" min="0" max="20" value="{{stockMinLevel}}" data-shop-stock="minLevel" />
+                </label>
                 <label class="shop-mini-num">
                   <span>Max Lvl</span>
                   <input type="number" min="0" max="20" value="{{stockLevel}}" data-shop-stock="level" />
@@ -232,13 +297,18 @@
                     <span class="shop-chip">Lvl {{this.level}}</span>
                     <span class="shop-chip shop-chip-type">{{this.type}}</span>
                     {{#if this.isUncommon}}
-                      <span class="shop-chip shop-chip-rarity">{{this.rarity}}</span>
+                      <span class="shop-chip shop-chip-rarity shop-rarity-{{this.rarity}}">{{this.rarity}}</span>
                     {{/if}}
                     <span class="shop-chip shop-chip-stock">Stock: {{this.qtyDisplay}}</span>
                     {{#if this.isCustom}}
                       <span class="shop-badge shop-badge-custom">Custom</span>
-                    {{else if this.variedBadge}}
-                      <span class="shop-badge shop-badge-varied">Market {{this.variedBadge}}</span>
+                    {{else}}
+                      {{#each this.matchedTraits}}
+                        <span class="shop-badge shop-badge-{{this.tone}}">{{this.label}}</span>
+                      {{/each}}
+                      {{#if this.variedBadge}}
+                        <span class="shop-badge shop-badge-varied">Market {{this.variedBadge}}</span>
+                      {{/if}}
                     {{/if}}
                   </div>
                 </div>
@@ -300,6 +370,9 @@
                   </button>
                   <div class="shop-item-meta">
                     <span class="shop-chip">Lvl {{this.level}}</span>
+                    {{#if this.isUncommon}}
+                      <span class="shop-chip shop-chip-rarity shop-rarity-{{this.rarity}}">{{this.rarity}}</span>
+                    {{/if}}
                     {{#if this.explicit}}
                       <span class="shop-chip shop-chip-type">Stocked Scroll</span>
                     {{else}}
@@ -307,8 +380,13 @@
                     {{/if}}
                     {{#if this.isCustom}}
                       <span class="shop-badge shop-badge-custom">Custom</span>
-                    {{else if this.variedBadge}}
-                      <span class="shop-badge shop-badge-varied">Market {{this.variedBadge}}</span>
+                    {{else}}
+                      {{#each this.matchedTraits}}
+                        <span class="shop-badge shop-badge-{{this.tone}}">{{this.label}}</span>
+                      {{/each}}
+                      {{#if this.variedBadge}}
+                        <span class="shop-badge shop-badge-varied">Market {{this.variedBadge}}</span>
+                      {{/if}}
                     {{/if}}
                   </div>
                 </div>
@@ -364,7 +442,11 @@
           <section class="shop-sell-section">
             <div class="shop-section-head">
               <h3><i class="fa-solid fa-sack-dollar"></i> {{buyer.name}}'s Inventory</h3>
-              <span class="shop-chip">Merchant pays <strong>{{cfg.sellItemPct}}%</strong> of base value</span>
+              {{#if hasDiffConsumableSell}}
+                <span class="shop-chip">Gear <strong>{{cfg.sellItemPct}}%</strong> · Consumables <strong>{{cfg.sellConsumablePct}}%</strong></span>
+              {{else}}
+                <span class="shop-chip">Merchant pays <strong>{{cfg.sellItemPct}}%</strong> of base value</span>
+              {{/if}}
             </div>
 
             {{#if hasSellItems}}
@@ -379,6 +461,9 @@
                       <div class="shop-item-meta">
                         <span class="shop-chip">Lvl {{this.level}}</span>
                         <span class="shop-chip shop-chip-stock">Owned: {{this.qty}}</span>
+                        {{#if this.isConsumable}}
+                          <span class="shop-chip shop-chip-type">Consumable · {{this.sellPct}}%</span>
+                        {{/if}}
                         {{#if this.isEquipped}}
                           <span class="shop-badge shop-badge-varied">Equipped</span>
                         {{/if}}

@@ -100,6 +100,8 @@
 .shop-select,
 .shop-select-sm,
 .shop-search-input,
+.shop-lvl-input,
+.shop-trait-input,
 .shop-field input,
 .shop-mini-num input,
 .shop-qty-input {
@@ -233,12 +235,72 @@
   color: var(--pf2e-gm-text-cream);
 }
 
+.shop-filter-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.shop-lvl-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  height: 28px;
+}
+
+.shop-lvl-filter-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pf2e-gm-text-muted);
+}
+
+.shop-lvl-input {
+  width: 44px !important;
+  height: 22px !important;
+  padding: 1px 4px !important;
+  text-align: center;
+  font-size: 0.76rem !important;
+}
+
+.shop-lvl-sep {
+  font-size: 0.76rem;
+  color: var(--pf2e-gm-text-dim);
+}
+
+.shop-lvl-clear {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 20px !important;
+  height: 20px !important;
+  min-height: 20px !important;
+  padding: 0 !important;
+  border-radius: 4px !important;
+  border: 1px solid var(--pf2e-gm-border-subtle) !important;
+  background: var(--pf2e-gm-bg-btn) !important;
+  color: var(--pf2e-gm-text-subtle) !important;
+  font-size: 0.7rem !important;
+  cursor: pointer;
+}
+
+.shop-lvl-clear:hover {
+  color: var(--pf2e-gm-rose-soft) !important;
+  border-color: var(--pf2e-gm-rose-soft) !important;
+}
+
 .shop-search-wrap {
   position: relative;
   display: flex;
   align-items: center;
-  min-width: 190px;
-  flex: 0 1 240px;
+  min-width: 175px;
+  flex: 0 1 220px;
 }
 
 .shop-search-wrap i {
@@ -472,16 +534,74 @@
   color: var(--pf2e-gm-cyan-tint-text) !important;
 }
 
+.shop-gm-subhead {
+  font-size: 0.71rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--pf2e-gm-text-muted);
+  margin-top: 2px;
+}
+
 .shop-gm-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 
+.shop-gm-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.shop-gm-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 @media (max-width: 720px) {
-  .shop-gm-grid {
+  .shop-gm-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shop-gm-grid-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+.shop-trait-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px 10px;
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 6px;
+}
+
+.shop-trait-input {
+  width: 195px;
+}
+
+.shop-trait-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.shop-trait-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: auto !important;
+  min-height: 24px !important;
+  line-height: 1.2 !important;
+  padding: 2px 9px !important;
+  border-radius: 999px !important;
+  font-size: 0.74rem !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+
+.shop-trait-chip:hover {
+  filter: brightness(1.15);
 }
 
 .shop-field {
@@ -685,9 +805,21 @@
 }
 
 .shop-chip-rarity {
-  color: var(--pf2e-gm-purple-soft);
-  border-color: rgba(var(--pf2e-gm-purple-rgb), 0.45);
-  background: rgba(var(--pf2e-gm-purple-rgb), 0.14);
+  color: var(--pf2e-gm-yellow-bright);
+  border-color: rgba(var(--pf2e-gm-yellow-rgb), 0.52);
+  background: rgba(var(--pf2e-gm-yellow-rgb), 0.14);
+}
+
+.shop-rarity-rare {
+  color: var(--pf2e-gm-cyan-tint-text);
+  border-color: rgba(var(--pf2e-gm-cyan-rgb), 0.55);
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.18);
+}
+
+.shop-rarity-unique {
+  color: var(--pf2e-gm-purple-pale);
+  border-color: rgba(var(--pf2e-gm-purple-rgb), 0.58);
+  background: rgba(var(--pf2e-gm-purple-rgb), 0.22);
 }
 
 .shop-chip-stock {
