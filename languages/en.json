@@ -51,7 +51,10 @@
       "NotificationPulled": "Pulled all players to scene: {name}",
       "NotificationActivated": "Activated scene: {name}",
       "NotificationViewing": "Now viewing scene: {name}",
-      "ToggleCompact": "Toggle Compact Mode"
+      "ToggleCompact": "Toggle Compact Mode",
+      "Back": "Back",
+      "BackTooltip": "Back to {name} (Click: View · Shift+Click / Right-Click: Activate for Players)",
+      "BackEmptyTooltip": "No previous scene yet — switch scenes once to enable Back"
     },
     "PartyPlacement": {
       "Button": "Place Party",

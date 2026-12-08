@@ -35,6 +35,9 @@
     <!-- Quick Tool Ribbon -->
     <div class="scene-toolbar">
       <div class="toolbar-left">
+        <button type="button" class="btn-tool btn-scene-back" data-action="go-back" {{#unless hasPreviousScene}}disabled{{/unless}} title="{{backTooltip}}">
+          <i class="fa-solid fa-arrow-left"></i> {{localize "PF2E_AWESOME_GM.SceneSwitcher.Back"}}
+        </button>
         {{#if canAddCurrent}}
           <button type="button" class="btn-tool btn-add-current" title="{{localize "PF2E_AWESOME_GM.SceneSwitcher.AddCurrentSceneTooltip"}}">
             <i class="fa-solid fa-plus-circle"></i> {{localize "PF2E_AWESOME_GM.SceneSwitcher.AddCurrentScene"}}

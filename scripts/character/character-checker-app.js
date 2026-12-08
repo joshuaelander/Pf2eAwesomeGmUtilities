@@ -1320,16 +1320,26 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
           : "";
 
         let choicesLineHtml = "";
-        if (src.entryExists && isEditable && Array.isArray(src.pendingChoiceGroups) && src.pendingChoiceGroups.length > 0) {
-          choicesLineHtml = src.pendingChoiceGroups.slice(0, 3).map(g => {
-            const btns = g.options
-              .filter(o => !o.alreadyKnown)
-              .map(o => `<button type="button" class="pf2e-cc-sheet-choice-chip" data-cc-add-choice="1" data-entry-id="${esc(src.entryId)}" data-uuid="${esc(o.uuid)}" data-rank="${o.isCantrip ? 0 : (o.rank || 1)}" title="Add ${esc(o.name)} to ${esc(src.matchedEntryName || src.title)}">+ ${esc(o.name)}${o.qualifier ? ` (${esc(o.qualifier)})` : ""}</button>`)
-              .join("");
-            if (!btns) return "";
-            const rankLbl = g.isCantrip ? "Cantrip" : `Rank ${g.rank}`;
-            return `<div class="pf2e-cc-sheet-choice-strip"><span class="pf2e-cc-sheet-choice-lbl">${esc(g.isCurriculum ? `Curriculum ${rankLbl}` : g.sourceLabel)} (${g.remainingCount} left):</span> ${btns}</div>`;
-          }).join("");
+        if (Array.isArray(src.pendingChoiceGroups) && src.pendingChoiceGroups.length > 0) {
+          if (src.entryExists && isEditable) {
+            choicesLineHtml = src.pendingChoiceGroups.slice(0, 3).map(g => {
+              const btns = g.options
+                .filter(o => !o.alreadyKnown)
+                .map(o => `<button type="button" class="pf2e-cc-sheet-choice-chip" data-cc-add-choice="1" data-entry-id="${esc(src.entryId)}" data-uuid="${esc(o.uuid)}" data-rank="${o.isCantrip ? 0 : (o.rank || 1)}" title="Add ${esc(o.name)} to ${esc(src.matchedEntryName || src.title)}">+ ${esc(o.name)}${o.qualifier ? ` (${esc(o.qualifier)})` : ""}</button>`)
+                .join("");
+              if (!btns) return "";
+              const rankLbl = g.isCantrip ? "Cantrip" : `Rank ${g.rank}`;
+              return `<div class="pf2e-cc-sheet-choice-strip"><span class="pf2e-cc-sheet-choice-lbl">${esc(g.isCurriculum ? `Curriculum ${rankLbl}` : g.sourceLabel)} (${g.remainingCount} left):</span> ${btns}</div>`;
+            }).join("");
+          } else if (!src.entryExists) {
+            choicesLineHtml = src.pendingChoiceGroups.slice(0, 3).map(g => {
+              const names = g.options
+                .map(o => `${o.name}${o.qualifier ? ` (${o.qualifier})` : ""}`)
+                .join(", ");
+              if (!names) return "";
+              return `<div class="pf2e-cc-sheet-subline"><strong>Choose ${g.remainingCount} after Add Entry:</strong> ${esc(names)}</div>`;
+            }).join("");
+          }
         }
 
         const rowStatusCls = !src.entryExists || src.status === "incomplete"

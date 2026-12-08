@@ -65,6 +65,38 @@ export function getSceneThumbnail(scene) {
   return "icons/svg/castle.svg";
 }
 
+const MAX_SCENE_HISTORY = 15;
+const _sceneHistory = [];
+let _lastSeenSceneId = null;
+let _historyHookInitialized = false;
+
+function recordViewedScene(sceneId) {
+  if (!sceneId || typeof sceneId !== "string") return;
+  if (!_lastSeenSceneId) {
+    _lastSeenSceneId = sceneId;
+    return;
+  }
+  if (_lastSeenSceneId === sceneId) return;
+  if (_sceneHistory[_sceneHistory.length - 1] !== _lastSeenSceneId) {
+    _sceneHistory.push(_lastSeenSceneId);
+    if (_sceneHistory.length > MAX_SCENE_HISTORY) {
+      _sceneHistory.shift();
+    }
+  }
+  _lastSeenSceneId = sceneId;
+}
+
+function getPreviousValidScene() {
+  const currentId = canvas?.scene?.id || _lastSeenSceneId || null;
+  for (let i = _sceneHistory.length - 1; i >= 0; i--) {
+    const id = _sceneHistory[i];
+    if (!id || id === currentId) continue;
+    const scene = game.scenes?.get(id);
+    if (scene) return scene;
+  }
+  return null;
+}
+
 /**
  * Standard Foundry weather presets for quick scene switching.
  */
@@ -78,11 +110,38 @@ const WEATHER_PRESETS = [
 ];
 
 export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) {
+  /**
+   * Registers a lightweight GM-only canvasReady listener once on `ready` so scene
+   * history is tracked even when the Scene Switcher window is closed.
+   */
+  static initializeHistory() {
+    if (_historyHookInitialized || !game.user?.isGM) return;
+    _historyHookInitialized = true;
+    if (canvas?.scene?.id) {
+      recordViewedScene(canvas.scene.id);
+    }
+    Hooks.on("canvasReady", (c) => {
+      const id = c?.scene?.id || canvas?.scene?.id;
+      if (id) recordViewedScene(id);
+    });
+    Hooks.on("deleteScene", (sceneDoc) => {
+      if (!sceneDoc?.id) return;
+      for (let i = _sceneHistory.length - 1; i >= 0; i--) {
+        if (_sceneHistory[i] === sceneDoc.id) _sceneHistory.splice(i, 1);
+      }
+      if (_lastSeenSceneId === sceneDoc.id) _lastSeenSceneId = null;
+    });
+  }
+
   constructor(options = {}) {
     super(options);
 
     this._isCompact = false;
     this._thumbAttempted = new Set();
+    this._savedScrollTop = 0;
+    this._savedWindowScrollTop = 0;
+    this._isRestoringScroll = false;
+    this._scrollRestoreToken = 0;
 
     // Hook listeners setup (bound lazily on render and cleanly unbound on close)
     this._hooksRegistered = false;
@@ -127,7 +186,8 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
 
   static PARTS = {
     main: {
-      template: `modules/${MODULE_ID}/templates/scene-switcher.hbs`
+      template: `modules/${MODULE_ID}/templates/scene-switcher.hbs`,
+      scrollable: [".session-scenes-list"]
     }
   };
 
@@ -136,11 +196,22 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
   /* ------------------------------------------------------------------------- */
 
   /**
-   * Safe render wrapper ensuring compatibility with legacy boolean invocations.
+   * Safe render wrapper ensuring compatibility with legacy boolean invocations
+   * and preserving scroll positions across re-renders (e.g. lighting/weather clicks).
    */
   render(options = {}, _legacyOptions = {}) {
     if (typeof options === "boolean") {
       options = { force: options };
+    }
+    if (this.element && !this._isRestoringScroll) {
+      const listEl = this.element.querySelector(".session-scenes-list");
+      if (listEl && listEl.scrollHeight > listEl.clientHeight) {
+        this._savedScrollTop = listEl.scrollTop;
+      }
+      const winContent = this.element.querySelector(".window-content");
+      if (winContent && winContent.scrollHeight > winContent.clientHeight) {
+        this._savedWindowScrollTop = winContent.scrollTop;
+      }
     }
     return super.render(options, _legacyOptions);
   }
@@ -187,7 +258,12 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
   async _prepareContext(options = {}) {
     const savedIds = game.settings.get(MODULE_ID, "sessionScenes") || [];
     const viewedSceneId = canvas.scene?.id || null;
+    if (viewedSceneId) recordViewedScene(viewedSceneId);
     const activeWorldScene = game.scenes.active || null;
+    const prevScene = getPreviousValidScene();
+    const backTooltip = prevScene
+      ? game.i18n.format("PF2E_AWESOME_GM.SceneSwitcher.BackTooltip", { name: prevScene.name })
+      : game.i18n.localize("PF2E_AWESOME_GM.SceneSwitcher.BackEmptyTooltip");
 
     // Filter valid scenes first so move up/down bounds stay accurate even if stale IDs existed
     const validScenes = [];
@@ -293,6 +369,9 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
       sessionScenes: sessionScenes,
       hasScenes: sessionScenes.length > 0,
       activeScene: activeSceneData,
+      previousScene: prevScene ? { id: prevScene.id, name: prevScene.name } : null,
+      hasPreviousScene: Boolean(prevScene),
+      backTooltip: backTooltip,
       availableScenes: availableScenes,
       hasAvailableScenes: availableScenes.length > 0,
       canAddCurrent: canAddCurrent,
@@ -325,7 +404,40 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
       window.addEventListener("keydown", this._onKeyDownBound);
     }
 
-    // 1. Drag and Drop Mapping on the list container
+    // 1. Preserve and restore scroll positions so lighting/weather/view clicks never jump back to top
+    const listEl = root.querySelector(".session-scenes-list");
+    const winContent = root.querySelector(".window-content");
+    const targetListScroll = Math.max(0, Number(this._savedScrollTop) || 0);
+    const targetWinScroll = Math.max(0, Number(this._savedWindowScrollTop) || 0);
+    if ((listEl && targetListScroll > 0) || (winContent && targetWinScroll > 0)) {
+      const token = ++this._scrollRestoreToken;
+      this._isRestoringScroll = true;
+      if (listEl && targetListScroll > 0) listEl.scrollTop = targetListScroll;
+      if (winContent && targetWinScroll > 0) winContent.scrollTop = targetWinScroll;
+      requestAnimationFrame(() => {
+        if (listEl?.isConnected && targetListScroll > 0) listEl.scrollTop = targetListScroll;
+        if (winContent?.isConnected && targetWinScroll > 0) winContent.scrollTop = targetWinScroll;
+        if (this._scrollRestoreToken === token) {
+          this._isRestoringScroll = false;
+        }
+      });
+    }
+    if (listEl) {
+      listEl.addEventListener("scroll", () => {
+        if (!this._isRestoringScroll) {
+          this._savedScrollTop = listEl.scrollTop;
+        }
+      }, { passive: true });
+    }
+    if (winContent) {
+      winContent.addEventListener("scroll", () => {
+        if (!this._isRestoringScroll) {
+          this._savedWindowScrollTop = winContent.scrollTop;
+        }
+      }, { passive: true });
+    }
+
+    // 2. Drag and Drop Mapping on the list container
     this._setupDragAndDrop(root);
 
     // 2. Action Buttons on each Scene Card inside the container ONLY (never hijack window header controls)
@@ -358,6 +470,16 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
         await this.cycleLighting(sceneId, true);
       });
     });
+
+    // Right-click on Back button activates the previous scene for all players
+    const backBtn = container.querySelector('[data-action="go-back"]');
+    if (backBtn) {
+      backBtn.addEventListener("contextmenu", async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        await this.goBack({ activate: true });
+      });
+    }
 
     // 3. Dropdown Add Button
     const addSelectBtn = root.querySelector(".btn-add-selected");
@@ -412,6 +534,10 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
     event.stopPropagation();
 
     switch (action) {
+      case "go-back":
+        await this.goBack({ activate: Boolean(event.shiftKey) });
+        break;
+
       case "view":
         await this.viewScene(sceneId);
         break;
@@ -527,6 +653,24 @@ export class SceneSwitcherApp extends HandlebarsApplicationMixin(ApplicationV2) 
   /* ------------------------------------------------------------------------- */
   /* Core Scene Actions & Operations                                           */
   /* ------------------------------------------------------------------------- */
+
+  /**
+   * Jump back to the previously viewed scene (bounces back and forth on repeated clicks).
+   * Click views privately; Shift+Click or Right-Click activates for all players.
+   * @param {{ activate?: boolean }} [options]
+   */
+  async goBack({ activate = false } = {}) {
+    const prevScene = getPreviousValidScene();
+    if (!prevScene) {
+      ui.notifications?.info(game.i18n.localize("PF2E_AWESOME_GM.SceneSwitcher.BackEmptyTooltip"));
+      return;
+    }
+    if (activate) {
+      await this.activateScene(prevScene.id);
+    } else {
+      await this.viewScene(prevScene.id);
+    }
+  }
 
   /**
    * Switch GM canvas to view the specified scene (private preview).

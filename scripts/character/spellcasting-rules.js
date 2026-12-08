@@ -5171,17 +5171,124 @@ export function collectActorGrantedSpellsProgression(actor, dualInfo = null, { p
     || featBySlug.has("vindicator-s-mark");
 
   // Champion Devotion & Domains (Dual-Class Champion+Cleric leaves CLERIC_DOMAIN_SLUGS on Cleric)
+  const buildChampionDevotionOptions = () => {
+    const layOnHands = resolveSyncSpellMeta("Compendium.pf2e.spells-srd.Item.Lay on Hands", "Lay on Hands");
+    const shieldsOfSpirit = resolveSyncSpellMeta("Compendium.pf2e.spells-srd.Item.Shields of the Spirit", "Shields of the Spirit");
+    let touchOfVoid = resolveSyncSpellMeta("Compendium.pf2e.spells-srd.Item.Touch of the Void", "Touch of the Void");
+    if (
+      !lookupCompendiumIndexEntrySync(touchOfVoid.uuid)
+      && lookupCompendiumIndexEntrySync("Compendium.pf2e.spells-srd.Item.Touch of Corruption")
+    ) {
+      touchOfVoid = resolveSyncSpellMeta("Compendium.pf2e.spells-srd.Item.Touch of Corruption", "Touch of Corruption");
+    }
+
+    const deityFonts = Array.isArray(actor?.deity?.system?.font)
+      ? actor.deity.system.font.map(f => String(f || "").toLowerCase()).filter(Boolean)
+      : [];
+    const hasHealFont = deityFonts.includes("heal");
+    const hasHarmFont = deityFonts.includes("harm");
+
+    const opts = [
+      toChoiceOption(layOnHands, { rank: 1, isCantrip: false, qualifier: "Heal Font" }),
+      toChoiceOption(shieldsOfSpirit, { rank: 1, isCantrip: false, qualifier: "" }),
+      toChoiceOption(touchOfVoid, { rank: 1, isCantrip: false, qualifier: "Harm Font" })
+    ];
+
+    // Order deity-matching options first while keeping all three selectable
+    if (hasHarmFont && !hasHealFont) {
+      return [opts[2], opts[1], opts[0]];
+    }
+    return opts;
+  };
+
   if (hasClassOrDual("champion") || featBySlug.has("devotion-spells")) {
     const key = `focus:champion:${classKind("champion")}`;
-    addDirectFocusFeats(new Set(CHAMPION_DEVOTION_SLUGS), key, "champion");
+    const specificChampDevotionSlugs = new Set(CHAMPION_DEVOTION_SLUGS.filter(s => s !== "devotion-spells"));
+    addDirectFocusFeats(specificChampDevotionSlugs, key, "champion");
+
+    const devotionFeat = featBySlug.get("devotion-spells") || null;
+    if (devotionFeat?.id) handledDirectFocusFeatIds.add(devotionFeat.id);
+
+    const hasSpecificInitialDevotion = featBySlug.has("lay-on-hands")
+      || featBySlug.has("shields-of-the-spirit")
+      || featBySlug.has("touch-of-the-void")
+      || featBySlug.has("touch-of-void")
+      || featBySlug.has("touch-of-corruption");
+
+    if (!hasSpecificInitialDevotion) {
+      const ruleRefs = devotionFeat
+        ? extractDirectRuleSpellUuids(devotionFeat).filter(r => !["heal", "harm"].includes(normalizeSlug(r.name)))
+        : [];
+      const uLvl = devotionFeat ? inferFeatAcquiredLevel(devotionFeat, 1) : 1;
+      const srcName = devotionFeat?.name || "Devotion Spells";
+      if (ruleRefs.length === 1) {
+        pushSpellRef(ruleRefs[0], {
+          unlockLevel: uLvl,
+          targetSourceKey: key,
+          targetClassSlug: "champion",
+          sourceLabel: srcName,
+          tier: "feat",
+          fallbackTradition: "divine"
+        });
+      } else {
+        pushOrMergeChoiceGroup({
+          id: `${key}:feat:devotion-spells`,
+          targetSourceKey: key,
+          targetClassSlug: "champion",
+          sourceLabel: srcName,
+          unlockLevel: uLvl,
+          label: `${srcName} — Choose Focus Spell`,
+          fallbackTradition: "divine",
+          options: buildChampionDevotionOptions()
+        });
+      }
+    }
+
     const champDomainSet = hasClassOrDual("cleric")
       ? new Set(CHAMPION_DOMAIN_SLUGS)
       : new Set([...CHAMPION_DOMAIN_SLUGS, ...CLERIC_DOMAIN_SLUGS]);
     for (const f of feats) {
       if (champDomainSet.has(getItemSlug(f))) pushDomainFeat(f, key, "champion");
     }
-  } else if (featBySlug.has("healing-touch") || featBySlug.has("devotion-spell")) {
-    addDirectFocusFeats(new Set(["healing-touch", "devotion-spell"]), "focus:archetype:champion", "champion");
+  } else {
+    const archDevotionSlugSet = new Set(["healing-touch", "devotion-spell"]);
+    const liveArchDevotions = feats
+      .filter(f => archDevotionSlugSet.has(getItemSlug(f)))
+      .map(f => ({ feat: f, unlockLevel: inferFeatAcquiredLevel(f, 1), isPlanned: false }));
+    const plannedArchDevotions = plannedFeatsList
+      .filter(pf => pf?.doc && archDevotionSlugSet.has(getItemSlug(pf.doc)))
+      .map(pf => ({ feat: pf.doc, unlockLevel: Math.max(1, Math.min(20, Number(pf.level || 1))), isPlanned: true }));
+
+    for (const entry of [...liveArchDevotions, ...plannedArchDevotions]) {
+      const f = entry.feat;
+      if (!entry.isPlanned && f?.id) handledDirectFocusFeatIds.add(f.id);
+      const slug = getItemSlug(f);
+      const ruleRefs = extractDirectRuleSpellUuids(f).filter(r => !["heal", "harm"].includes(normalizeSlug(r.name)));
+      if (ruleRefs.length === 1) {
+        pushSpellRef(ruleRefs[0], {
+          unlockLevel: entry.unlockLevel,
+          targetSourceKey: "focus:archetype:champion",
+          targetClassSlug: "champion",
+          sourceLabel: f.name,
+          tier: "feat",
+          fallbackTradition: "divine"
+        });
+      } else {
+        const groupId = entry.isPlanned
+          ? `focus:archetype:champion:feat:${slug}:lv${entry.unlockLevel}`
+          : `focus:archetype:champion:feat:${slug}`;
+        pushOrMergeChoiceGroup({
+          id: groupId,
+          targetSourceKey: "focus:archetype:champion",
+          targetClassSlug: "champion",
+          sourceLabel: f.name,
+          unlockLevel: entry.unlockLevel,
+          label: `${f.name} — Choose Focus Spell`,
+          fallbackTradition: "divine",
+          options: buildChampionDevotionOptions()
+        });
+      }
+    }
   }
 
   // Cleric Domains (skip archetype fallback when Champion or Vindicator Ranger owns those domains)

@@ -1439,11 +1439,15 @@ Hooks.once("ready", async () => {
     audioController: audioController
   };
 
-  // Scene Switcher API
+  // Scene Switcher API & Lightweight GM Scene History
+  if (game.user?.isGM) {
+    SceneSwitcherApp.initializeHistory();
+  }
   game.pf2eAwesomeGmUtilities.sceneSwitcher = {
     get app() { return getSceneSwitcher(); },
     render: (options = { force: true }) => getSceneSwitcher().render(options),
     toggle: () => getSceneSwitcher().toggle(),
+    goBack: (opts) => getSceneSwitcher().goBack(opts),
     view: (id) => getSceneSwitcher().viewScene(id),
     activate: (id) => getSceneSwitcher().activateScene(id),
     pull: (id) => getSceneSwitcher().pullPlayers(id),
