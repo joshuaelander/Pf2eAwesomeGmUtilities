@@ -6,7 +6,7 @@
       "ToggleCompact": "Toggle Compact / Live Mode"
     },
     "SceneSwitcher": {
-      "Title": "Session Scene Switcher",
+      "Title": "Scene Switcher",
       "ActiveScene": "Active World Scene",
       "NoActiveScene": "No scene is currently active",
       "PullAllHere": "Pull Everyone Here",

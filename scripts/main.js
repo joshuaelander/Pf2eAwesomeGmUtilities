@@ -739,7 +739,7 @@ function injectSettingsSectionHeaders(html) {
     },
     {
       id: "pf2e-gm-hdr-sceneswitcher",
-      title: "Session Scene Switcher",
+      title: "Scene Switcher",
       gmOnly: true,
       keys: ["sceneSwitcherOpacity"]
     },
@@ -846,7 +846,7 @@ function registerKeybindings() {
 
   game.keybindings.register(MODULE_ID, "toggleSceneSwitcher", {
     name: "Toggle Scene Switcher",
-    hint: "Quickly open or close the Session Scene Switcher window.",
+    hint: "Quickly open or close the Scene Switcher window.",
     editable: [
       { key: "KeyS", modifiers: ["Shift"] }
     ],
@@ -937,7 +937,7 @@ function registerKeybindings() {
   });
 
   game.keybindings.register(MODULE_ID, "toggleStickyNotes", {
-    name: "New GM Sticky Note",
+    name: "GM Sticky Note",
     hint: "Quickly pop open a new floating GM Sticky Note mid-session or mid-combat.",
     editable: [
       { key: "KeyN", modifiers: ["Shift"] }
@@ -1009,7 +1009,7 @@ const SCENE_CONTROL_TOOLS = {
   },
   sceneSwitcher: {
     name: "pf2e-scene-switcher-open",
-    title: "Session Scene Switcher",
+    title: "Scene Switcher",
     icon: "fa-solid fa-map-location-dot",
     visible: true,
     button: true,
@@ -1057,7 +1057,7 @@ const SCENE_CONTROL_TOOLS = {
   },
   stickyNotes: {
     name: "pf2e-sticky-notes",
-    title: "New GM Sticky Note (Shift+N)",
+    title: "GM Sticky Note",
     icon: "fa-solid fa-note-sticky",
     visible: true,
     button: true,
@@ -1404,7 +1404,7 @@ Hooks.on("renderPlaylistDirectory", (app, html) => {
 Hooks.on("renderSceneDirectory", (app, html) => {
   injectSidebarHeaderButton(html, {
     className: "pf2e-scene-switcher-btn",
-    title: "Open Session Scene Switcher",
+    title: "Open Scene Switcher",
     icon: "fa-solid fa-map-location-dot",
     label: "Scene Switcher",
     onClick: () => getSceneSwitcher().toggle()

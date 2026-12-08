@@ -245,5 +245,5 @@ All shortcuts can be changed under **Configure Controls → PF2e Awesome GM Util
 | Floating Trackers HUD | `Shift + H` | GM & Players |
 | PF2e GM Screen | `Shift + G` | GM |
 | Quick File Browser | `Shift + F` | GM |
-| New GM Sticky Note | `Shift + N` | GM |
+| GM Sticky Note | `Shift + N` | GM |
 | Performance Checker *(when enabled)* | `Shift + P` | GM |

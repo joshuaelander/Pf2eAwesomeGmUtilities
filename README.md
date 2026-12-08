@@ -30,7 +30,7 @@ See [WIKI.md](WIKI.md) for usage guides, tips, and settings.
 | Floating Trackers HUD | `Shift + H` | GM & Players |
 | PF2e GM Screen | `Shift + G` | GM |
 | Quick File Browser | `Shift + F` | GM |
-| New GM Sticky Note | `Shift + N` | GM |
+| GM Sticky Note | `Shift + N` | GM |
 | Performance Checker *(when enabled)* | `Shift + P` | GM |
 
 ## Info & Support
