@@ -1,0 +1,421 @@
+<div class="pg-root">
+
+  {{!-- Step / Tab Bar --}}
+  <nav class="pg-tabs" role="tablist">
+    <button
+      type="button"
+      class="pg-tab {{#if isSourcesTab}}is-active{{/if}}"
+      data-action="switchTab"
+      data-tab="sources">
+      <span class="pg-step-num">1</span>
+      <span>Select Sources</span>
+      {{#if totalSelected}}
+      <span class="pg-tab-count">{{totalSelected}}</span>
+      {{/if}}
+    </button>
+    <button
+      type="button"
+      class="pg-tab {{#if isReviewTab}}is-active{{/if}}"
+      data-action="switchTab"
+      data-tab="review"
+      {{#unless hasDraft}}disabled{{/unless}}>
+      <span class="pg-step-num">2</span>
+      <span>Review &amp; Generate</span>
+    </button>
+  </nav>
+
+  <div class="pg-scroll-body">
+
+    {{!-- ================================================================= --}}
+    {{!-- TAB 1: SELECT ADVENTURE SOURCES TO SCAN                           --}}
+    {{!-- ================================================================= --}}
+    {{#if isSourcesTab}}
+
+    <div class="pg-intro-bar">
+      <i class="fa-solid fa-wand-magic-sparkles"></i>
+      <span>Pick your adventure's Journals, Scenes, Actor Folders, or Compendium Packs. Everything is aggregated without spoilers and you can uncheck any late-campaign twists before creating the Journal.</span>
+    </div>
+
+    <div class="pg-toolbar">
+      <div class="pg-search-wrap">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input
+          type="text"
+          class="pg-search-input"
+          placeholder="Filter journals, scenes, folders, or packs..."
+          value="{{searchQuery}}"
+          data-pg-search="true" />
+      </div>
+      <label class="pg-opt-check" title="Resolves @UUID Actor links inside selected Journals so creature traits, weaknesses, and languages are found even before scenes are placed.">
+        <input type="checkbox" data-pg-opt="resolveJournalUuids" {{#if resolveJournalUuids}}checked{{/if}} />
+        <span>Scan linked creatures in Journals</span>
+      </label>
+    </div>
+
+    {{!-- Journals --}}
+    <details class="pg-source-group" open>
+      <summary class="pg-source-summary">
+        <span class="pg-source-title">
+          <i class="fa-solid fa-book-open"></i>
+          <span>World Journals</span>
+          {{#if selectedJournalsCount}}<span class="pg-badge">{{selectedJournalsCount}}</span>{{/if}}
+        </span>
+        <span class="pg-summary-actions">
+          <button type="button" class="pg-mini-btn" data-action="selectAllType" data-source-type="journal">All</button>
+          <button type="button" class="pg-mini-btn" data-action="clearAllType" data-source-type="journal">None</button>
+        </span>
+      </summary>
+      <div class="pg-source-body">
+        {{#if hasJournals}}
+          {{#each journalGroups}}
+          <div class="pg-folder-block">
+            <div class="pg-folder-head">
+              <button
+                type="button"
+                class="pg-folder-toggle {{#if this.allSelected}}is-selected{{/if}}"
+                data-action="toggleFolderGroup"
+                data-source-type="journal"
+                data-folder-id="{{this.folderId}}">
+                <i class="fa-solid {{#if this.allSelected}}fa-square-check{{else}}fa-folder{{/if}}"></i>
+                <span>{{this.folderName}}</span>
+                <span class="pg-folder-count">({{this.selectedCount}}/{{this.items.length}})</span>
+              </button>
+            </div>
+            <div class="pg-item-grid">
+              {{#each this.items}}
+              <label class="pg-item-check {{#if this.checked}}is-checked{{/if}}">
+                <input type="checkbox" data-pg-source-type="journal" data-pg-id="{{this.id}}" {{#if this.checked}}checked{{/if}} />
+                <span title="{{this.name}}">{{this.name}}</span>
+              </label>
+              {{/each}}
+            </div>
+          </div>
+          {{/each}}
+        {{else}}
+          <p class="pg-empty">No matching World Journals found.</p>
+        {{/if}}
+      </div>
+    </details>
+
+    {{!-- Scenes --}}
+    <details class="pg-source-group" open>
+      <summary class="pg-source-summary">
+        <span class="pg-source-title">
+          <i class="fa-solid fa-map"></i>
+          <span>World Scenes (Placed Creatures, Hazards &amp; Lighting)</span>
+          {{#if selectedScenesCount}}<span class="pg-badge">{{selectedScenesCount}}</span>{{/if}}
+        </span>
+        <span class="pg-summary-actions">
+          <button type="button" class="pg-mini-btn" data-action="selectAllType" data-source-type="scene">All</button>
+          <button type="button" class="pg-mini-btn" data-action="clearAllType" data-source-type="scene">None</button>
+        </span>
+      </summary>
+      <div class="pg-source-body">
+        {{#if hasScenes}}
+          {{#each sceneGroups}}
+          <div class="pg-folder-block">
+            <div class="pg-folder-head">
+              <button
+                type="button"
+                class="pg-folder-toggle {{#if this.allSelected}}is-selected{{/if}}"
+                data-action="toggleFolderGroup"
+                data-source-type="scene"
+                data-folder-id="{{this.folderId}}">
+                <i class="fa-solid {{#if this.allSelected}}fa-square-check{{else}}fa-folder{{/if}}"></i>
+                <span>{{this.folderName}}</span>
+                <span class="pg-folder-count">({{this.selectedCount}}/{{this.items.length}})</span>
+              </button>
+            </div>
+            <div class="pg-item-grid">
+              {{#each this.items}}
+              <label class="pg-item-check {{#if this.checked}}is-checked{{/if}}">
+                <input type="checkbox" data-pg-source-type="scene" data-pg-id="{{this.id}}" {{#if this.checked}}checked{{/if}} />
+                <span title="{{this.name}}">{{this.name}}</span>
+              </label>
+              {{/each}}
+            </div>
+          </div>
+          {{/each}}
+        {{else}}
+          <p class="pg-empty">No matching World Scenes found.</p>
+        {{/if}}
+      </div>
+    </details>
+
+    {{!-- Actor Folders --}}
+    <details class="pg-source-group">
+      <summary class="pg-source-summary">
+        <span class="pg-source-title">
+          <i class="fa-solid fa-dragon"></i>
+          <span>Actor Folders (NPCs &amp; Hazards)</span>
+          {{#if selectedActorFoldersCount}}<span class="pg-badge">{{selectedActorFoldersCount}}</span>{{/if}}
+        </span>
+        <span class="pg-summary-actions">
+          <button type="button" class="pg-mini-btn" data-action="selectAllType" data-source-type="actorFolder">All</button>
+          <button type="button" class="pg-mini-btn" data-action="clearAllType" data-source-type="actorFolder">None</button>
+        </span>
+      </summary>
+      <div class="pg-source-body">
+        {{#if hasActorFolders}}
+        <div class="pg-item-grid">
+          {{#each actorFolders}}
+          <label class="pg-item-check {{#if this.checked}}is-checked{{/if}}">
+            <input type="checkbox" data-pg-source-type="actorFolder" data-pg-id="{{this.id}}" {{#if this.checked}}checked{{/if}} />
+            <span title="{{this.name}}">{{this.name}} ({{this.count}})</span>
+          </label>
+          {{/each}}
+        </div>
+        {{else}}
+        <p class="pg-empty">No NPC or Hazard Actor folders found.</p>
+        {{/if}}
+      </div>
+    </details>
+
+    {{!-- Compendium Packs --}}
+    <details class="pg-source-group">
+      <summary class="pg-source-summary">
+        <span class="pg-source-title">
+          <i class="fa-solid fa-box-archive"></i>
+          <span>Adventure &amp; Module Compendiums</span>
+          {{#if selectedPacksCount}}<span class="pg-badge">{{selectedPacksCount}}</span>{{/if}}
+        </span>
+        <span class="pg-summary-actions">
+          <button type="button" class="pg-mini-btn" data-action="clearAllType" data-source-type="pack">Clear</button>
+        </span>
+      </summary>
+      <div class="pg-source-body">
+        <label class="pg-opt-check pg-pack-toggle">
+          <input type="checkbox" data-pg-opt="showAllCompendiums" {{#if showAllCompendiums}}checked{{/if}} />
+          <span>Show core PF2e system packs too (not recommended unless needed)</span>
+        </label>
+        {{#if hasCompendiums}}
+        <div class="pg-item-grid">
+          {{#each compendiums}}
+          <label class="pg-item-check {{#if this.checked}}is-checked{{/if}}">
+            <input type="checkbox" data-pg-source-type="pack" data-pg-id="{{this.id}}" {{#if this.checked}}checked{{/if}} />
+            <span title="{{this.pkgLabel}} — {{this.label}}">[{{this.docType}}] {{this.label}}</span>
+          </label>
+          {{/each}}
+        </div>
+        {{else}}
+        <p class="pg-empty">No Adventure or World Compendium packs found.</p>
+        {{/if}}
+      </div>
+    </details>
+
+    {{/if}}
+
+    {{!-- ================================================================= --}}
+    {{!-- TAB 2: REVIEW, CURATE SPOILERS & GENERATE JOURNAL                 --}}
+    {{!-- ================================================================= --}}
+    {{#if isReviewTab}}
+      {{#if draft}}
+
+      <div class="pg-stats-strip">
+        <span><i class="fa-solid fa-book-open"></i> {{draft.stats.journals}} Journals ({{draft.stats.pages}} pages)</span>
+        <span><i class="fa-solid fa-map"></i> {{draft.stats.scenes}} Scenes</span>
+        <span><i class="fa-solid fa-skull"></i> {{draft.stats.creatures}} Creatures</span>
+        <span><i class="fa-solid fa-triangle-exclamation"></i> {{draft.stats.hazards}} Hazards</span>
+      </div>
+
+      {{!-- Guide Metadata --}}
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <i class="fa-solid fa-feather-pointed"></i>
+          <span>Guide Details</span>
+        </div>
+        <div class="pg-form-row">
+          <label class="pg-field pg-field-grow">
+            <span>Journal Title</span>
+            <input type="text" class="pg-input" value="{{draft.title}}" data-pg-draft-field="title" />
+          </label>
+          <label class="pg-field pg-field-level">
+            <span>Level Range</span>
+            <input type="text" class="pg-input" value="{{draft.levelRange}}" data-pg-draft-field="levelRange" placeholder="Levels 1–10" />
+          </label>
+        </div>
+        <label class="pg-field">
+          <span>Spoiler-Free Intro Blurb</span>
+          <textarea class="pg-textarea" rows="2" data-pg-draft-field="introText">{{draft.introText}}</textarea>
+        </label>
+        <label class="pg-field">
+          <span>GM Campaign Notes &amp; House Rules (Optional — e.g. Free Archetype, Starting Town, Ancestries)</span>
+          <textarea class="pg-textarea" rows="2" data-pg-draft-field="gmNotes" placeholder="Optional house rules, allowed rarities, or campaign premise...">{{draft.gmNotes}}</textarea>
+        </label>
+      </section>
+
+      {{!-- Skills --}}
+      {{#if hasReviewSkills}}
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <i class="fa-solid fa-dice-d20"></i>
+          <span>Recommended Skills</span>
+          <span class="pg-head-hint">Click skill to toggle · Click badge to cycle priority</span>
+        </div>
+        <div class="pg-chip-grid">
+          {{#each reviewSkills}}
+          <div class="pg-skill-chip {{#if this.checked}}is-checked{{/if}}">
+            <button type="button" class="pg-chip-main" data-action="toggleDraftItem" data-list="skills" data-item-id="{{this.id}}">
+              <i class="fa-solid {{#if this.checked}}fa-check{{else}}fa-minus{{/if}}"></i>
+              <span>{{this.label}}</span>
+              <span class="pg-chip-count">({{this.count}})</span>
+            </button>
+            <button type="button" class="pg-tier-btn {{this.tierCls}}" data-action="cycleSkillTier" data-item-id="{{this.id}}" title="Click to cycle Strong / Rec / Useful">
+              {{this.tierLabel}}
+            </button>
+          </div>
+          {{/each}}
+        </div>
+      </section>
+      {{/if}}
+
+      {{!-- Lore Skills & Languages --}}
+      <div class="pg-two-col">
+        {{#if hasReviewLores}}
+        <section class="pg-card">
+          <div class="pg-card-head">
+            <i class="fa-solid fa-scroll"></i>
+            <span>Helpful Lore Skills</span>
+          </div>
+          <div class="pg-tag-list">
+            {{#each draft.lores}}
+            <button type="button" class="pg-toggle-tag {{#if this.checked}}is-checked{{/if}}" data-action="toggleDraftItem" data-list="lores" data-item-id="{{this.id}}">
+              <i class="fa-solid {{#if this.checked}}fa-check{{else}}fa-plus{{/if}}"></i>
+              <span>{{this.label}}</span>
+            </button>
+            {{/each}}
+          </div>
+        </section>
+        {{/if}}
+
+        {{#if hasReviewLanguages}}
+        <section class="pg-card">
+          <div class="pg-card-head">
+            <i class="fa-solid fa-comments"></i>
+            <span>Recommended Languages</span>
+          </div>
+          <div class="pg-tag-list">
+            {{#each draft.languages}}
+            <button type="button" class="pg-toggle-tag {{#if this.checked}}is-checked{{/if}}" data-action="toggleDraftItem" data-list="languages" data-item-id="{{this.id}}">
+              <i class="fa-solid {{#if this.checked}}fa-check{{else}}fa-plus{{/if}}"></i>
+              <span>{{this.label}}</span>
+              <span class="pg-chip-count">({{this.count}})</span>
+            </button>
+            {{/each}}
+          </div>
+        </section>
+        {{/if}}
+      </div>
+
+      {{!-- Common Foe Themes (Uncheck Spoilers!) --}}
+      {{#if hasReviewThemes}}
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <i class="fa-solid fa-mask"></i>
+          <span>Common Encounter Themes</span>
+          <span class="pg-head-hint">Uncheck anything that's a late-campaign spoiler</span>
+        </div>
+        <div class="pg-tag-list">
+          {{#each draft.themes}}
+          <button type="button" class="pg-toggle-tag {{#if this.checked}}is-checked{{/if}}" data-action="toggleDraftItem" data-list="themes" data-item-id="{{this.id}}">
+            <i class="fa-solid {{#if this.checked}}fa-check{{else}}fa-eye-slash{{/if}}"></i>
+            <span>{{this.label}}</span>
+            <span class="pg-chip-count">({{this.count}})</span>
+          </button>
+          {{/each}}
+        </div>
+      </section>
+      {{/if}}
+
+      {{!-- Helpful Damage / Runes / Materials --}}
+      {{#if hasReviewHelpful}}
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <i class="fa-solid fa-shield-halved"></i>
+          <span>Handy Damage Types, Runes &amp; Materials</span>
+        </div>
+        <div class="pg-row-list">
+          {{#each draft.helpfulOptions}}
+          <button type="button" class="pg-row-toggle {{#if this.checked}}is-checked{{/if}}" data-action="toggleDraftItem" data-list="helpfulOptions" data-item-id="{{this.id}}">
+            <i class="{{#if this.checked}}fa-solid fa-square-check{{else}}fa-regular fa-square{{/if}}"></i>
+            <span>{{this.label}}</span>
+          </button>
+          {{/each}}
+        </div>
+      </section>
+      {{/if}}
+
+      {{!-- Watch-Outs & Warnings --}}
+      {{#if hasReviewWarnings}}
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <span>Build Watch-Outs (Immunities, Saves &amp; Darkness)</span>
+        </div>
+        <div class="pg-row-list">
+          {{#each draft.warnings}}
+          <button type="button" class="pg-row-toggle is-multiline {{#if this.checked}}is-checked{{/if}}" data-action="toggleDraftItem" data-list="warnings" data-item-id="{{this.id}}">
+            <i class="{{#if this.checked}}fa-solid fa-square-check{{else}}fa-regular fa-square{{/if}}"></i>
+            <span class="pg-row-copy">
+              <strong>{{this.label}}</strong>
+              <small>{{this.note}}</small>
+            </span>
+          </button>
+          {{/each}}
+        </div>
+      </section>
+      {{/if}}
+
+      {{!-- Suggested Party Roles --}}
+      {{#if hasReviewRoles}}
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <i class="fa-solid fa-users"></i>
+          <span>Suggested Party Roles &amp; Options</span>
+        </div>
+        <div class="pg-row-list">
+          {{#each draft.roles}}
+          <button type="button" class="pg-row-toggle is-multiline {{#if this.checked}}is-checked{{/if}}" data-action="toggleDraftItem" data-list="roles" data-item-id="{{this.id}}">
+            <i class="{{#if this.checked}}fa-solid fa-square-check{{else}}fa-regular fa-square{{/if}}"></i>
+            <span class="pg-row-copy">
+              <strong>{{this.label}}</strong>
+              <small>{{this.note}}</small>
+            </span>
+          </button>
+          {{/each}}
+        </div>
+      </section>
+      {{/if}}
+
+      {{/if}}
+    {{/if}}
+
+  </div>
+
+  {{!-- Pinned Footer --}}
+  <footer class="pg-footer">
+    {{#if isSourcesTab}}
+      <div class="pg-footer-left">
+        {{#if isScanning}}
+        <span class="pg-status-text"><i class="fa-solid fa-spinner fa-spin"></i> {{scanStatus}}</span>
+        {{else}}
+        <span class="pg-status-text">Selected: <strong>{{totalSelected}}</strong> source(s)</span>
+        {{/if}}
+      </div>
+      <button type="button" class="pg-btn-primary" data-action="runScan" {{#unless canScan}}disabled{{/unless}}>
+        <i class="fa-solid {{#if isScanning}}fa-spinner fa-spin{{else}}fa-magnifying-glass-chart{{/if}}"></i>
+        <span>{{#if isScanning}}Scanning...{{else}}Scan Selected Sources{{/if}}</span>
+      </button>
+    {{else}}
+      <label class="pg-opt-check">
+        <input type="checkbox" data-pg-draft-field="shareWithPlayers" {{#if draft.shareWithPlayers}}checked{{/if}} />
+        <span>Share with Players immediately (Observer)</span>
+      </label>
+      <button type="button" class="pg-btn-primary" data-action="generateJournal">
+        <i class="fa-solid fa-book-medical"></i>
+        <span>Generate Player's Guide Journal</span>
+      </button>
+    {{/if}}
+  </footer>
+
+</div>

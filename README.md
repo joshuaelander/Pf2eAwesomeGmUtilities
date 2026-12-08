@@ -10,7 +10,8 @@ See [WIKI.md](WIKI.md) for usage guides, tips, and settings.
 - **Session Scene Switcher:** Keep the maps you need for tonight's session in one list with quick View, Activate, Pull Players, and Day/Night buttons.
 - **Resource & Subsystem Tracker (+ Floating HUD):** Track party supplies, radial clocks, victory points, reputations, NPC attitudes, and multi-stage afflictions, with an optional on-screen HUD players can see.
 - **Party Placement:** Click anywhere on a map to place the whole party in a neat grid formation.
-- **Quick Shapes (GM Only):** Quickly drop PF2e bursts, emanations, 90° cones, lines, and squares on the map, with optional area effects like true darkness, difficult terrain, damage zones, poison clouds, and fog.
+- **Quick Shapes (GM Only):** Quickly drop PF2e bursts, emanations, 90° cones, lines, and squares on the map, with optional area effects like darkness, difficult terrain, damage zones, poison clouds, and fog.
+- **AP Player's Guide Generator (GM Only):** Scan your adventure's journals, scenes, actors, or compendiums to build a spoiler-free Player's Guide journal with recommended skills, languages, lore, and build watch-outs.
 - **Map Pins & Scene Links:** Drag scenes onto a world or regional map to create clickable pins that jump to other scenes.
 - **AP Journal Styler:** Add Adventure Path read-aloud boxes, callouts, skill check DC tables, and clickable map/creature/item cards to Foundry journals.
 - **PF2e GM Screen:** Quick-reference PF2e Remaster GM screen with search, DC and counteract calculators, encounter XP builder, and condition popouts.

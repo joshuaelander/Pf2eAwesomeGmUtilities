@@ -2,7 +2,7 @@
 
 This guide covers how to use each utility in **PF2e Awesome GM Utilities** and what each setting does.
 
-All GM tools can be opened from the **PF2e GM Utilities** button group on the left Scene Controls bar, from the auto-created `PF2e Awesome GM Utilities` macro folder, or with the keyboard shortcuts listed at the bottom of this page.
+All GM tools can be opened from the **Session GM Utilities** and **Planning GM Utilities** button groups on the left Scene Controls bar, from the auto-created `PF2e Awesome GM Utilities` macro folder, or with the keyboard shortcuts listed at the bottom of this page.
 
 ---
 
@@ -21,9 +21,10 @@ All GM tools can be opened from the **PF2e GM Utilities** button group on the le
 11. [Floating GM Sticky Notes (GM Only)](#11-floating-gm-sticky-notes-gm-only)
 12. [Combat Tracker Dock (Opt-In)](#12-combat-tracker-dock-opt-in)
 13. [Quick Shapes & Area Effects (GM Only)](#13-quick-shapes--area-effects-gm-only)
-14. [Performance Checker (GM Only, Opt-In)](#14-performance-checker-gm-only-opt-in)
-15. [Module Settings](#15-module-settings)
-16. [Default Keybindings](#16-default-keybindings)
+14. [AP Player's Guide Generator (GM Only)](#14-ap-players-guide-generator-gm-only)
+15. [Performance Profiler (GM Only, Opt-In)](#15-performance-profiler-gm-only-opt-in)
+16. [Module Settings](#16-module-settings)
+17. [Default Keybindings](#17-default-keybindings)
 
 ---
 
@@ -203,7 +204,18 @@ Open with `Shift + T`, the **GM Utilities** menu, or the Regions toolbar. Lets y
 
 ---
 
-## 14. Performance Checker (GM Only, Opt-In)
+## 14. AP Player's Guide Generator (GM Only)
+
+Open from the **Planning GM Utilities** toolbar menu (or the `PF2e Player's Guide Generator` macro). Scans your campaign or Adventure Path to help players build characters that fit the adventure without spoiling it.
+
+- **Pick What to Scan:** Select any combination of World Journals, Scenes (reads placed NPCs, hazards, and scene lighting), Actor Folders, or Adventure Compendium Packs. Enable **Scan linked creatures in Journals** to also inspect `@UUID[...]` creature links directly from chapter text.
+- **Spoiler-Free Analysis:** Aggregates skill check frequencies (`@Check[...]`), Lore skills, languages, common creature themes, haunt/trap balance, level range, helpful damage types/materials (from weaknesses and resistance bypasses), and build watch-outs (common immunities, frequent saving throws, dark environments).
+- **Curate Before Creating:** Toggle off any item that would spoil a late-campaign twist, click any skill's priority badge to adjust **Strong / Rec / Useful**, and add your own intro blurb or house rules (such as Free Archetype or starting town notes).
+- **Generate Journal:** Click **Generate Player's Guide Journal** to create a formatted Foundry Journal Entry. Leave **Share with Players immediately** unchecked to review it privately first, or check it to grant Observer permission right away.
+
+---
+
+## 15. Performance Profiler (GM Only, Opt-In)
 
 Disabled by default and strictly GM-only. Enable **Enable Performance Checker & Module Profiler** in Module Settings, then press `Shift + P` or click the gauge icon in the **GM Utilities** menu.
 
@@ -215,7 +227,7 @@ Disabled by default and strictly GM-only. Enable **Enable Performance Checker & 
 
 ---
 
-## 15. Module Settings
+## 16. Module Settings
 
 Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities** (GM-only):
 
@@ -251,7 +263,7 @@ Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities
 
 ---
 
-## 16. Default Keybindings
+## 17. Default Keybindings
 
 All shortcuts can be changed under **Configure Controls → PF2e Awesome GM Utilities**:
 

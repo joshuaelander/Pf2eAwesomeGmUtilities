@@ -28,9 +28,12 @@ import {
   STICKY_NOTES_MACRO_ICON,
   QUICK_SHAPES_MACRO_NAME,
   QUICK_SHAPES_MACRO_ICON,
+  PLAYERS_GUIDE_MACRO_NAME,
+  PLAYERS_GUIDE_MACRO_ICON,
   MACRO_FOLDER_NAME,
   MACRO_FOLDER_COLOR,
   GM_UTILITIES_MENU_ICON,
+  GM_PLANNING_MENU_ICON,
   DEFAULT_BANKS,
   DEFAULT_SESSION_SCENES,
   DEFAULT_RESOURCE_TRACKERS
@@ -79,6 +82,7 @@ import {
   isQuickShapesEnabled,
   handleQuickShapeRegionEvent
 } from "./tools/quick-shapes.js";
+import { PlayersGuideApp } from "./tools/players-guide.js";
 import { isUserGM, resolveHtmlRoot } from "./utils.js";
 
 let soundPadInstance = null;
@@ -92,6 +96,7 @@ let levelPlannerInstance = null;
 let gmScreenInstance = null;
 let fileBrowserInstance = null;
 let quickShapesInstance = null;
+let playersGuideInstance = null;
 
 function getSoundPad() {
   if (!soundPadInstance) {
@@ -214,6 +219,13 @@ function getQuickShapes() {
     quickShapesInstance = new QuickShapesApp();
   }
   return quickShapesInstance;
+}
+
+function getPlayersGuide() {
+  if (!playersGuideInstance) {
+    playersGuideInstance = new PlayersGuideApp();
+  }
+  return playersGuideInstance;
 }
 
 function rerenderOpenCharacterSheets() {
@@ -1050,7 +1062,7 @@ let syncingTokenLayer = false;
 const SCENE_CONTROL_TOOLS = {
   gmScreen: {
     name: "pf2e-gm-screen",
-    title: "PF2e Quick-Reference GM Screen",
+    title: "PF2e GM Screen",
     icon: "fa-solid fa-book-open-reader",
     visible: true,
     button: true,
@@ -1058,7 +1070,7 @@ const SCENE_CONTROL_TOOLS = {
   },
   soundPad: {
     name: "pf2e-sound-pad-open",
-    title: "PF2e Music Sound Pad",
+    title: "Sound Pad",
     icon: "fa-solid fa-compact-disc",
     visible: true,
     button: true,
@@ -1074,7 +1086,7 @@ const SCENE_CONTROL_TOOLS = {
   },
   resourceTracker: {
     name: "pf2e-resource-tracker-open",
-    title: "PF2e Resource Tracker",
+    title: "Resource Tracker",
     icon: "fa-solid fa-cubes-stacked",
     visible: true,
     button: true,
@@ -1082,7 +1094,7 @@ const SCENE_CONTROL_TOOLS = {
   },
   resourceWidget: {
     name: "pf2e-resource-widget-open",
-    title: "PF2e Trackers HUD",
+    title: "Trackers HUD",
     icon: "fa-solid fa-layer-group",
     visible: true,
     button: true,
@@ -1090,7 +1102,7 @@ const SCENE_CONTROL_TOOLS = {
   },
   placeParty: {
     name: "pf2e-place-party",
-    title: "Place Party on Scene",
+    title: "Place Party",
     icon: "fa-solid fa-users",
     visible: true,
     button: true,
@@ -1098,7 +1110,7 @@ const SCENE_CONTROL_TOOLS = {
   },
   placeSceneLink: {
     name: "pf2e-place-scene-link",
-    title: "Place Scene Link Pin",
+    title: "Place Scene Pin",
     icon: "fa-solid fa-location-dot",
     visible: true,
     button: true,
@@ -1112,9 +1124,17 @@ const SCENE_CONTROL_TOOLS = {
     button: true,
     onClick: () => getQuickShapes().toggle()
   },
+  playersGuide: {
+    name: "pf2e-players-guide",
+    title: "Player's Guide Generator",
+    icon: "fa-solid fa-book-bookmark",
+    visible: true,
+    button: true,
+    onClick: () => getPlayersGuide().toggle()
+  },
   journalStyler: {
     name: "pf2e-journal-styler",
-    title: "AP Journal Editor & Styler",
+    title: "AP Journal Editor",
     icon: "fa-solid fa-feather-pointed",
     visible: true,
     button: true,
@@ -1130,7 +1150,7 @@ const SCENE_CONTROL_TOOLS = {
   },
   fileBrowser: {
     name: "pf2e-file-browser",
-    title: "Quick File Browser & Uploader",
+    title: "Quick File Browser",
     icon: "fa-solid fa-folder-tree",
     visible: true,
     button: true,
@@ -1138,7 +1158,7 @@ const SCENE_CONTROL_TOOLS = {
   },
   characterChecker: {
     name: "pf2e-character-checker",
-    title: "PF2e Character Completeness Checker",
+    title: "PF2e Character Checker",
     icon: "fa-solid fa-clipboard-check",
     visible: true,
     button: true,
@@ -1146,7 +1166,7 @@ const SCENE_CONTROL_TOOLS = {
   },
   levelPlanner: {
     name: "pf2e-level-planner",
-    title: "PF2e Level 1-20 Build Planner",
+    title: "PF2e Level Planner",
     icon: "fa-solid fa-stairs",
     visible: true,
     button: true,
@@ -1154,7 +1174,7 @@ const SCENE_CONTROL_TOOLS = {
   },
   performanceMonitor: {
     name: "pf2e-performance-monitor",
-    title: "Performance Checker & Profiler",
+    title: "Performance Profiler",
     icon: "fa-solid fa-gauge-high",
     visible: true,
     button: true,
@@ -1223,55 +1243,98 @@ function registerSceneControls(controls) {
     }
   }
 
-  // Primary Utilities control group (Performance Checker is strictly GM-only; Level Planner is opt-in)
   const perfEnabled = isGM && performanceMonitor.isEnabled();
   const plannerEnabled = isLevelPlannerEnabled();
   const T = SCENE_CONTROL_TOOLS;
-  const activeTools = (isGM
-    ? [selectTokensTool, T.gmScreen, T.soundPad, T.sceneSwitcher, T.placeParty, ...(quickShapesEnabled ? [T.quickShapes] : []), T.placeSceneLink, T.journalStyler, T.stickyNotes, T.fileBrowser, T.resourceTracker, T.resourceWidget, T.characterChecker, ...(plannerEnabled ? [T.levelPlanner] : []), ...(perfEnabled ? [T.performanceMonitor] : [])]
-    : [selectTokensTool, T.resourceWidget, ...(plannerEnabled ? [T.levelPlanner] : [])]
-  ).map((tool, index) => ({ ...tool, order: index }));
 
-  const activeToolsObj = {};
-  for (const t of activeTools) {
-    activeToolsObj[t.name] = t;
-  }
-
-  const gmUtilitiesControls = {
-    name: "pf2e-gm-utilities",
-    title: isGM ? "PF2e GM Utilities" : "PF2e Trackers HUD",
-    icon: isGM ? GM_UTILITIES_MENU_ICON : "fa-solid fa-layer-group",
-    layer: tokenLayerName,
-    activeTool: "select",
-    visible: true,
-    onChange: (_event, active) => {
-      if (!active || syncingTokenLayer || !canvas?.ready || !canvas.tokens) return;
-      if (!canvas.tokens.active) {
-        syncingTokenLayer = true;
-        try {
-          canvas.tokens.activate();
-          if (ui.controls?.control?.name !== "pf2e-gm-utilities" && typeof ui.controls?.activate === "function") {
-            ui.controls.activate({ control: "pf2e-gm-utilities", tool: "select" });
-          }
-        } finally {
-          syncingTokenLayer = false;
-        }
-      }
-    },
-    onToolChange: () => {
-      canvas?.tokens?.setAllRenderFlags?.({ refreshState: true });
-    },
-    tools: Array.isArray(controls) ? activeTools : activeToolsObj
+  const registerGroup = (group) => {
+    if (Array.isArray(controls)) {
+      const existingIdx = controls.findIndex(c => c?.name === group.name);
+      if (existingIdx >= 0) controls[existingIdx] = group;
+      else controls.push(group);
+    } else if (controls instanceof Map || typeof controls?.set === "function") {
+      controls.set(group.name, group);
+    } else if (controls && typeof controls === "object") {
+      controls[group.name] = group;
+    }
   };
 
-  if (Array.isArray(controls)) {
-    const existingIdx = controls.findIndex(c => c?.name === "pf2e-gm-utilities");
-    if (existingIdx >= 0) controls[existingIdx] = gmUtilitiesControls;
-    else controls.push(gmUtilitiesControls);
-  } else if (controls instanceof Map || typeof controls?.set === "function") {
-    controls.set("pf2e-gm-utilities", gmUtilitiesControls);
-  } else if (controls && typeof controls === "object") {
-    controls["pf2e-gm-utilities"] = gmUtilitiesControls;
+  const buildControlGroup = (name, title, icon, toolsList) => {
+    const ordered = toolsList.map((tool, index) => ({ ...tool, order: index }));
+    const toolsObj = {};
+    for (const t of ordered) toolsObj[t.name] = t;
+    return {
+      name,
+      title,
+      icon,
+      layer: tokenLayerName,
+      activeTool: "select",
+      visible: true,
+      onChange: (_event, active) => {
+        if (!active || syncingTokenLayer || !canvas?.ready || !canvas.tokens) return;
+        if (!canvas.tokens.active) {
+          syncingTokenLayer = true;
+          try {
+            canvas.tokens.activate();
+            if (ui.controls?.control?.name !== name && typeof ui.controls?.activate === "function") {
+              ui.controls.activate({ control: name, tool: "select" });
+            }
+          } finally {
+            syncingTokenLayer = false;
+          }
+        }
+      },
+      onToolChange: () => {
+        canvas?.tokens?.setAllRenderFlags?.({ refreshState: true });
+      },
+      tools: Array.isArray(controls) ? ordered : toolsObj
+    };
+  };
+
+  // 1. Session GM Utilities (live at-the-table tools for GM; Trackers HUD + optional Level Planner for Players)
+  const sessionTools = isGM
+    ? [
+        selectTokensTool,
+        T.gmScreen,
+        T.soundPad,
+        T.sceneSwitcher,
+        T.placeParty,
+        ...(quickShapesEnabled ? [T.quickShapes] : []),
+        T.stickyNotes,
+        T.resourceTracker,
+        T.resourceWidget
+      ]
+    : [selectTokensTool, T.resourceWidget, ...(plannerEnabled ? [T.levelPlanner] : [])];
+
+  registerGroup(
+    buildControlGroup(
+      "pf2e-gm-utilities",
+      isGM ? "Session GM Utilities" : "PF2e Trackers HUD",
+      isGM ? GM_UTILITIES_MENU_ICON : "fa-solid fa-layer-group",
+      sessionTools
+    )
+  );
+
+  // 2. Planning GM Utilities (strictly GM-only prep, authoring, auditing & diagnostics)
+  if (isGM) {
+    const planningTools = [
+      selectTokensTool,
+      T.playersGuide,
+      T.placeSceneLink,
+      T.journalStyler,
+      T.fileBrowser,
+      T.characterChecker,
+      ...(plannerEnabled ? [T.levelPlanner] : []),
+      ...(perfEnabled ? [T.performanceMonitor] : [])
+    ];
+    registerGroup(
+      buildControlGroup(
+        "pf2e-gm-planning",
+        "Planning GM Utilities",
+        GM_PLANNING_MENU_ICON,
+        planningTools
+      )
+    );
   }
 }
 
@@ -1364,6 +1427,11 @@ const DESIRED_MACROS = [
     name: QUICK_SHAPES_MACRO_NAME,
     icon: QUICK_SHAPES_MACRO_ICON,
     command: `game.pf2eAwesomeGmUtilities.quickShapes.toggle();`
+  },
+  {
+    name: PLAYERS_GUIDE_MACRO_NAME,
+    icon: PLAYERS_GUIDE_MACRO_ICON,
+    command: `game.pf2eAwesomeGmUtilities.playersGuide.toggle();`
   }
 ];
 
@@ -1644,6 +1712,12 @@ Hooks.once("ready", async () => {
       placeOnToken: () => getQuickShapes().placeOnSelectedToken(),
       clear: () => getQuickShapes().clearSceneQuickShapes(),
       handleRegionEvent: (event, region, behavior) => handleQuickShapeRegionEvent(event, region, behavior)
+    };
+
+    game.pf2eAwesomeGmUtilities.playersGuide = {
+      get app() { return getPlayersGuide(); },
+      toggle: () => getPlayersGuide().toggle(),
+      render: (options = { force: true }) => getPlayersGuide().render(options)
     };
 
     game.pf2eAwesomeGmUtilities.performanceMonitor = {

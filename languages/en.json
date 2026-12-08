@@ -305,6 +305,9 @@
       "PlaceOnToken": "On Token",
       "ClearAll": "Clear All"
     },
+    "PlayersGuide": {
+      "Title": "AP Player's Guide Generator"
+    },
     "Settings": {
       "AutoStopOtherMusic": {
         "Name": "Auto-Stop Other Music Tracks",
