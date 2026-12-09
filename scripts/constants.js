@@ -50,6 +50,9 @@ export const RULE_BUILDER_MACRO_ICON = "icons/svg/upgrade.svg";
 export const MERCHANT_SHOP_MACRO_NAME = "PF2e Merchant Shop";
 export const MERCHANT_SHOP_MACRO_ICON = "icons/svg/coins.svg";
 
+export const PARTY_LOOT_MACRO_NAME = "PF2e Party Loot Generator";
+export const PARTY_LOOT_MACRO_ICON = "icons/svg/chest.svg";
+
 export const MACRO_FOLDER_NAME = "PF2e Awesome GM Utilities";
 export const MACRO_FOLDER_COLOR = "#7a0b0b";
 

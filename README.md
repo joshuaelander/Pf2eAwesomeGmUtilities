@@ -12,6 +12,7 @@ See [WIKI.md](WIKI.md) for usage guides, tips, and settings.
 - **Party Placement:** Click anywhere on a map to place the whole party in a neat grid formation.
 - **Quick Shapes (GM Only):** Quickly drop PF2e bursts, emanations, 90° cones, lines, and squares on the map, with optional area effects like darkness, difficult terrain, damage zones, poison clouds, and fog.
 - **Better PF2e Shop & Merchant UI:** Run PF2e Merchant actors with global or category discounts/markups, custom per-item prices, rollable varied market prices, buying & selling Crafting Formulas (PF2e Remaster Table 6-13), quick compendium stocking, and 1-click player storefronts.
+- **Party-Tailored Loot Generator (GM Only):** Scans your party PCs (top skills, missing item bonuses, spellcasting traditions, weapon/shield/armor style, crafting/alchemy, and darkvision—skipping fundamental runes) to suggest level-appropriate PF2e loot you can swap, budget-check, and drop into a Loot Chest or Merchant Shop.
 - **AP Player's Guide Generator (GM Only):** Scan your adventure's journals, scenes, actors, or compendiums to build a spoiler-free Player's Guide journal with recommended skills, languages, lore, and build watch-outs.
 - **Custom Item & Rule Element Builder (GM Only):** Visually build custom PF2e equipment, weapons, armor, consumables, effects, feats, and relics—or drag in any existing item to add automated rule elements without writing JSON by hand.
 - **Map Pins & Scene Links:** Drag scenes onto a world or regional map to create clickable pins that jump to other scenes.

@@ -314,6 +314,9 @@
     "MerchantShop": {
       "Title": "PF2e Merchant Shop"
     },
+    "PartyLoot": {
+      "Title": "Party-Tailored Loot Generator"
+    },
     "Settings": {
       "AutoStopOtherMusic": {
         "Name": "Auto-Stop Other Music Tracks",
@@ -442,6 +445,10 @@
       "EnableRuleBuilder": {
         "Name": "Enable Custom Item & Rule Element Builder",
         "Hint": "Enables the GM-only Custom Item & Rule Element Builder in the Planning GM Utilities menu. Turn OFF to hide its toolbar button and skip creating its macro."
+      },
+      "EnablePartyLoot": {
+        "Name": "Enable Party-Tailored Loot Generator",
+        "Hint": "Enables the GM-only Party-Tailored Loot Generator in the Planning GM Utilities menu to scan party PCs and recommend level-appropriate PF2e loot. Turn OFF to hide its toolbar button and skip creating its macro."
       }
     }
   }

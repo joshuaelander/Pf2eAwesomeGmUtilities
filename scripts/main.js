@@ -34,6 +34,8 @@ import {
   RULE_BUILDER_MACRO_ICON,
   MERCHANT_SHOP_MACRO_NAME,
   MERCHANT_SHOP_MACRO_ICON,
+  PARTY_LOOT_MACRO_NAME,
+  PARTY_LOOT_MACRO_ICON,
   MACRO_FOLDER_NAME,
   MACRO_FOLDER_COLOR,
   GM_UTILITIES_MENU_ICON,
@@ -95,12 +97,17 @@ import {
   RuleBuilderApp,
   RULE_BUILDER_ENABLE_SETTING,
   isRuleBuilderEnabled
-} from "./tools/rule-builder.js";
+} from "./items/rule-builder.js";
 import {
   MerchantShopApp,
   MERCHANT_SHOP_ENABLE_SETTING,
   isMerchantShopEnabled
-} from "./tools/merchant-shop.js";
+} from "./items/merchant-shop.js";
+import {
+  PartyLootApp,
+  PARTY_LOOT_ENABLE_SETTING,
+  isPartyLootEnabled
+} from "./items/party-loot.js";
 import { isUserGM, resolveHtmlRoot } from "./utils.js";
 
 let soundPadInstance = null;
@@ -116,6 +123,7 @@ let fileBrowserInstance = null;
 let quickShapesInstance = null;
 let playersGuideInstance = null;
 let ruleBuilderInstance = null;
+let partyLootInstance = null;
 
 function getSoundPad() {
   if (!soundPadInstance) {
@@ -256,6 +264,13 @@ function getRuleBuilder() {
 
 function getMerchantShop() {
   return MerchantShopApp.getInstance();
+}
+
+function getPartyLoot() {
+  if (!partyLootInstance) {
+    partyLootInstance = new PartyLootApp();
+  }
+  return partyLootInstance;
 }
 
 function rerenderOpenCharacterSheets() {
@@ -835,6 +850,28 @@ function registerSettings() {
     }
   });
 
+  // Party-Tailored Loot Generator (GM-Only Enable/Disable World Setting, Default ON; zero idle hooks)
+  game.settings.register(MODULE_ID, PARTY_LOOT_ENABLE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePartyLoot.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePartyLoot.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      if (!game.user?.isGM) return;
+      if (!enabled && partyLootInstance?.rendered) {
+        partyLootInstance.close();
+      }
+      ui.controls?.render?.({ reset: true });
+      ui.notifications?.info(
+        enabled
+          ? "Party-Tailored Loot Generator enabled!"
+          : "Party-Tailored Loot Generator disabled (toolbar button removed)."
+      );
+    }
+  });
+
   // Level 1-20 Build Planner & Guided Level-Up (Opt-In World Setting, Default OFF)
   game.settings.register(MODULE_ID, "enableLevelPlanner", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Name"),
@@ -943,6 +980,12 @@ function injectSettingsSectionHeaders(html) {
       title: "Custom Item & Rule Element Builder",
       gmOnly: true,
       keys: [RULE_BUILDER_ENABLE_SETTING]
+    },
+    {
+      id: "pf2e-gm-hdr-partyloot",
+      title: "Party-Tailored Loot Generator",
+      gmOnly: true,
+      keys: [PARTY_LOOT_ENABLE_SETTING]
     },
     {
       id: "pf2e-gm-hdr-macros",
@@ -1261,6 +1304,14 @@ const SCENE_CONTROL_TOOLS = {
     button: true,
     onClick: () => getMerchantShop().toggle()
   },
+  partyLoot: {
+    name: "pf2e-party-loot",
+    title: "Party Loot Generator",
+    icon: "fa-solid fa-gem",
+    visible: true,
+    button: true,
+    onClick: () => getPartyLoot().toggle()
+  },
   journalStyler: {
     name: "pf2e-journal-styler",
     title: "AP Journal Editor",
@@ -1361,6 +1412,7 @@ function registerSceneControls(controls) {
   const merchantShopEnabled = isMerchantShopEnabled();
   const playersGuideEnabled = isGM && isPlayersGuideEnabled();
   const ruleBuilderEnabled = isGM && isRuleBuilderEnabled();
+  const partyLootEnabled = isGM && isPartyLootEnabled();
   if (isGM) {
     const scenesControl = findControl("scenes");
     if (scenesControl) {
@@ -1457,6 +1509,7 @@ function registerSceneControls(controls) {
   if (isGM) {
     const planningTools = [
       selectTokensTool,
+      ...(partyLootEnabled ? [T.partyLoot] : []),
       ...(ruleBuilderEnabled ? [T.ruleBuilder] : []),
       ...(playersGuideEnabled ? [T.playersGuide] : []),
       T.placeSceneLink,
@@ -1581,6 +1634,11 @@ const DESIRED_MACROS = [
     name: MERCHANT_SHOP_MACRO_NAME,
     icon: MERCHANT_SHOP_MACRO_ICON,
     command: `game.pf2eAwesomeGmUtilities.merchantShop.toggle();`
+  },
+  {
+    name: PARTY_LOOT_MACRO_NAME,
+    icon: PARTY_LOOT_MACRO_ICON,
+    command: `game.pf2eAwesomeGmUtilities.partyLoot.toggle();`
   }
 ];
 
@@ -1626,6 +1684,7 @@ async function syncMacros() {
     if (desired.name === PLAYERS_GUIDE_MACRO_NAME && !isPlayersGuideEnabled()) continue;
     if (desired.name === RULE_BUILDER_MACRO_NAME && !isRuleBuilderEnabled()) continue;
     if (desired.name === MERCHANT_SHOP_MACRO_NAME && !isMerchantShopEnabled()) continue;
+    if (desired.name === PARTY_LOOT_MACRO_NAME && !isPartyLootEnabled()) continue;
     const existing = game.macros.find(m =>
       m.flags?.[MODULE_ID]?.isModuleMacro
         ? m.name === desired.name
@@ -1888,6 +1947,13 @@ Hooks.once("ready", async () => {
       toggle: () => getRuleBuilder().toggle(),
       render: (options = { force: true }) => getRuleBuilder().render(options),
       openForItem: (itemDoc) => getRuleBuilder().openForItem(itemDoc)
+    };
+
+    game.pf2eAwesomeGmUtilities.partyLoot = {
+      get app() { return getPartyLoot(); },
+      isEnabled: () => isPartyLootEnabled(),
+      toggle: () => getPartyLoot().toggle(),
+      render: (options = { force: true }) => getPartyLoot().render(options)
     };
 
     game.pf2eAwesomeGmUtilities.performanceMonitor = {

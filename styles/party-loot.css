@@ -1,0 +1,618 @@
+/* ============================================================================
+ * PF2e Awesome GM Utilities — Party-Tailored Loot Generator
+ * Strictly theme.css CSS tokens (Zero Raw Hex, Zero Green).
+ * ============================================================================ */
+
+.pf2e-loot-window .window-content {
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--pf2e-gm-bg-main);
+  color: var(--pf2e-gm-text-primary);
+}
+
+.ploot-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--pf2e-gm-bg-main);
+  color: var(--pf2e-gm-text-primary);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Top Setup Header                                                          */
+/* ------------------------------------------------------------------------- */
+
+.ploot-setup {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--pf2e-gm-hero-bg);
+  border-bottom: 1px solid var(--pf2e-gm-border-card);
+}
+
+.ploot-pc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ploot-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pf2e-gm-text-cream);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.ploot-label i {
+  color: var(--pf2e-gm-yellow);
+}
+
+.ploot-pc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ploot-pc-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+  height: auto !important;
+  min-height: 26px !important;
+  line-height: 1.2 !important;
+  padding: 3px 9px !important;
+  border-radius: 999px !important;
+  font-size: 0.77rem !important;
+  font-weight: 600 !important;
+  color: var(--pf2e-gm-text-subtle) !important;
+  background: var(--pf2e-gm-bg-inset) !important;
+  border: 1px solid var(--pf2e-gm-border-subtle) !important;
+  cursor: pointer;
+}
+
+.ploot-pc-chip.is-selected {
+  color: var(--pf2e-gm-cyan-tint-text) !important;
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.2) !important;
+  border-color: rgba(var(--pf2e-gm-cyan-rgb), 0.58) !important;
+}
+
+.ploot-pc-lvl {
+  font-size: 0.69rem;
+  color: var(--pf2e-gm-yellow-bright);
+  font-weight: 700;
+}
+
+.ploot-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.ploot-mini-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  color: var(--pf2e-gm-text-subtle);
+}
+
+.ploot-mini-field input,
+.ploot-mini-field select,
+.ploot-select-sm,
+.ploot-name-input,
+.ploot-target-select,
+.ploot-qty {
+  background: var(--pf2e-gm-bg-input) !important;
+  color: var(--pf2e-gm-text-primary) !important;
+  border: 1px solid var(--pf2e-gm-border-input) !important;
+  border-radius: 5px !important;
+  font-size: 0.8rem !important;
+  height: 28px !important;
+  padding: 2px 7px !important;
+}
+
+.ploot-mini-field input {
+  width: 52px;
+  text-align: center;
+}
+
+.ploot-muted {
+  font-size: 0.8rem;
+  color: var(--pf2e-gm-text-muted);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Buttons (Foundry v14 Safe Height Overrides)                               */
+/* ------------------------------------------------------------------------- */
+
+.ploot-btn,
+.ploot-icon-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  height: auto !important;
+  min-height: 28px !important;
+  line-height: 1.2 !important;
+  padding: 5px 11px !important;
+  border-radius: 5px !important;
+  font-size: 0.79rem !important;
+  font-weight: 600 !important;
+  color: var(--pf2e-gm-text-btn) !important;
+  background: var(--pf2e-gm-bg-btn) !important;
+  border: 1px solid var(--pf2e-gm-border-btn) !important;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ploot-btn:hover:not(:disabled),
+.ploot-icon-btn:hover:not(:disabled) {
+  color: var(--pf2e-gm-text-white) !important;
+  background: var(--pf2e-gm-bg-btn-hover) !important;
+  border-color: var(--pf2e-gm-border-bright) !important;
+}
+
+.ploot-btn:disabled {
+  opacity: 0.45 !important;
+  cursor: not-allowed;
+}
+
+.ploot-btn-sm {
+  min-height: 26px !important;
+  padding: 3px 9px !important;
+  font-size: 0.75rem !important;
+}
+
+.ploot-btn-ghost {
+  background: var(--pf2e-gm-bg-inset) !important;
+  border-color: var(--pf2e-gm-border-subtle) !important;
+  color: var(--pf2e-gm-text-subtle) !important;
+}
+
+.ploot-btn-cta {
+  background: var(--pf2e-gm-cta-bg) !important;
+  border-color: var(--pf2e-gm-cta-border) !important;
+  color: var(--pf2e-gm-text-white) !important;
+  box-shadow: var(--pf2e-gm-cta-shadow) !important;
+}
+
+.ploot-btn-cta:hover:not(:disabled) {
+  background: var(--pf2e-gm-cta-bg-hover) !important;
+  box-shadow: var(--pf2e-gm-cta-shadow-hover) !important;
+}
+
+.ploot-icon-btn {
+  width: 28px !important;
+  padding: 4px !important;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Scrollable Body                                                           */
+/* ------------------------------------------------------------------------- */
+
+.ploot-scroll-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 14px;
+}
+
+.ploot-scroll-body > * {
+  flex: 0 0 auto;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Budget Card (PF2e Table 10-9)                                             */
+/* ------------------------------------------------------------------------- */
+
+.ploot-budget-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 12px;
+  background: var(--pf2e-gm-strip-bg);
+  border: 1px solid var(--pf2e-gm-border-card);
+  border-radius: 7px;
+}
+
+.ploot-budget-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ploot-budget-left,
+.ploot-budget-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ploot-budget-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.78rem;
+  color: var(--pf2e-gm-text-secondary);
+}
+
+.ploot-budget-total {
+  color: var(--pf2e-gm-yellow-bright);
+}
+
+.ploot-budget-total.is-over {
+  color: var(--pf2e-gm-rose-soft);
+}
+
+.ploot-meter-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--pf2e-gm-bg-input);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  overflow: hidden;
+}
+
+.ploot-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--pf2e-gm-metric-bar-bg);
+  transition: width 0.2s ease;
+}
+
+.ploot-meter-fill.is-over {
+  background: var(--pf2e-gm-danger-btn-bg);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Per-PC Recommendation Cards                                               */
+/* ------------------------------------------------------------------------- */
+
+.ploot-pc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--pf2e-gm-bg-card);
+  border: 1px solid var(--pf2e-gm-border-card);
+  border-radius: 7px;
+}
+
+.ploot-pc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--pf2e-gm-border-subtle);
+}
+
+.ploot-pc-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ploot-pc-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid var(--pf2e-gm-border-btn);
+  background: var(--pf2e-gm-bg-input);
+  flex: 0 0 auto;
+}
+
+.ploot-pc-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ploot-pc-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  color: var(--pf2e-gm-text-white);
+}
+
+.ploot-pc-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ploot-tag {
+  font-size: 0.69rem;
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--pf2e-gm-text-subtle);
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+}
+
+/* Pick Rows */
+.ploot-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ploot-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.ploot-pick-row.is-checked {
+  background: var(--pf2e-gm-bg-elevated);
+  border-color: rgba(var(--pf2e-gm-cyan-rgb), 0.45);
+}
+
+.ploot-check-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 24px !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--pf2e-gm-text-muted) !important;
+  font-size: 1rem !important;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.ploot-pick-row.is-checked .ploot-check-btn {
+  color: var(--pf2e-gm-cyan-bright) !important;
+}
+
+.ploot-item-img {
+  width: 32px;
+  height: 32px;
+  border-radius: 5px;
+  object-fit: cover;
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  background: var(--pf2e-gm-bg-input);
+  flex: 0 0 auto;
+}
+
+.ploot-item-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ploot-item-name {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+  height: auto !important;
+  min-height: 0 !important;
+  line-height: 1.25 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--pf2e-gm-text-white) !important;
+  font-size: 0.84rem !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+
+.ploot-item-name:hover {
+  color: var(--pf2e-gm-yellow-bright) !important;
+  text-decoration: underline;
+}
+
+.ploot-item-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.ploot-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.69rem;
+  font-weight: 600;
+  color: var(--pf2e-gm-text-subtle);
+  background: var(--pf2e-gm-bg-card);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  text-transform: capitalize;
+}
+
+.ploot-kind-permanent {
+  color: var(--pf2e-gm-purple-soft);
+  border-color: rgba(var(--pf2e-gm-purple-rgb), 0.45);
+  background: rgba(var(--pf2e-gm-purple-rgb), 0.14);
+}
+
+.ploot-kind-consumable {
+  color: var(--pf2e-gm-cyan-soft);
+  border-color: rgba(var(--pf2e-gm-cyan-rgb), 0.45);
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.14);
+}
+
+.ploot-rarity-uncommon {
+  color: var(--pf2e-gm-yellow-bright);
+  border-color: rgba(var(--pf2e-gm-yellow-rgb), 0.52);
+  background: rgba(var(--pf2e-gm-yellow-rgb), 0.14);
+}
+
+.ploot-rarity-rare {
+  color: var(--pf2e-gm-cyan-tint-text);
+  border-color: rgba(var(--pf2e-gm-cyan-rgb), 0.55);
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.18);
+}
+
+.ploot-rarity-unique {
+  color: var(--pf2e-gm-purple-pale);
+  border-color: rgba(var(--pf2e-gm-purple-rgb), 0.58);
+  background: rgba(var(--pf2e-gm-purple-rgb), 0.22);
+}
+
+.ploot-reason-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--pf2e-gm-text-cream);
+  background: rgba(var(--pf2e-gm-yellow-rgb), 0.14);
+  border: 1px solid rgba(var(--pf2e-gm-yellow-rgb), 0.36);
+}
+
+.ploot-price {
+  flex: 0 0 auto;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--pf2e-gm-yellow-bright);
+  min-width: 68px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ploot-row-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ploot-qty {
+  width: 44px !important;
+  text-align: center;
+  padding: 2px 4px !important;
+}
+
+/* Empty States */
+.ploot-hero-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  margin: 24px 0;
+  padding: 36px 24px;
+  background: var(--pf2e-gm-bg-card);
+  border: 1px dashed var(--pf2e-gm-border-card);
+  border-radius: 8px;
+  color: var(--pf2e-gm-text-subtle);
+}
+
+.ploot-hero-empty i {
+  font-size: 2rem;
+  color: var(--pf2e-gm-yellow);
+}
+
+.ploot-hero-empty strong {
+  font-size: 1rem;
+  color: var(--pf2e-gm-text-cream);
+}
+
+.ploot-hero-empty p {
+  margin: 0;
+  max-width: 540px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.ploot-empty-inline {
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--pf2e-gm-bg-inset);
+  color: var(--pf2e-gm-text-muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Sticky Bottom Export Footer                                               */
+/* ------------------------------------------------------------------------- */
+
+.ploot-footer {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  background: var(--pf2e-gm-bg-sidebar);
+  border-top: 1px solid var(--pf2e-gm-border-card);
+}
+
+.ploot-dest-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+}
+
+.ploot-name-input {
+  min-width: 185px;
+  flex: 1 1 200px;
+  max-width: 280px;
+}
+
+.ploot-target-select {
+  min-width: 210px;
+  max-width: 300px;
+}
+
+.ploot-share-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--pf2e-gm-text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}

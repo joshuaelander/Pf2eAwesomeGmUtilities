@@ -22,11 +22,12 @@ All GM tools can be opened from the **Session GM Utilities** and **Planning GM U
 12. [Combat Tracker Dock (Opt-In)](#12-combat-tracker-dock-opt-in)
 13. [Quick Shapes & Area Effects (GM Only)](#13-quick-shapes--area-effects-gm-only)
 14. [Better PF2e Shop & Merchant UI](#14-better-pf2e-shop--merchant-ui)
-15. [AP Player's Guide Generator (GM Only)](#15-ap-players-guide-generator-gm-only)
-16. [Custom Item & Rule Element Builder (GM Only)](#16-custom-item--rule-element-builder-gm-only)
-17. [Performance Profiler (GM Only, Opt-In)](#17-performance-profiler-gm-only-opt-in)
-18. [Module Settings](#18-module-settings)
-19. [Default Keybindings](#19-default-keybindings)
+15. [Party-Tailored Loot Generator (GM Only)](#15-party-tailored-loot-generator-gm-only)
+16. [AP Player's Guide Generator (GM Only)](#16-ap-players-guide-generator-gm-only)
+17. [Custom Item & Rule Element Builder (GM Only)](#17-custom-item--rule-element-builder-gm-only)
+18. [Performance Profiler (GM Only, Opt-In)](#18-performance-profiler-gm-only-opt-in)
+19. [Module Settings](#19-module-settings)
+20. [Default Keybindings](#20-default-keybindings)
 
 ---
 
@@ -217,7 +218,18 @@ Open from the **Session GM Utilities** menu (**Merchant Shop**) or the `PF2e Mer
 
 ---
 
-## 15. AP Player's Guide Generator (GM Only)
+## 15. Party-Tailored Loot Generator (GM Only)
+
+Open from the **Planning GM Utilities** menu (**Party Loot Generator**) or the `PF2e Party Loot Generator` macro. Zero background hooks—only scans on demand when you click **Scan Party & Recommend**.
+
+- **Smart Per-PC Profiling:** Inspects each selected party PC's top skills (prioritizing skills that don't yet have an item bonus), spellcasting traditions (Arcane/Divine/Occult/Primal), weapon groups, armor/shield usage, crafting/alchemy, darkvision, and already-owned gear—automatically skipping fundamental runes so you get interesting loot.
+- **Curate & Reroll:** Every suggested item displays a short reason badge (e.g. `+1 Medicine (gap)`, `Arcane Staff`, `Weapon Property Rune`, `Shield Upgrade`, `Grants Darkvision`). Click any item name to inspect its sheet, uncheck items you don't want, adjust quantities, or click the dice button on any row (or **Reroll PC**) to swap in the next best match.
+- **PF2e Table 10-9 Treasure Budget Meter:** Compares your selected Permanent items, Consumables, and Bonus Coins against PF2e GM Core Table 10-9 (Encounter Hoard, Half-Level, or Full Level scaled to party size), with a 1-click **Fill to Budget** button for coins.
+- **Drop into Loot Chests or Merchant Shops:** Create a brand-new PF2e Loot actor (with optional Observer sharing) or append the selected loot directly into any existing Loot Chest or Merchant Shop actor.
+
+---
+
+## 16. AP Player's Guide Generator (GM Only)
 
 Open from the **Planning GM Utilities** toolbar menu (or the `PF2e Player's Guide Generator` macro). Scans your campaign or Adventure Path to help players build characters that fit the adventure without spoiling it.
 
@@ -228,7 +240,7 @@ Open from the **Planning GM Utilities** toolbar menu (or the `PF2e Player's Guid
 
 ---
 
-## 16. Custom Item & Rule Element Builder (GM Only)
+## 17. Custom Item & Rule Element Builder (GM Only)
 
 Open from the **Planning GM Utilities** menu (**Custom Item Builder**) or the `PF2e Custom Item & Rule Builder` macro. Lets you build homebrew PF2e items, relics, and rule elements visually without having to memorize JSON keys.
 
@@ -240,7 +252,7 @@ Open from the **Planning GM Utilities** menu (**Custom Item Builder**) or the `P
 
 ---
 
-## 17. Performance Profiler (GM Only, Opt-In)
+## 18. Performance Profiler (GM Only, Opt-In)
 
 Disabled by default and strictly GM-only. Enable **Enable Performance Checker & Module Profiler** in Module Settings, then press `Shift + P` or click the gauge icon in the **GM Utilities** menu.
 
@@ -252,7 +264,7 @@ Disabled by default and strictly GM-only. Enable **Enable Performance Checker & 
 
 ---
 
-## 18. Module Settings
+## 19. Module Settings
 
 Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities** (GM-only):
 
@@ -282,6 +294,7 @@ Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities
 | **Merchant Shop** | Enable Better PF2e Shop & Merchant UI | On | Enables the Merchant Shop window and player storefront; turn off to hide buttons and unregister all shop socket listeners. |
 | **Player's Guide** | Enable AP Player's Guide Generator | On | Enables the GM-only AP Player's Guide Generator in Planning GM Utilities; turn off to hide its toolbar button and skip its macro. |
 | **Custom Item Builder** | Enable Custom Item & Rule Element Builder | On | Enables the GM-only Custom Item & Rule Element Builder in Planning GM Utilities; turn off to hide its toolbar button and skip its macro. |
+| **Party Loot Generator** | Enable Party-Tailored Loot Generator | On | Enables the GM-only Party-Tailored Loot Generator in Planning GM Utilities; turn off to hide its toolbar button and skip its macro. |
 | **Macros & General** | Auto-Sync GM Utilities Macros | On | Automatically creates and updates macros in the `PF2e Awesome GM Utilities` folder. |
 | **Performance Checker** | Enable Performance Checker (GM Only) | Off | Enables the GM-only Performance Checker menu button and shortcut. |
 | **Performance Checker** | Stutter / Frame Spike Threshold (ms) | `100ms` | Minimum freeze duration before a frame spike is logged. |
@@ -291,7 +304,7 @@ Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities
 
 ---
 
-## 19. Default Keybindings
+## 20. Default Keybindings
 
 All shortcuts can be changed under **Configure Controls → PF2e Awesome GM Utilities**:
 
