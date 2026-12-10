@@ -53,9 +53,10 @@
     </div>
 
     {{!-- Journals --}}
-    <details class="pg-source-group" open>
+    <details class="pg-source-group" data-pg-section="journals" {{#if openSections.journals}}open{{/if}}>
       <summary class="pg-source-summary">
         <span class="pg-source-title">
+          <i class="fa-solid fa-chevron-down pg-source-caret"></i>
           <i class="fa-solid fa-book-open"></i>
           <span>World Journals</span>
           {{#if selectedJournalsCount}}<span class="pg-badge">{{selectedJournalsCount}}</span>{{/if}}
@@ -65,7 +66,7 @@
           <button type="button" class="pg-mini-btn" data-action="clearAllType" data-source-type="journal">None</button>
         </span>
       </summary>
-      <div class="pg-source-body">
+      <div class="pg-source-body" data-pg-scroll-key="journals">
         {{#if hasJournals}}
           {{#each journalGroups}}
           <div class="pg-folder-block">
@@ -98,9 +99,10 @@
     </details>
 
     {{!-- Scenes --}}
-    <details class="pg-source-group" open>
+    <details class="pg-source-group" data-pg-section="scenes" {{#if openSections.scenes}}open{{/if}}>
       <summary class="pg-source-summary">
         <span class="pg-source-title">
+          <i class="fa-solid fa-chevron-down pg-source-caret"></i>
           <i class="fa-solid fa-map"></i>
           <span>World Scenes (Placed Creatures, Hazards &amp; Lighting)</span>
           {{#if selectedScenesCount}}<span class="pg-badge">{{selectedScenesCount}}</span>{{/if}}
@@ -110,7 +112,7 @@
           <button type="button" class="pg-mini-btn" data-action="clearAllType" data-source-type="scene">None</button>
         </span>
       </summary>
-      <div class="pg-source-body">
+      <div class="pg-source-body" data-pg-scroll-key="scenes">
         {{#if hasScenes}}
           {{#each sceneGroups}}
           <div class="pg-folder-block">
@@ -143,9 +145,10 @@
     </details>
 
     {{!-- Actor Folders --}}
-    <details class="pg-source-group">
+    <details class="pg-source-group" data-pg-section="actors" {{#if openSections.actors}}open{{/if}}>
       <summary class="pg-source-summary">
         <span class="pg-source-title">
+          <i class="fa-solid fa-chevron-down pg-source-caret"></i>
           <i class="fa-solid fa-dragon"></i>
           <span>Actor Folders (NPCs &amp; Hazards)</span>
           {{#if selectedActorFoldersCount}}<span class="pg-badge">{{selectedActorFoldersCount}}</span>{{/if}}
@@ -155,7 +158,7 @@
           <button type="button" class="pg-mini-btn" data-action="clearAllType" data-source-type="actorFolder">None</button>
         </span>
       </summary>
-      <div class="pg-source-body">
+      <div class="pg-source-body" data-pg-scroll-key="actors">
         {{#if hasActorFolders}}
         <div class="pg-item-grid">
           {{#each actorFolders}}
@@ -172,9 +175,10 @@
     </details>
 
     {{!-- Compendium Packs --}}
-    <details class="pg-source-group">
+    <details class="pg-source-group" data-pg-section="packs" {{#if openSections.packs}}open{{/if}}>
       <summary class="pg-source-summary">
         <span class="pg-source-title">
+          <i class="fa-solid fa-chevron-down pg-source-caret"></i>
           <i class="fa-solid fa-box-archive"></i>
           <span>Adventure &amp; Module Compendiums</span>
           {{#if selectedPacksCount}}<span class="pg-badge">{{selectedPacksCount}}</span>{{/if}}
@@ -183,7 +187,7 @@
           <button type="button" class="pg-mini-btn" data-action="clearAllType" data-source-type="pack">Clear</button>
         </span>
       </summary>
-      <div class="pg-source-body">
+      <div class="pg-source-body" data-pg-scroll-key="packs">
         <label class="pg-opt-check pg-pack-toggle">
           <input type="checkbox" data-pg-opt="showAllCompendiums" {{#if showAllCompendiums}}checked{{/if}} />
           <span>Show core PF2e system packs too (not recommended unless needed)</span>

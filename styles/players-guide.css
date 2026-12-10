@@ -226,6 +226,19 @@
   color: var(--pf2e-gm-yellow);
 }
 
+.pg-source-title .pg-source-caret {
+  color: var(--pf2e-gm-text-subtle);
+  font-size: 0.72rem;
+  width: 12px;
+  text-align: center;
+  transform: rotate(-90deg);
+  transition: transform 0.15s ease;
+}
+
+.pg-source-group[open] .pg-source-title .pg-source-caret {
+  transform: rotate(0deg);
+}
+
 .pg-badge {
   padding: 1px 7px;
   border-radius: 999px;
@@ -267,7 +280,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 220px;
+  max-height: 280px;
   overflow-y: auto;
 }
 

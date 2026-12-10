@@ -835,7 +835,7 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
     },
     position: {
       width: 680,
-      height: 640
+      height: 700
     },
     actions: {
       switchTab: PlayersGuideApp._onSwitchTab,
@@ -851,7 +851,14 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static PARTS = {
     main: {
-      template: `modules/${MODULE_ID}/templates/players-guide.hbs`
+      template: `modules/${MODULE_ID}/templates/players-guide.hbs`,
+      scrollable: [
+        ".pg-scroll-body",
+        "[data-pg-scroll-key='journals']",
+        "[data-pg-scroll-key='scenes']",
+        "[data-pg-scroll-key='actors']",
+        "[data-pg-scroll-key='packs']"
+      ]
     }
   };
 
@@ -861,6 +868,8 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._isScanning = false;
     this._scanStatus = "";
     this._savedScrollTop = 0;
+    this._savedInnerScrolls = {};
+    this._openSections = { journals: true, scenes: true, actors: false, packs: false };
     this._selectedJournalIds = new Set();
     this._selectedSceneIds = new Set();
     this._selectedActorFolderIds = new Set();
@@ -892,8 +901,19 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   _preRender(context, options) {
-    const scrollEl = this.element?.querySelector?.(".pg-scroll-body");
-    if (scrollEl) this._savedScrollTop = scrollEl.scrollTop;
+    const root = this.element;
+    if (root) {
+      const scrollEl = root.querySelector(".pg-scroll-body");
+      if (scrollEl) this._savedScrollTop = scrollEl.scrollTop;
+      for (const el of root.querySelectorAll("[data-pg-scroll-key]")) {
+        const key = el.dataset.pgScrollKey;
+        if (key) this._savedInnerScrolls[key] = el.scrollTop;
+      }
+      for (const d of root.querySelectorAll("[data-pg-section]")) {
+        const key = d.dataset.pgSection;
+        if (key) this._openSections[key] = Boolean(d.open);
+      }
+    }
     return super._preRender?.(context, options);
   }
 
@@ -1023,6 +1043,7 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
       isScanning: this._isScanning,
       scanStatus: this._scanStatus,
       searchQuery: this._searchQuery,
+      openSections: { ...this._openSections },
       resolveJournalUuids: this._resolveJournalUuids,
       showAllCompendiums: this._showAllCompendiums,
       journalGroups,
@@ -1062,6 +1083,43 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const scrollEl = root.querySelector(".pg-scroll-body");
     if (scrollEl && this._savedScrollTop > 0) scrollEl.scrollTop = this._savedScrollTop;
+
+    // Restore inner section scroll positions so checking items never jumps back to top
+    for (const el of root.querySelectorAll("[data-pg-scroll-key]")) {
+      const key = el.dataset.pgScrollKey;
+      const saved = key ? this._savedInnerScrolls[key] : 0;
+      if (saved > 0) el.scrollTop = saved;
+    }
+
+    // Prevent All / None / Clear buttons inside <summary> from toggling <details> open/closed
+    for (const btn of root.querySelectorAll(".pg-summary-actions button")) {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+      });
+    }
+
+    // Track open/closed accordion state + auto-scroll newly expanded sections into view
+    for (const details of root.querySelectorAll("[data-pg-section]")) {
+      const key = details.dataset.pgSection;
+      if (!key) continue;
+      details.addEventListener("toggle", () => {
+        this._openSections[key] = Boolean(details.open);
+        if (details.open && scrollEl) {
+          requestAnimationFrame(() => {
+            const containerRect = scrollEl.getBoundingClientRect();
+            const detailsRect = details.getBoundingClientRect();
+            if (detailsRect.bottom > containerRect.bottom) {
+              const overflow = detailsRect.bottom - containerRect.bottom + 12;
+              const maxAdvance = Math.max(0, detailsRect.top - containerRect.top - 8);
+              scrollEl.scrollTo({
+                top: scrollEl.scrollTop + Math.min(overflow, maxAdvance),
+                behavior: "smooth"
+              });
+            }
+          });
+        }
+      });
+    }
 
     // Source search filter (preserve cursor focus across re-render)
     const searchEl = root.querySelector("[data-pg-search]");
@@ -1138,7 +1196,9 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
   }
 
-  static _onSelectAllType(_e, target) {
+  static _onSelectAllType(e, target) {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
     const type = target.dataset.sourceType;
     const set = this._getSourceSet(type);
     if (!set) return;
@@ -1158,7 +1218,9 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.render({ force: false });
   }
 
-  static _onClearAllType(_e, target) {
+  static _onClearAllType(e, target) {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
     const set = this._getSourceSet(target.dataset.sourceType);
     if (!set) return;
     set.clear();
