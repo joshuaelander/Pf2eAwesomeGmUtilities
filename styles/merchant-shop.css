@@ -48,21 +48,34 @@
 .shop-header {
   flex: 0 0 auto;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-wrap: nowrap;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   padding: 10px 12px;
   background: var(--pf2e-gm-hero-bg);
   border-bottom: 1px solid var(--pf2e-gm-border-card);
 }
 
-.shop-header-left,
-.shop-header-right {
+@media (max-width: 660px) {
+  .shop-header {
+    flex-wrap: wrap;
+  }
+}
+
+.shop-header-left {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
   min-width: 0;
+  flex: 1 1 auto;
+}
+
+.shop-header-right {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 0 0 auto;
 }
 
 .shop-avatar {
@@ -97,6 +110,14 @@
   gap: 6px;
 }
 
+.shop-buyer-subrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
 .shop-select,
 .shop-select-sm,
 .shop-search-input,
@@ -120,8 +141,9 @@
 }
 
 .shop-select-buyer {
-  min-width: 145px;
-  max-width: 195px;
+  width: 205px;
+  min-width: 165px;
+  max-width: 215px;
 }
 
 .shop-select-sm {
@@ -145,6 +167,21 @@
 .shop-muted-note {
   font-size: 0.82rem;
   color: var(--pf2e-gm-text-muted);
+}
+
+.shop-all-pcs-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.74rem;
+  color: var(--pf2e-gm-text-subtle);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.shop-all-pcs-check input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--pf2e-gm-cyan);
 }
 
 /* ------------------------------------------------------------------------- */

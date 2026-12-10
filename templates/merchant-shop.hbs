@@ -35,21 +35,37 @@
 
     <div class="shop-header-right">
       <div class="shop-picker-col">
-        <label class="shop-micro-label">Customer</label>
-        <div class="shop-picker-row">
-          {{#if hasBuyers}}
+        <label class="shop-micro-label">{{buyerLabel}}</label>
+        {{#if hasBuyers}}
+          <div class="shop-picker-row">
             <select class="shop-select shop-select-buyer" data-shop-select="buyer" aria-label="Select Buying Character">
               {{#each buyers}}
                 <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.name}}</option>
               {{/each}}
             </select>
+          </div>
+          <div class="shop-buyer-subrow">
             <span class="shop-purse-pill" title="Available coin purse on {{buyer.name}}">
               <i class="fa-solid fa-coins"></i> {{buyerCoinText}}
             </span>
-          {{else}}
+            {{#if hasOtherBuyers}}
+              <label class="shop-all-pcs-check" title="Include character actors outside the active party">
+                <input type="checkbox" data-shop-opt="showAllBuyers" {{#if showAllBuyers}}checked{{/if}} />
+                <span>All PCs (+{{otherBuyerCount}})</span>
+              </label>
+            {{/if}}
+          </div>
+        {{else}}
+          <div class="shop-picker-row">
             <span class="shop-muted-note">No Character Found</span>
-          {{/if}}
-        </div>
+            {{#if hasOtherBuyers}}
+              <label class="shop-all-pcs-check" title="Include character actors outside the active party">
+                <input type="checkbox" data-shop-opt="showAllBuyers" {{#if showAllBuyers}}checked{{/if}} />
+                <span>All PCs (+{{otherBuyerCount}})</span>
+              </label>
+            {{/if}}
+          </div>
+        {{/if}}
       </div>
     </div>
   </header>

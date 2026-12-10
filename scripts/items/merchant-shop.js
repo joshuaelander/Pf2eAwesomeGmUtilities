@@ -14,6 +14,7 @@
 
 import { MODULE_ID, SOCKET_EVENT } from "../constants.js";
 import { escapeHtml } from "../utils.js";
+import { collectCandidateActorsInfo } from "../character/character-checker-engine.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -735,6 +736,7 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
     _shopAppInstance = this;
     this._merchantId = null;
     this._buyerId = null;
+    this._showAllBuyers = false;
     this._tab = "buy"; // "buy" | "formulas" | "sell"
     this._category = "all";
     this._searchQuery = "";
@@ -819,7 +821,7 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (this._uiHooks.length > 0) return;
     const onRefresh = (doc) => {
       const id = doc?.id || doc?.parent?.id;
-      if (id === this._merchantId || id === this._buyerId) notifyShopRefresh();
+      if (id === this._merchantId || id === this._buyerId || doc?.type === "party") notifyShopRefresh();
     };
     this._uiHooks.push(
       ["updateActor", Hooks.on("updateActor", onRefresh)],
@@ -890,14 +892,6 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
     });
   }
 
-  _getBuyerActors() {
-    const isGM = Boolean(game.user?.isGM);
-    const pcs = (game.actors || []).filter(a =>
-      a.type === "character" && (isGM || a.isOwner)
-    );
-    return pcs.sort((a, b) => a.name.localeCompare(b.name));
-  }
-
   _resolveActiveActors() {
     const merchants = this._getMerchantActors();
     let merchant = this._merchantId ? game.actors?.get(this._merchantId) : null;
@@ -906,12 +900,17 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this._merchantId = merchant?.id || null;
     }
 
-    const buyers = this._getBuyerActors();
+    const buyerInfo = collectCandidateActorsInfo(this._showAllBuyers);
+    const buyers = buyerInfo.actors;
+    const inList = (id) => Boolean(id && buyers.some(b => b.id === id));
+
     // Auto-select controlled PC token if no explicit buyer chosen yet
-    if (!this._buyerId) {
+    if (!this._buyerId || !inList(this._buyerId)) {
       const ctrl = canvas?.tokens?.controlled?.find(t => t.actor?.type === "character" && (game.user?.isGM || t.actor.isOwner))?.actor;
       const assigned = game.user?.character?.type === "character" ? game.user.character : null;
-      this._buyerId = ctrl?.id || assigned?.id || buyers[0]?.id || null;
+      if (ctrl && inList(ctrl.id)) this._buyerId = ctrl.id;
+      else if (assigned && inList(assigned.id)) this._buyerId = assigned.id;
+      else this._buyerId = buyers[0]?.id || null;
     }
     let buyer = this._buyerId ? game.actors?.get(this._buyerId) : null;
     if (!buyer || buyer.type !== "character") {
@@ -919,7 +918,7 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this._buyerId = buyer?.id || null;
     }
 
-    return { merchants, merchant, buyers, buyer };
+    return { merchants, merchant, buyers, buyer, buyerInfo };
   }
 
   async _resolveFormulaMeta(uuid) {
@@ -945,7 +944,7 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _prepareContext(_options) {
     const isGM = Boolean(game.user?.isGM);
-    const { merchants, merchant, buyers, buyer } = this._resolveActiveActors();
+    const { merchants, merchant, buyers, buyer, buyerInfo } = this._resolveActiveActors();
     const cfg = merchant ? getShopConfig(merchant) : { ...DEFAULT_SHOP_CONFIG };
     const q = (this._searchQuery || "").trim().toLowerCase();
     const minLvlFilter = this._filterMinLvl !== "" && Number.isFinite(Number(this._filterMinLvl))
@@ -1183,6 +1182,12 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
       buyers: buyers.map(b => ({ id: b.id, name: b.name, selected: b.id === buyer?.id })),
       hasBuyers: buyers.length > 0,
       buyer,
+      buyerLabel: isGM
+        ? (this._showAllBuyers ? `Customer · All PCs (${buyerInfo.totalCount})` : `Customer · ${buyerInfo.partyLabel} (${buyerInfo.partyCount})`)
+        : "Customer",
+      showAllBuyers: this._showAllBuyers,
+      hasOtherBuyers: isGM && buyerInfo.hasOtherWorldPCs,
+      otherBuyerCount: buyerInfo.otherCount,
       buyerCoinText: formatCp(buyerCp),
       cfg,
       hasDiffConsumableSell: Number(cfg.sellConsumablePct) !== Number(cfg.sellItemPct),
@@ -1252,6 +1257,13 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (buyerSel) {
       buyerSel.addEventListener("change", () => {
         this._buyerId = buyerSel.value;
+        this.render({ force: false });
+      });
+    }
+    const showAllBuyersEl = root.querySelector("[data-shop-opt='showAllBuyers']");
+    if (showAllBuyersEl) {
+      showAllBuyersEl.addEventListener("change", () => {
+        this._showAllBuyers = Boolean(showAllBuyersEl.checked);
         this.render({ force: false });
       });
     }
