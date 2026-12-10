@@ -658,7 +658,7 @@ export class PartyLootApp extends HandlebarsApplicationMixin(ApplicationV2) {
     },
     position: {
       width: 860,
-      height: 690
+      height: 360
     },
     actions: {
       togglePc: PartyLootApp._onTogglePc,
@@ -1027,6 +1027,9 @@ export class PartyLootApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this._hasScanned = true;
       this._newLootName = `Level ${avgLvl} Party Hoard`;
       this._savedScrollTop = 0;
+      if (results.length > 0 && Number(this.position?.height || 0) < 640) {
+        this.setPosition({ height: 690 });
+      }
     } catch (err) {
       console.error("PF2e Awesome GM Utilities | Party Loot scan failed:", err);
       ui.notifications?.error("Failed to scan PF2e equipment compendium. Check console for details.");

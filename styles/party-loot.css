@@ -613,22 +613,23 @@
 
 /* Empty States */
 .ploot-hero-empty {
+  flex: 1 1 auto !important;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 10px;
-  margin: 24px 0;
-  padding: 36px 24px;
+  gap: 8px;
+  margin: 0;
+  padding: 18px 24px;
   background: var(--pf2e-gm-bg-card);
   border: 1px dashed var(--pf2e-gm-border-card);
   border-radius: 8px;
   color: var(--pf2e-gm-text-subtle);
 }
 
-.ploot-hero-empty i {
-  font-size: 2rem;
+.ploot-hero-empty > i {
+  font-size: 1.75rem;
   color: var(--pf2e-gm-yellow);
 }
 
