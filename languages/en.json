@@ -229,7 +229,7 @@
       "LinkHint": "If linked, double-clicking this map pin will open the Scene Transition menu to navigate or activate that scene."
     },
     "PerformanceMonitor": {
-      "Title": "Performance Checker & Module Profiler"
+      "Title": "Performance Profiler"
     },
     "CharacterChecker": {
       "Title": "PF2e Character Checker"
@@ -318,6 +318,46 @@
       "Title": "Party-Tailored Loot Generator"
     },
     "Settings": {
+      "EnableSoundPad": {
+        "Name": "Enable Sound Pad",
+        "Hint": "Enables the GM Sound Pad window, Playlists sidebar button, Shift+M shortcut, and Sound Pad macros. Turn OFF to hide them completely."
+      },
+      "EnableSceneSwitcher": {
+        "Name": "Enable Scene Switcher",
+        "Hint": "Enables the GM Scene Switcher window, Scenes sidebar button, Shift+S shortcut, and scene history tracking. Turn OFF to hide them completely."
+      },
+      "EnableResourceTracker": {
+        "Name": "Enable Resource Tracker & Trackers HUD",
+        "Hint": "Enables the Resource Tracker manager and floating Trackers HUD for GM and players (Shift+R / Shift+H). Turn OFF to hide both tools and their buttons."
+      },
+      "EnablePlaceParty": {
+        "Name": "Enable Place Party",
+        "Hint": "Enables the Place Party canvas formation tool in Session GM Utilities and its macro. Turn OFF to hide it."
+      },
+      "EnableSceneLinks": {
+        "Name": "Enable Scene Links & Map Pins",
+        "Hint": "Enables dragging scenes onto maps as clickable transition pins, the Place Scene Pin tool, and journal scene link menus. Turn OFF to disable all Scene Link hooks and buttons."
+      },
+      "EnableGmScreen": {
+        "Name": "Enable PF2e GM Screen",
+        "Hint": "Enables the quick-reference PF2e GM Screen (Shift+G), toolbar button, and macro. Turn OFF to hide them."
+      },
+      "EnableJournalEditor": {
+        "Name": "Enable AP Journal Editor",
+        "Hint": "Enables the AP Journal Editor toolbar button and the feather templates icon in Foundry's journal editor. Turn OFF to hide both."
+      },
+      "EnableFileBrowser": {
+        "Name": "Enable Quick File Browser",
+        "Hint": "Enables the GM Quick File Browser & Batch Uploader (Shift+F), toolbar button, and macro. Turn OFF to hide them."
+      },
+      "EnableStickyNotes": {
+        "Name": "Enable GM Sticky Note",
+        "Hint": "Enables floating GM Sticky Notes (Shift+N), toolbar button, and macro. Turn OFF to hide all sticky notes and buttons."
+      },
+      "EnableCharacterChecker": {
+        "Name": "Enable PF2e Character Checker",
+        "Hint": "Enables the PF2e Character Checker dashboard, inline character sheet build guides, and macro. Turn OFF to hide them completely (PF2e Level Planner can still be enabled separately)."
+      },
       "AutoStopOtherMusic": {
         "Name": "Auto-Stop Other Music Tracks",
         "Hint": "When triggering a music track (loop/toggle), automatically fade out other currently playing music tracks on the sound pad."
@@ -363,12 +403,12 @@
         "Hint": "When enabled, single-clicking a scene map pin transitions immediately rather than requiring a double-click."
       },
       "EnablePerformanceMonitor": {
-        "Name": "Enable Performance Checker & Module Profiler",
-        "Hint": "GM-only diagnostic tool. Enables the Performance Checker button in the GM Utilities menu to monitor FPS, JS heap memory, freezes (with LoAF script cause attribution), module errors, hook CPU timings, and PF2e world bloat. Default OFF (zero overhead when disabled; never runs on player clients)."
+        "Name": "Enable Performance Profiler",
+        "Hint": "GM-only diagnostic tool. Enables Performance Profiler in Planning GM Utilities (Shift+P) to monitor FPS, memory, stutters, module errors, hook timings, and PF2e world bloat. Default OFF (zero overhead when disabled; never runs on player clients)."
       },
       "PerfSpikeThresholdMs": {
         "Name": "Stutter / Frame Spike Threshold (ms)",
-        "Hint": "Minimum main-thread freeze or frame spike duration in milliseconds before the Performance Checker logs it as a stutter (default: 100 ms; severe threshold scales to 2x or at least 150 ms). Higher values reduce noise and diagnostic overhead."
+        "Hint": "Minimum main-thread freeze or frame spike duration in milliseconds before Performance Profiler logs it as a stutter (default: 100 ms). Higher values reduce noise and overhead."
       },
       "ShowCharacterSheetGuides": {
         "Name": "Show Character Sheet Completeness Guides",
@@ -387,7 +427,7 @@
         "Hint": "By default, sending a GM Sticky Note to a Journal archives it and immediately removes the sticky note from your screen. Enable this to keep the sticky note open after sending."
       },
       "EnableCombatDock": {
-        "Name": "Enable Lightweight Combat Tracker Dock",
+        "Name": "Enable Combat Tracker Dock",
         "Hint": "Displays a lightweight top-center PF2e combat portrait carousel during active encounters with pinned Prev/Next controls that never clip off-screen, token-accurate player HP/name visibility, and zero overhead when disabled or outside combat. Default OFF."
       },
       "CombatDockNearDeathTint": {
@@ -431,24 +471,24 @@
         "Hint": "Adds a brief GPU-composited slide transition when advancing or rewinding combat turns. Default OFF (zero animation overhead when disabled; also respects OS Reduced Motion)."
       },
       "EnableQuickShapes": {
-        "Name": "Enable Quick Shapes & Area Effects",
+        "Name": "Enable Quick Shapes",
         "Hint": "Enables the GM Quick Shapes tool for placing PF2e bursts, emanations, cones, lines, squares, and automated tactical areas. Turn OFF to hide its toolbar buttons and unregister all Quick Shapes hooks completely."
       },
       "EnableMerchantShop": {
-        "Name": "Enable Better PF2e Shop & Merchant UI",
-        "Hint": "Enables the PF2e Merchant Shop window with discounts, category and custom prices, varied market prices, buying and selling Crafting Formulas, and player storefronts. Turn OFF to hide its buttons and unregister all shop socket listeners."
+        "Name": "Enable Merchant Shop",
+        "Hint": "Enables the PF2e Merchant Shop window with discounts, category/trait/custom prices, varied market prices, buying and selling Crafting Formulas, and player storefronts. Turn OFF to hide its buttons and unregister all shop socket listeners."
       },
       "EnablePlayersGuide": {
-        "Name": "Enable AP Player's Guide Generator",
-        "Hint": "Enables the GM-only AP Player's Guide Generator in the Planning GM Utilities menu. Turn OFF to hide its toolbar button and skip creating its macro."
+        "Name": "Enable Player's Guide Generator",
+        "Hint": "Enables the GM-only AP Player's Guide Generator in Planning GM Utilities. Turn OFF to hide its toolbar button and skip creating its macro."
       },
       "EnableRuleBuilder": {
-        "Name": "Enable Custom Item & Rule Element Builder",
-        "Hint": "Enables the GM-only Custom Item & Rule Element Builder in the Planning GM Utilities menu. Turn OFF to hide its toolbar button and skip creating its macro."
+        "Name": "Enable Custom Item Builder",
+        "Hint": "Enables the GM-only Custom Item & Rule Element Builder in Planning GM Utilities. Turn OFF to hide its toolbar button and skip creating its macro."
       },
       "EnablePartyLoot": {
-        "Name": "Enable Party-Tailored Loot Generator",
-        "Hint": "Enables the GM-only Party-Tailored Loot Generator in the Planning GM Utilities menu to scan party PCs and recommend level-appropriate PF2e loot. Turn OFF to hide its toolbar button and skip creating its macro."
+        "Name": "Enable Party Loot Generator",
+        "Hint": "Enables the GM-only Party-Tailored Loot Generator in Planning GM Utilities to scan party PCs and recommend level-appropriate PF2e loot. Turn OFF to hide its toolbar button and skip creating its macro."
       }
     }
   }

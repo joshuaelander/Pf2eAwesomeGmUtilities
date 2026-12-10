@@ -53,7 +53,11 @@ import { PartyPlacement } from "./scenes/party-placement.js";
 import { SceneLinks } from "./scenes/scene-links.js";
 import { JournalEditor, JournalTemplateDialog } from "./tools/journal-editor.js";
 import { performanceMonitor, PerformanceMonitorApp, PerformanceHudApp } from "./tools/performance-monitor.js";
-import { CharacterCheckerApp, registerCharacterSheetCheckerIntegration } from "./character/character-checker-app.js";
+import {
+  CharacterCheckerApp,
+  isCharacterCheckerEnabled,
+  registerCharacterSheetCheckerIntegration
+} from "./character/character-checker-app.js";
 import { analyzeCharacter, createOrSyncAllSpellcastingEntries } from "./character/character-checker-engine.js";
 import { LevelPlannerApp, registerSheetLevelUpPrompt } from "./character/level-planner-app.js";
 import {
@@ -292,12 +296,40 @@ function rerenderOpenCharacterSheets() {
   }
 }
 
+function isFeatureEnabled(key, defaultVal = true) {
+  try {
+    return Boolean(game.settings?.get(MODULE_ID, key));
+  } catch {
+    return defaultVal;
+  }
+}
+
 /* ------------------------------------------------------------------------- */
 /* 1. SETTINGS REGISTRATION                                                  */
 /* ------------------------------------------------------------------------- */
 
 function registerSettings() {
   const isGM = isUserGM();
+
+  // ---- Sound Pad ----
+  game.settings.register(MODULE_ID, "enableSoundPad", {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableSoundPad.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableSoundPad.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      if (!game.user?.isGM) return;
+      if (!enabled) {
+        if (soundPadInstance?.rendered) soundPadInstance.close();
+        document.querySelectorAll(".pf2e-sound-pad-btn").forEach(el => el.remove());
+      } else {
+        ui.playlists?.render?.();
+      }
+      ui.controls?.render?.({ reset: true });
+    }
+  });
 
   // Soundboard Banks & Slots Data (World)
   game.settings.register(MODULE_ID, "soundboardData", {
@@ -371,6 +403,27 @@ function registerSettings() {
     }
   });
 
+  // ---- Scene Switcher ----
+  game.settings.register(MODULE_ID, "enableSceneSwitcher", {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableSceneSwitcher.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableSceneSwitcher.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      if (!game.user?.isGM) return;
+      if (!enabled) {
+        if (sceneSwitcherInstance?.rendered) sceneSwitcherInstance.close();
+        document.querySelectorAll(".pf2e-scene-switcher-btn").forEach(el => el.remove());
+      } else {
+        SceneSwitcherApp.initializeHistory();
+        ui.scenes?.render?.();
+      }
+      ui.controls?.render?.({ reset: true });
+    }
+  });
+
   // Scene Switcher Window Opacity (GM-only client preference)
   game.settings.register(MODULE_ID, "sceneSwitcherOpacity", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.SceneSwitcherOpacity.Name"),
@@ -398,6 +451,25 @@ function registerSettings() {
       if (sceneSwitcherInstance?.rendered) {
         sceneSwitcherInstance.render({ force: false });
       }
+    }
+  });
+
+  // ---- Resource Tracker & Trackers HUD ----
+  game.settings.register(MODULE_ID, "enableResourceTracker", {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableResourceTracker.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableResourceTracker.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      if (!enabled) {
+        if (resourceTrackerInstance?.rendered) resourceTrackerInstance.close();
+        if (resourceWidgetInstance?.rendered) resourceWidgetInstance.close({ userInitiated: false });
+      } else {
+        syncWidgetApp();
+      }
+      ui.controls?.render?.({ reset: true });
     }
   });
 
@@ -450,6 +522,35 @@ function registerSettings() {
     }
   });
 
+  // ---- Place Party ----
+  game.settings.register(MODULE_ID, "enablePlaceParty", {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePlaceParty.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePlaceParty.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      if (!game.user?.isGM) return;
+      ui.controls?.render?.({ reset: true });
+    }
+  });
+
+  // ---- Scene Links & Map Pins ----
+  game.settings.register(MODULE_ID, "enableSceneLinks", {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableSceneLinks.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableSceneLinks.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      if (!game.user?.isGM) return;
+      if (enabled) SceneLinks.initialize();
+      ui.controls?.render?.({ reset: true });
+    }
+  });
+
   // Scene Link Default Action
   game.settings.register(MODULE_ID, "sceneLinkDefaultAction", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.SceneLinkDefaultAction.Name"),
@@ -485,61 +586,19 @@ function registerSettings() {
     default: false
   });
 
-  // Auto-sync macros
-  game.settings.register(MODULE_ID, "autoSyncMacros", {
-    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.SoundPadHotbarMacro.Name"),
-    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.SoundPadHotbarMacro.Hint"),
+  // ---- PF2e GM Screen ----
+  game.settings.register(MODULE_ID, "enableGmScreen", {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableGmScreen.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableGmScreen.Hint"),
     scope: "world",
     config: true,
     type: Boolean,
-    default: true
-  });
-
-  // Performance Checker & Module Profiler Master Switch (GM-Only World Setting, Default OFF)
-  game.settings.register(MODULE_ID, "enablePerformanceMonitor", {
-    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePerformanceMonitor.Name"),
-    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePerformanceMonitor.Hint"),
-    scope: "world",
-    config: true,
-    type: Boolean,
-    default: false,
+    default: true,
     onChange: (enabled) => {
       if (!game.user?.isGM) return;
-      if (enabled) {
-        performanceMonitor.activate();
-        ui.notifications?.info("Performance Checker enabled (GM Only)! Open it from the GM Utilities menu (or press Shift+P). Reload once (F5) for full startup hook attribution.");
-      } else {
-        performanceMonitor.deactivate();
-        if (performanceMonitorInstance?.rendered) performanceMonitorInstance.close();
-        if (performanceHudInstance?.rendered) performanceHudInstance.close();
-        ui.notifications?.info("Performance Checker disabled (all background telemetry stopped).");
-      }
+      if (!enabled && gmScreenInstance?.rendered) gmScreenInstance.close();
       ui.controls?.render?.({ reset: true });
     }
-  });
-
-  // Performance Checker: Stutter / Frame Spike Threshold in ms (GM-Only World Setting)
-  game.settings.register(MODULE_ID, "perfSpikeThresholdMs", {
-    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.PerfSpikeThresholdMs.Name"),
-    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.PerfSpikeThresholdMs.Hint"),
-    scope: "world",
-    config: true,
-    type: Number,
-    range: { min: 50, max: 300, step: 25 },
-    default: 100,
-    onChange: (val) => {
-      if (!game.user?.isGM) return;
-      performanceMonitor.setSpikeThresholdMs(val);
-    }
-  });
-
-  // Compact Performance HUD Position (Client)
-  game.settings.register(MODULE_ID, "perfHudPosition", {
-    name: "Performance HUD Position",
-    scope: "client",
-    config: false,
-    type: Object,
-    default: { left: 110, top: 14 }
   });
 
   // PF2e GM Screen: Hidden Card IDs (Client preference, auto-saved from Customize drawer)
@@ -550,6 +609,35 @@ function registerSettings() {
     config: false,
     type: Array,
     default: []
+  });
+
+  // ---- AP Journal Editor ----
+  game.settings.register(MODULE_ID, "enableJournalEditor", {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableJournalEditor.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableJournalEditor.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      if (!game.user?.isGM) return;
+      ui.controls?.render?.({ reset: true });
+    }
+  });
+
+  // ---- Quick File Browser ----
+  game.settings.register(MODULE_ID, "enableFileBrowser", {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableFileBrowser.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableFileBrowser.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      if (!game.user?.isGM) return;
+      if (!enabled && fileBrowserInstance?.rendered) fileBrowserInstance.close();
+      ui.controls?.render?.({ reset: true });
+    }
   });
 
   // Quick File Browser: Saved Folder Bookmarks (World, GM-only, hidden from Settings UI)
@@ -576,32 +664,18 @@ function registerSettings() {
     default: { source: "data", target: null, bucket: "", viewMode: "list" }
   });
 
-  // Character Completeness Checker: Inline Character Sheet Guides
-  game.settings.register(MODULE_ID, "showCharacterSheetGuides", {
-    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.ShowCharacterSheetGuides.Name"),
-    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.ShowCharacterSheetGuides.Hint"),
+  // ---- GM Sticky Note ----
+  game.settings.register(MODULE_ID, "enableStickyNotes", {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableStickyNotes.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableStickyNotes.Hint"),
     scope: "world",
     config: true,
     type: Boolean,
     default: true,
-    onChange: () => {
-      rerenderOpenCharacterSheets();
-    }
-  });
-
-  // Character Completeness Checker: Allow Players to Auto-Add & Sync Spellcasting Entries
-  game.settings.register(MODULE_ID, "allowPlayerAutoSpellcasting", {
-    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.AllowPlayerAutoSpellcasting.Name"),
-    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.AllowPlayerAutoSpellcasting.Hint"),
-    scope: "world",
-    config: true,
-    type: Boolean,
-    default: true,
-    onChange: () => {
-      rerenderOpenCharacterSheets();
-      if (characterCheckerInstance?.rendered) {
-        characterCheckerInstance.render({ force: false });
-      }
+    onChange: (enabled) => {
+      if (!game.user?.isGM) return;
+      if (!enabled) stickyNotesManager.hideAllOpen();
+      ui.controls?.render?.({ reset: true });
     }
   });
 
@@ -629,7 +703,153 @@ function registerSettings() {
     default: false
   });
 
-  // Lightweight PF2e Combat Tracker Dock (Opt-In World Setting, Default OFF -> zero overhead when disabled)
+  // ---- Quick Shapes ----
+  game.settings.register(MODULE_ID, QUICK_SHAPES_ENABLE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableQuickShapes.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableQuickShapes.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      if (!game.user?.isGM) return;
+      QuickShapesApp.setEnabled(Boolean(enabled));
+      ui.controls?.render?.({ reset: true });
+    }
+  });
+
+  // ---- Merchant Shop ----
+  game.settings.register(MODULE_ID, MERCHANT_SHOP_ENABLE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableMerchantShop.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableMerchantShop.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      MerchantShopApp.setEnabled(Boolean(enabled));
+      ui.controls?.render?.({ reset: true });
+    }
+  });
+
+  // ---- Party Loot Generator ----
+  game.settings.register(MODULE_ID, PARTY_LOOT_ENABLE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePartyLoot.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePartyLoot.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      if (!game.user?.isGM) return;
+      if (!enabled && partyLootInstance?.rendered) {
+        partyLootInstance.close();
+      }
+      ui.controls?.render?.({ reset: true });
+    }
+  });
+
+  // ---- Player's Guide Generator ----
+  game.settings.register(MODULE_ID, PLAYERS_GUIDE_ENABLE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePlayersGuide.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePlayersGuide.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      if (!game.user?.isGM) return;
+      if (!enabled && playersGuideInstance?.rendered) {
+        playersGuideInstance.close();
+      }
+      ui.controls?.render?.({ reset: true });
+    }
+  });
+
+  // ---- Custom Item Builder ----
+  game.settings.register(MODULE_ID, RULE_BUILDER_ENABLE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableRuleBuilder.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableRuleBuilder.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      if (!game.user?.isGM) return;
+      if (!enabled && ruleBuilderInstance?.rendered) {
+        ruleBuilderInstance.close();
+      }
+      ui.controls?.render?.({ reset: true });
+    }
+  });
+
+  // ---- PF2e Character Checker ----
+  game.settings.register(MODULE_ID, "enableCharacterChecker", {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableCharacterChecker.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableCharacterChecker.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      if (!enabled && characterCheckerInstance?.rendered) {
+        characterCheckerInstance.close();
+      }
+      rerenderOpenCharacterSheets();
+      ui.controls?.render?.({ reset: true });
+    }
+  });
+
+  // PF2e Character Checker: Inline Character Sheet Guides
+  game.settings.register(MODULE_ID, "showCharacterSheetGuides", {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.ShowCharacterSheetGuides.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.ShowCharacterSheetGuides.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => {
+      rerenderOpenCharacterSheets();
+    }
+  });
+
+  // PF2e Character Checker: Allow Players to Auto-Add & Sync Spellcasting Entries
+  game.settings.register(MODULE_ID, "allowPlayerAutoSpellcasting", {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.AllowPlayerAutoSpellcasting.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.AllowPlayerAutoSpellcasting.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => {
+      rerenderOpenCharacterSheets();
+      if (characterCheckerInstance?.rendered) {
+        characterCheckerInstance.render({ force: false });
+      }
+    }
+  });
+
+  // ---- PF2e Level Planner (Opt-In, Default OFF) ----
+  game.settings.register(MODULE_ID, "enableLevelPlanner", {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: false,
+    onChange: (enabled) => {
+      if (!enabled && levelPlannerInstance?.rendered) {
+        levelPlannerInstance.close();
+      }
+      rerenderOpenCharacterSheets();
+      if (characterCheckerInstance?.rendered) {
+        characterCheckerInstance.render({ force: false });
+      }
+      ui.controls?.render?.({ reset: true });
+    }
+  });
+
+  // ---- Combat Tracker Dock (Opt-In, Default OFF) ----
   game.settings.register(MODULE_ID, COMBAT_DOCK_ENABLE_SETTING, {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableCombatDock.Name"),
     hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableCombatDock.Hint"),
@@ -639,17 +859,9 @@ function registerSettings() {
     default: false,
     onChange: (enabled) => {
       combatDockController.onSettingChanged(Boolean(enabled));
-      if (game.user?.isGM) {
-        ui.notifications?.info(
-          enabled
-            ? "Combat Tracker Dock enabled! It will appear top-center automatically whenever a combat encounter is active."
-            : "Combat Tracker Dock disabled (zero combat or actor hook overhead)."
-        );
-      }
     }
   });
 
-  // Combat Tracker Dock: Near-Death Red Tint (GM-Only World Setting, Default ON when dock enabled)
   game.settings.register(MODULE_ID, COMBAT_DOCK_NEAR_DEATH_SETTING, {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockNearDeathTint.Name"),
     hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockNearDeathTint.Hint"),
@@ -662,7 +874,6 @@ function registerSettings() {
     }
   });
 
-  // Combat Tracker Dock: Active Turn Portrait Size (GM-Only World Setting)
   game.settings.register(MODULE_ID, COMBAT_DOCK_ACTIVE_SCALE_SETTING, {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActiveScale.Name"),
     hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActiveScale.Hint"),
@@ -680,7 +891,6 @@ function registerSettings() {
     }
   });
 
-  // Combat Tracker Dock: Active Turn Position (Left vs Centered Carousel)
   game.settings.register(MODULE_ID, COMBAT_DOCK_ACTIVE_POS_SETTING, {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActivePosition.Name"),
     hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActivePosition.Hint"),
@@ -697,7 +907,6 @@ function registerSettings() {
     }
   });
 
-  // Combat Tracker Dock: Optional Active Turn Yellow Border Highlight (Default OFF -> clean TURN badge only)
   game.settings.register(MODULE_ID, COMBAT_DOCK_ACTIVE_BORDER_SETTING, {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActiveBorder.Name"),
     hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActiveBorder.Hint"),
@@ -710,7 +919,6 @@ function registerSettings() {
     }
   });
 
-  // Combat Tracker Dock: Card Image Source (Default Token -> fastest, zero extra texture downloads)
   game.settings.register(MODULE_ID, COMBAT_DOCK_IMAGE_SOURCE_SETTING, {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockImageSource.Name"),
     hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockImageSource.Hint"),
@@ -728,7 +936,6 @@ function registerSettings() {
     }
   });
 
-  // Combat Tracker Dock: Background Opacity (0% = see-through floating cards & buttons, 95% = classic dark bar)
   game.settings.register(MODULE_ID, COMBAT_DOCK_BG_OPACITY_SETTING, {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockBgOpacity.Name"),
     hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockBgOpacity.Hint"),
@@ -742,7 +949,6 @@ function registerSettings() {
     }
   });
 
-  // Combat Tracker Dock: Show Initiative Numbers on Cards (Default ON; unrolled d20 buttons & hover tooltips still show initiative)
   game.settings.register(MODULE_ID, COMBAT_DOCK_SHOW_INIT_SETTING, {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockShowInitiative.Name"),
     hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockShowInitiative.Hint"),
@@ -755,7 +961,6 @@ function registerSettings() {
     }
   });
 
-  // Combat Tracker Dock: Optional Lightweight Turn Slide Animation (Default OFF -> zero animation overhead when disabled)
   game.settings.register(MODULE_ID, COMBAT_DOCK_ANIMATE_SETTING, {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockTurnAnimation.Name"),
     hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockTurnAnimation.Hint"),
@@ -765,144 +970,63 @@ function registerSettings() {
     default: false
   });
 
-  // Quick Shapes & Area Effects (GM-Only Enable/Disable World Setting, Default ON; zero hooks when disabled)
-  game.settings.register(MODULE_ID, QUICK_SHAPES_ENABLE_SETTING, {
-    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableQuickShapes.Name"),
-    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableQuickShapes.Hint"),
-    scope: "world",
-    config: true,
-    type: Boolean,
-    default: true,
-    onChange: (enabled) => {
-      if (!game.user?.isGM) return;
-      QuickShapesApp.setEnabled(Boolean(enabled));
-      ui.controls?.render?.({ reset: true });
-      ui.notifications?.info(
-        enabled
-          ? "Quick Shapes & Area Effects enabled!"
-          : "Quick Shapes & Area Effects disabled (all hooks and toolbar buttons removed)."
-      );
-    }
-  });
-
-  // Better PF2e Shop & Merchant UI (Enable/Disable World Setting, Default ON; zero socket/hooks when disabled)
-  game.settings.register(MODULE_ID, MERCHANT_SHOP_ENABLE_SETTING, {
-    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableMerchantShop.Name"),
-    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableMerchantShop.Hint"),
-    scope: "world",
-    config: true,
-    type: Boolean,
-    default: true,
-    onChange: (enabled) => {
-      MerchantShopApp.setEnabled(Boolean(enabled));
-      ui.controls?.render?.({ reset: true });
-      if (game.user?.isGM) {
-        ui.notifications?.info(
-          enabled
-            ? "Better PF2e Shop & Merchant UI enabled!"
-            : "Better PF2e Shop & Merchant UI disabled (socket listener and toolbar buttons removed)."
-        );
-      }
-    }
-  });
-
-  // AP Player's Guide Generator (GM-Only Enable/Disable World Setting, Default ON)
-  game.settings.register(MODULE_ID, PLAYERS_GUIDE_ENABLE_SETTING, {
-    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePlayersGuide.Name"),
-    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePlayersGuide.Hint"),
-    scope: "world",
-    config: true,
-    type: Boolean,
-    default: true,
-    onChange: (enabled) => {
-      if (!game.user?.isGM) return;
-      if (!enabled && playersGuideInstance?.rendered) {
-        playersGuideInstance.close();
-      }
-      ui.controls?.render?.({ reset: true });
-      ui.notifications?.info(
-        enabled
-          ? "AP Player's Guide Generator enabled!"
-          : "AP Player's Guide Generator disabled (toolbar button removed)."
-      );
-    }
-  });
-
-  // Custom Item & Rule Element Builder (GM-Only Enable/Disable World Setting, Default ON)
-  game.settings.register(MODULE_ID, RULE_BUILDER_ENABLE_SETTING, {
-    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableRuleBuilder.Name"),
-    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableRuleBuilder.Hint"),
-    scope: "world",
-    config: true,
-    type: Boolean,
-    default: true,
-    onChange: (enabled) => {
-      if (!game.user?.isGM) return;
-      if (!enabled && ruleBuilderInstance?.rendered) {
-        ruleBuilderInstance.close();
-      }
-      ui.controls?.render?.({ reset: true });
-      ui.notifications?.info(
-        enabled
-          ? "Custom Item & Rule Element Builder enabled!"
-          : "Custom Item & Rule Element Builder disabled (toolbar button removed)."
-      );
-    }
-  });
-
-  // Party-Tailored Loot Generator (GM-Only Enable/Disable World Setting, Default ON; zero idle hooks)
-  game.settings.register(MODULE_ID, PARTY_LOOT_ENABLE_SETTING, {
-    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePartyLoot.Name"),
-    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePartyLoot.Hint"),
-    scope: "world",
-    config: true,
-    type: Boolean,
-    default: true,
-    onChange: (enabled) => {
-      if (!game.user?.isGM) return;
-      if (!enabled && partyLootInstance?.rendered) {
-        partyLootInstance.close();
-      }
-      ui.controls?.render?.({ reset: true });
-      ui.notifications?.info(
-        enabled
-          ? "Party-Tailored Loot Generator enabled!"
-          : "Party-Tailored Loot Generator disabled (toolbar button removed)."
-      );
-    }
-  });
-
-  // Level 1-20 Build Planner & Guided Level-Up (Opt-In World Setting, Default OFF)
-  game.settings.register(MODULE_ID, "enableLevelPlanner", {
-    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Name"),
-    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Hint"),
+  // ---- Performance Profiler (GM-Only Opt-In, Default OFF) ----
+  game.settings.register(MODULE_ID, "enablePerformanceMonitor", {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePerformanceMonitor.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePerformanceMonitor.Hint"),
     scope: "world",
     config: true,
     type: Boolean,
     default: false,
     onChange: (enabled) => {
-      if (!enabled && levelPlannerInstance?.rendered) {
-        levelPlannerInstance.close();
-      }
-      rerenderOpenCharacterSheets();
-      if (characterCheckerInstance?.rendered) {
-        characterCheckerInstance.render({ force: false });
+      if (!game.user?.isGM) return;
+      if (enabled) {
+        performanceMonitor.activate();
+      } else {
+        performanceMonitor.deactivate();
+        if (performanceMonitorInstance?.rendered) performanceMonitorInstance.close();
+        if (performanceHudInstance?.rendered) performanceHudInstance.close();
       }
       ui.controls?.render?.({ reset: true });
-      if (game.user?.isGM) {
-        ui.notifications?.info(
-          enabled
-            ? "PF2e Level Planner enabled! GMs and players can now plan future levels and apply guided level-ups from Character Sheets."
-            : "PF2e Level Planner disabled (zero sheet or menu overhead)."
-        );
-      }
     }
+  });
+
+  game.settings.register(MODULE_ID, "perfSpikeThresholdMs", {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.PerfSpikeThresholdMs.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.PerfSpikeThresholdMs.Hint"),
+    scope: "world",
+    config: true,
+    type: Number,
+    range: { min: 50, max: 300, step: 25 },
+    default: 100,
+    onChange: (val) => {
+      if (!game.user?.isGM) return;
+      performanceMonitor.setSpikeThresholdMs(val);
+    }
+  });
+
+  game.settings.register(MODULE_ID, "perfHudPosition", {
+    name: "Performance HUD Position",
+    scope: "client",
+    config: false,
+    type: Object,
+    default: { left: 110, top: 14 }
+  });
+
+  // ---- Macros & General ----
+  game.settings.register(MODULE_ID, "autoSyncMacros", {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.SoundPadHotbarMacro.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.SoundPadHotbarMacro.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true
   });
 }
 
 /**
  * Injects clean plain-text section headers (no icons) into the module's Configure Settings tab.
- * Works safely with both ApplicationV2 (HTMLElement) and legacy jQuery renderSettingsConfig hooks.
+ * Headers match the simplified utility names used in the Scene Controls toolbars.
  * @param {HTMLElement|jQuery} html
  */
 function injectSettingsSectionHeaders(html) {
@@ -913,33 +1037,99 @@ function injectSettingsSectionHeaders(html) {
   const sections = [
     {
       id: "pf2e-gm-hdr-soundpad",
-      title: "Music & SFX Sound Pad",
+      title: "Sound Pad",
       gmOnly: true,
-      keys: ["autoStopOtherMusic", "defaultFadeDuration", "soundPadDefaultVolume", "soundPadUseTrackVolume", "soundPadOpacity"]
+      keys: ["enableSoundPad", "autoStopOtherMusic", "defaultFadeDuration", "soundPadDefaultVolume", "soundPadUseTrackVolume", "soundPadOpacity"]
     },
     {
       id: "pf2e-gm-hdr-sceneswitcher",
       title: "Scene Switcher",
       gmOnly: true,
-      keys: ["sceneSwitcherOpacity"]
+      keys: ["enableSceneSwitcher", "sceneSwitcherOpacity"]
     },
     {
       id: "pf2e-gm-hdr-resourcetracker",
-      title: "Resource & Subsystem Tracker",
+      title: "Resource Tracker & Trackers HUD",
       gmOnly: true,
-      keys: ["resourceTrackerOpacity"]
+      keys: ["enableResourceTracker", "resourceTrackerOpacity"]
+    },
+    {
+      id: "pf2e-gm-hdr-placeparty",
+      title: "Place Party",
+      gmOnly: true,
+      keys: ["enablePlaceParty"]
     },
     {
       id: "pf2e-gm-hdr-scenelinks",
       title: "Scene Links & Map Pins",
       gmOnly: true,
-      keys: ["sceneLinkDefaultAction", "sceneLinkDefaultIcon", "sceneLinkSingleClick"]
+      keys: ["enableSceneLinks", "sceneLinkDefaultAction", "sceneLinkDefaultIcon", "sceneLinkSingleClick"]
+    },
+    {
+      id: "pf2e-gm-hdr-gmscreen",
+      title: "PF2e GM Screen",
+      gmOnly: true,
+      keys: ["enableGmScreen"]
+    },
+    {
+      id: "pf2e-gm-hdr-journaleditor",
+      title: "AP Journal Editor",
+      gmOnly: true,
+      keys: ["enableJournalEditor"]
+    },
+    {
+      id: "pf2e-gm-hdr-filebrowser",
+      title: "Quick File Browser",
+      gmOnly: true,
+      keys: ["enableFileBrowser"]
     },
     {
       id: "pf2e-gm-hdr-stickynotes",
-      title: "GM Sticky Notes",
+      title: "GM Sticky Note",
       gmOnly: true,
-      keys: [KEEP_AFTER_ARCHIVE_SETTING_KEY]
+      keys: ["enableStickyNotes", KEEP_AFTER_ARCHIVE_SETTING_KEY]
+    },
+    {
+      id: "pf2e-gm-hdr-quickshapes",
+      title: "Quick Shapes",
+      gmOnly: true,
+      keys: [QUICK_SHAPES_ENABLE_SETTING]
+    },
+    {
+      id: "pf2e-gm-hdr-merchantshop",
+      title: "Merchant Shop",
+      gmOnly: true,
+      keys: [MERCHANT_SHOP_ENABLE_SETTING]
+    },
+    {
+      id: "pf2e-gm-hdr-partyloot",
+      title: "Party Loot Generator",
+      gmOnly: true,
+      keys: [PARTY_LOOT_ENABLE_SETTING]
+    },
+    {
+      id: "pf2e-gm-hdr-playersguide",
+      title: "Player's Guide Generator",
+      gmOnly: true,
+      keys: [PLAYERS_GUIDE_ENABLE_SETTING]
+    },
+    {
+      id: "pf2e-gm-hdr-rulebuilder",
+      title: "Custom Item Builder",
+      gmOnly: true,
+      keys: [RULE_BUILDER_ENABLE_SETTING]
+    },
+    {
+      id: "pf2e-gm-hdr-characterchecker",
+      title: "PF2e Character Checker",
+      gmOnly: true,
+      keys: ["enableCharacterChecker", "showCharacterSheetGuides", "allowPlayerAutoSpellcasting"]
+    },
+    {
+      id: "pf2e-gm-hdr-levelplanner",
+      title: "PF2e Level Planner",
+      gmOnly: true,
+      keys: ["enableLevelPlanner"]
     },
     {
       id: "pf2e-gm-hdr-combatdock",
@@ -947,69 +1137,27 @@ function injectSettingsSectionHeaders(html) {
       gmOnly: true,
       keys: [
         COMBAT_DOCK_ENABLE_SETTING,
-        COMBAT_DOCK_IMAGE_SOURCE_SETTING,
-        COMBAT_DOCK_BG_OPACITY_SETTING,
-        COMBAT_DOCK_SHOW_INIT_SETTING,
-        COMBAT_DOCK_ANIMATE_SETTING,
+        COMBAT_DOCK_NEAR_DEATH_SETTING,
         COMBAT_DOCK_ACTIVE_SCALE_SETTING,
         COMBAT_DOCK_ACTIVE_POS_SETTING,
         COMBAT_DOCK_ACTIVE_BORDER_SETTING,
-        COMBAT_DOCK_NEAR_DEATH_SETTING
+        COMBAT_DOCK_IMAGE_SOURCE_SETTING,
+        COMBAT_DOCK_BG_OPACITY_SETTING,
+        COMBAT_DOCK_SHOW_INIT_SETTING,
+        COMBAT_DOCK_ANIMATE_SETTING
       ]
     },
     {
-      id: "pf2e-gm-hdr-quickshapes",
-      title: "Quick Shapes & Area Effects",
+      id: "pf2e-gm-hdr-performance",
+      title: "Performance Profiler",
       gmOnly: true,
-      keys: [QUICK_SHAPES_ENABLE_SETTING]
-    },
-    {
-      id: "pf2e-gm-hdr-merchantshop",
-      title: "Better PF2e Shop & Merchant UI",
-      gmOnly: true,
-      keys: [MERCHANT_SHOP_ENABLE_SETTING]
-    },
-    {
-      id: "pf2e-gm-hdr-playersguide",
-      title: "AP Player's Guide Generator",
-      gmOnly: true,
-      keys: [PLAYERS_GUIDE_ENABLE_SETTING]
-    },
-    {
-      id: "pf2e-gm-hdr-rulebuilder",
-      title: "Custom Item & Rule Element Builder",
-      gmOnly: true,
-      keys: [RULE_BUILDER_ENABLE_SETTING]
-    },
-    {
-      id: "pf2e-gm-hdr-partyloot",
-      title: "Party-Tailored Loot Generator",
-      gmOnly: true,
-      keys: [PARTY_LOOT_ENABLE_SETTING]
+      keys: ["enablePerformanceMonitor", "perfSpikeThresholdMs"]
     },
     {
       id: "pf2e-gm-hdr-macros",
       title: "Macros & General",
       gmOnly: true,
       keys: ["autoSyncMacros"]
-    },
-    {
-      id: "pf2e-gm-hdr-performance",
-      title: "Performance Checker",
-      gmOnly: true,
-      keys: ["enablePerformanceMonitor", "perfSpikeThresholdMs"]
-    },
-    {
-      id: "pf2e-gm-hdr-characterchecker",
-      title: "PF2e Character Checker",
-      gmOnly: true,
-      keys: ["showCharacterSheetGuides", "allowPlayerAutoSpellcasting"]
-    },
-    {
-      id: "pf2e-gm-hdr-levelplanner",
-      title: "PF2e Level Planner",
-      gmOnly: true,
-      keys: ["enableLevelPlanner"]
     }
   ];
 
@@ -1040,13 +1188,13 @@ function injectSettingsSectionHeaders(html) {
 
 function registerKeybindings() {
   game.keybindings.register(MODULE_ID, "toggleSoundPad", {
-    name: "Toggle Music Sound Pad",
+    name: "Toggle Sound Pad",
     hint: "Quickly open or close the Sound Pad window.",
     editable: [
       { key: "KeyM", modifiers: ["Shift"] }
     ],
     onDown: () => {
-      if (!game.user?.isGM) return false;
+      if (!game.user?.isGM || !isFeatureEnabled("enableSoundPad")) return false;
       getSoundPad().toggle();
       return true;
     },
@@ -1061,7 +1209,7 @@ function registerKeybindings() {
       { key: "KeyS", modifiers: ["Shift"] }
     ],
     onDown: () => {
-      if (!game.user?.isGM) return false;
+      if (!game.user?.isGM || !isFeatureEnabled("enableSceneSwitcher")) return false;
       const switcher = getSceneSwitcher();
       switcher.toggle();
       return true;
@@ -1072,12 +1220,12 @@ function registerKeybindings() {
 
   game.keybindings.register(MODULE_ID, "toggleResourceTracker", {
     name: "Toggle Resource Tracker",
-    hint: "Quickly open or close the Resource & Subsystem Tracker window.",
+    hint: "Quickly open or close the Resource Tracker window.",
     editable: [
       { key: "KeyR", modifiers: ["Shift"] }
     ],
     onDown: () => {
-      if (!game.user?.isGM) return false;
+      if (!game.user?.isGM || !isFeatureEnabled("enableResourceTracker")) return false;
       const tracker = getResourceTracker();
       tracker.toggle();
       return true;
@@ -1087,12 +1235,13 @@ function registerKeybindings() {
   });
 
   game.keybindings.register(MODULE_ID, "toggleResourceWidget", {
-    name: "Toggle Trackers HUD Widget",
-    hint: "Quickly show or hide the floating Resource & Subsystem HUD.",
+    name: "Toggle Trackers HUD",
+    hint: "Quickly show or hide the floating Trackers HUD.",
     editable: [
       { key: "KeyH", modifiers: ["Shift"] }
     ],
     onDown: () => {
+      if (!isFeatureEnabled("enableResourceTracker")) return false;
       const widget = getResourceWidget();
       widget.toggle();
       return true;
@@ -1102,8 +1251,8 @@ function registerKeybindings() {
   });
 
   game.keybindings.register(MODULE_ID, "togglePerformanceMonitor", {
-    name: "Toggle Performance Checker",
-    hint: "Open or close the GM Performance Checker & Module Profiler (requires the Performance Checker setting to be enabled).",
+    name: "Toggle Performance Profiler",
+    hint: "Open or close Performance Profiler (requires Performance Profiler to be enabled in settings).",
     editable: [
       { key: "KeyP", modifiers: ["Shift"] }
     ],
@@ -1118,12 +1267,12 @@ function registerKeybindings() {
 
   game.keybindings.register(MODULE_ID, "toggleGmScreen", {
     name: "Toggle PF2e GM Screen",
-    hint: "Quickly open, focus, or close the Instant-Access PF2e Quick-Reference GM Screen.",
+    hint: "Quickly open, focus, or close the PF2e GM Screen.",
     editable: [
       { key: "KeyG", modifiers: ["Shift"] }
     ],
     onDown: () => {
-      if (!game.user?.isGM) return false;
+      if (!game.user?.isGM || !isFeatureEnabled("enableGmScreen")) return false;
       getGmScreen().toggle();
       return true;
     },
@@ -1133,12 +1282,12 @@ function registerKeybindings() {
 
   game.keybindings.register(MODULE_ID, "toggleFileBrowser", {
     name: "Toggle Quick File Browser",
-    hint: "Quickly open or close the GM Quick File Browser & Batch Uploader.",
+    hint: "Quickly open or close Quick File Browser.",
     editable: [
       { key: "KeyF", modifiers: ["Shift"] }
     ],
     onDown: () => {
-      if (!game.user?.isGM) return false;
+      if (!game.user?.isGM || !isFeatureEnabled("enableFileBrowser")) return false;
       getFileBrowser().toggle();
       return true;
     },
@@ -1153,7 +1302,7 @@ function registerKeybindings() {
       { key: "KeyN", modifiers: ["Shift"] }
     ],
     onDown: () => {
-      if (!game.user?.isGM) return false;
+      if (!game.user?.isGM || !isFeatureEnabled("enableStickyNotes")) return false;
       stickyNotesManager.createNote();
       return true;
     },
@@ -1163,7 +1312,7 @@ function registerKeybindings() {
 
   game.keybindings.register(MODULE_ID, "toggleQuickShapes", {
     name: "Toggle Quick Shapes",
-    hint: "Quickly open or close the Quick Shapes & Area Effects tool.",
+    hint: "Quickly open or close Quick Shapes.",
     editable: [
       { key: "KeyT", modifiers: ["Shift"] }
     ],
@@ -1190,6 +1339,10 @@ function countVisibleTrackers(isGM) {
  * Automatically synchronizes the floating HUD widget across GM and connected players.
  */
 function syncWidgetApp() {
+  if (!isFeatureEnabled("enableResourceTracker")) {
+    if (resourceWidgetInstance?.rendered) resourceWidgetInstance.close({ userInitiated: false });
+    return;
+  }
   const isGM = Boolean(game.user?.isGM);
   const visibleCount = countVisibleTrackers(isGM);
 
@@ -1407,17 +1560,30 @@ function registerSceneControls(controls) {
     visible: true
   };
 
-  // GM-only tools added to Foundry built-in control groups
+  // Feature enable flags
+  const soundPadEnabled = isGM && isFeatureEnabled("enableSoundPad");
+  const sceneSwitcherEnabled = isGM && isFeatureEnabled("enableSceneSwitcher");
+  const resourceTrackerEnabled = isFeatureEnabled("enableResourceTracker");
+  const placePartyEnabled = isGM && isFeatureEnabled("enablePlaceParty");
+  const sceneLinksEnabled = isGM && isFeatureEnabled("enableSceneLinks");
+  const gmScreenEnabled = isGM && isFeatureEnabled("enableGmScreen");
+  const journalEditorEnabled = isGM && isFeatureEnabled("enableJournalEditor");
+  const fileBrowserEnabled = isGM && isFeatureEnabled("enableFileBrowser");
+  const stickyNotesEnabled = isGM && isFeatureEnabled("enableStickyNotes");
+  const characterCheckerEnabled = isGM && isCharacterCheckerEnabled();
   const quickShapesEnabled = isGM && isQuickShapesEnabled();
   const merchantShopEnabled = isMerchantShopEnabled();
   const playersGuideEnabled = isGM && isPlayersGuideEnabled();
   const ruleBuilderEnabled = isGM && isRuleBuilderEnabled();
   const partyLootEnabled = isGM && isPartyLootEnabled();
+  const perfEnabled = isGM && performanceMonitor.isEnabled();
+  const plannerEnabled = isLevelPlannerEnabled();
+
   if (isGM) {
     const scenesControl = findControl("scenes");
     if (scenesControl) {
-      insertTool(scenesControl, SCENE_CONTROL_TOOLS.sceneSwitcher);
-      insertTool(scenesControl, SCENE_CONTROL_TOOLS.placeSceneLink);
+      if (sceneSwitcherEnabled) insertTool(scenesControl, SCENE_CONTROL_TOOLS.sceneSwitcher);
+      if (sceneLinksEnabled) insertTool(scenesControl, SCENE_CONTROL_TOOLS.placeSceneLink);
     }
     if (quickShapesEnabled) {
       const regionsControl = findControl("regions") || findControl("region");
@@ -1427,8 +1593,6 @@ function registerSceneControls(controls) {
     }
   }
 
-  const perfEnabled = isGM && performanceMonitor.isEnabled();
-  const plannerEnabled = isLevelPlannerEnabled();
   const T = SCENE_CONTROL_TOOLS;
 
   const registerGroup = (group) => {
@@ -1475,58 +1639,58 @@ function registerSceneControls(controls) {
     };
   };
 
-  // 1. Session GM Utilities (live at-the-table tools for GM; Trackers HUD + enabled Player tools for Players)
-  const sessionTools = isGM
+  // 1. Session GM Utilities (live at-the-table tools for GM; Player Utilities for Players)
+  const sessionUtilityTools = isGM
     ? [
-        selectTokensTool,
-        T.gmScreen,
-        T.soundPad,
-        T.sceneSwitcher,
-        T.placeParty,
+        ...(gmScreenEnabled ? [T.gmScreen] : []),
+        ...(soundPadEnabled ? [T.soundPad] : []),
+        ...(sceneSwitcherEnabled ? [T.sceneSwitcher] : []),
+        ...(placePartyEnabled ? [T.placeParty] : []),
         ...(quickShapesEnabled ? [T.quickShapes] : []),
         ...(merchantShopEnabled ? [T.merchantShop] : []),
-        T.stickyNotes,
-        T.resourceTracker,
-        T.resourceWidget
+        ...(stickyNotesEnabled ? [T.stickyNotes] : []),
+        ...(resourceTrackerEnabled ? [T.resourceTracker, T.resourceWidget] : [])
       ]
     : [
-        selectTokensTool,
-        T.resourceWidget,
+        ...(resourceTrackerEnabled ? [T.resourceWidget] : []),
         ...(merchantShopEnabled ? [T.merchantShop] : []),
         ...(plannerEnabled ? [T.levelPlanner] : [])
       ];
 
-  registerGroup(
-    buildControlGroup(
-      "pf2e-gm-utilities",
-      isGM ? "Session GM Utilities" : "Player Utilities",
-      GM_UTILITIES_MENU_ICON,
-      sessionTools
-    )
-  );
+  if (sessionUtilityTools.length > 0) {
+    registerGroup(
+      buildControlGroup(
+        "pf2e-gm-utilities",
+        isGM ? "Session GM Utilities" : "Player Utilities",
+        GM_UTILITIES_MENU_ICON,
+        [selectTokensTool, ...sessionUtilityTools]
+      )
+    );
+  }
 
   // 2. Planning GM Utilities (strictly GM-only prep, authoring, auditing & diagnostics)
   if (isGM) {
-    const planningTools = [
-      selectTokensTool,
+    const planningUtilityTools = [
       ...(partyLootEnabled ? [T.partyLoot] : []),
       ...(ruleBuilderEnabled ? [T.ruleBuilder] : []),
       ...(playersGuideEnabled ? [T.playersGuide] : []),
-      T.placeSceneLink,
-      T.journalStyler,
-      T.fileBrowser,
-      T.characterChecker,
+      ...(sceneLinksEnabled ? [T.placeSceneLink] : []),
+      ...(journalEditorEnabled ? [T.journalStyler] : []),
+      ...(fileBrowserEnabled ? [T.fileBrowser] : []),
+      ...(characterCheckerEnabled ? [T.characterChecker] : []),
       ...(plannerEnabled ? [T.levelPlanner] : []),
       ...(perfEnabled ? [T.performanceMonitor] : [])
     ];
-    registerGroup(
-      buildControlGroup(
-        "pf2e-gm-planning",
-        "Planning GM Utilities",
-        GM_PLANNING_MENU_ICON,
-        planningTools
-      )
-    );
+    if (planningUtilityTools.length > 0) {
+      registerGroup(
+        buildControlGroup(
+          "pf2e-gm-planning",
+          "Planning GM Utilities",
+          GM_PLANNING_MENU_ICON,
+          [selectTokensTool, ...planningUtilityTools]
+        )
+      );
+    }
   }
 }
 
@@ -1679,12 +1843,28 @@ async function syncMacros() {
   const toUpdate = [];
   const toCreate = [];
 
+  const macroFeatureGate = {
+    [SOUND_PAD_MACRO_NAME]: () => isFeatureEnabled("enableSoundPad"),
+    [PANIC_STOP_MACRO_NAME]: () => isFeatureEnabled("enableSoundPad"),
+    [SCENE_SWITCHER_MACRO_NAME]: () => isFeatureEnabled("enableSceneSwitcher"),
+    [RESOURCE_TRACKER_MACRO_NAME]: () => isFeatureEnabled("enableResourceTracker"),
+    [RESOURCE_WIDGET_MACRO_NAME]: () => isFeatureEnabled("enableResourceTracker"),
+    [PLACE_PARTY_MACRO_NAME]: () => isFeatureEnabled("enablePlaceParty"),
+    [PLACE_SCENE_LINK_MACRO_NAME]: () => isFeatureEnabled("enableSceneLinks"),
+    [CHARACTER_CHECKER_MACRO_NAME]: () => isCharacterCheckerEnabled(),
+    [GM_SCREEN_MACRO_NAME]: () => isFeatureEnabled("enableGmScreen"),
+    [FILE_BROWSER_MACRO_NAME]: () => isFeatureEnabled("enableFileBrowser"),
+    [STICKY_NOTES_MACRO_NAME]: () => isFeatureEnabled("enableStickyNotes"),
+    [QUICK_SHAPES_MACRO_NAME]: () => isQuickShapesEnabled(),
+    [PLAYERS_GUIDE_MACRO_NAME]: () => isPlayersGuideEnabled(),
+    [RULE_BUILDER_MACRO_NAME]: () => isRuleBuilderEnabled(),
+    [MERCHANT_SHOP_MACRO_NAME]: () => isMerchantShopEnabled(),
+    [PARTY_LOOT_MACRO_NAME]: () => isPartyLootEnabled()
+  };
+
   for (const desired of DESIRED_MACROS) {
-    if (desired.name === QUICK_SHAPES_MACRO_NAME && !isQuickShapesEnabled()) continue;
-    if (desired.name === PLAYERS_GUIDE_MACRO_NAME && !isPlayersGuideEnabled()) continue;
-    if (desired.name === RULE_BUILDER_MACRO_NAME && !isRuleBuilderEnabled()) continue;
-    if (desired.name === MERCHANT_SHOP_MACRO_NAME && !isMerchantShopEnabled()) continue;
-    if (desired.name === PARTY_LOOT_MACRO_NAME && !isPartyLootEnabled()) continue;
+    const gate = macroFeatureGate[desired.name];
+    if (gate && !gate()) continue;
     const existing = game.macros.find(m =>
       m.flags?.[MODULE_ID]?.isModuleMacro
         ? m.name === desired.name
@@ -1749,9 +1929,10 @@ Hooks.on("getSceneControlButtons", (controls) => {
 });
 
 Hooks.on("renderPlaylistDirectory", (app, html) => {
+  if (!isFeatureEnabled("enableSoundPad")) return;
   injectSidebarHeaderButton(html, {
     className: "pf2e-sound-pad-btn",
-    title: "Open Music & SFX Sound Pad",
+    title: "Open Sound Pad",
     icon: "fa-solid fa-compact-disc",
     label: "Sound Pad",
     onClick: () => getSoundPad().toggle()
@@ -1759,6 +1940,7 @@ Hooks.on("renderPlaylistDirectory", (app, html) => {
 });
 
 Hooks.on("renderSceneDirectory", (app, html) => {
+  if (!isFeatureEnabled("enableSceneSwitcher")) return;
   injectSidebarHeaderButton(html, {
     className: "pf2e-scene-switcher-btn",
     title: "Open Scene Switcher",
@@ -1797,7 +1979,7 @@ Hooks.once("ready", async () => {
   };
 
   // Scene Switcher API & Lightweight GM Scene History
-  if (game.user?.isGM) {
+  if (game.user?.isGM && isFeatureEnabled("enableSceneSwitcher")) {
     SceneSwitcherApp.initializeHistory();
   }
   game.pf2eAwesomeGmUtilities.sceneSwitcher = {
@@ -1849,7 +2031,9 @@ Hooks.once("ready", async () => {
   // Scene Links API & Initialization
   game.pf2eAwesomeGmUtilities.placeSceneLink = (options) => SceneLinks.openPlacementPicker(options);
   game.pf2eAwesomeGmUtilities.sceneLinks = SceneLinks;
-  SceneLinks.initialize();
+  if (isFeatureEnabled("enableSceneLinks")) {
+    SceneLinks.initialize();
+  }
 
   // Advanced Journal Editor API
   game.pf2eAwesomeGmUtilities.journalEditor = {
@@ -1963,7 +2147,7 @@ Hooks.once("ready", async () => {
       toggle: () => {
         if (!game.user?.isGM) return;
         if (!performanceMonitor.isEnabled()) {
-          ui.notifications?.warn("Enable 'Performance Checker & Module Profiler' in Module Settings first.");
+          ui.notifications?.warn("Enable 'Performance Profiler' in Module Settings first.");
           return;
         }
         getPerformanceMonitor().toggle();
@@ -1971,7 +2155,7 @@ Hooks.once("ready", async () => {
       toggleHud: () => {
         if (!game.user?.isGM) return;
         if (!performanceMonitor.isEnabled()) {
-          ui.notifications?.warn("Enable 'Performance Checker & Module Profiler' in Module Settings first.");
+          ui.notifications?.warn("Enable 'Performance Profiler' in Module Settings first.");
           return;
         }
         getPerformanceHud().toggle();
@@ -1984,17 +2168,17 @@ Hooks.once("ready", async () => {
   // Helper function to re-sync or recreate macros on demand
   game.pf2eAwesomeGmUtilities.syncMacros = async () => await syncMacros();
 
-  // Auto-render floating widget if there are visible trackers for this user
+  // Auto-render floating widget if Resource Tracker is enabled and there are visible trackers
   try {
-    if (countVisibleTrackers(Boolean(game.user?.isGM)) > 0) {
+    if (isFeatureEnabled("enableResourceTracker") && countVisibleTrackers(Boolean(game.user?.isGM)) > 0) {
       getResourceWidget().render({ force: true });
     }
   } catch (err) {
     console.warn("PF2e Awesome GM Utilities | Failed to auto-render resource widget:", err);
   }
 
-  // Restore any GM Sticky Notes left open on screen (zero overhead when empty; GM-only)
-  if (game.user?.isGM) {
+  // Restore any GM Sticky Notes left open on screen (zero overhead when empty or disabled; GM-only)
+  if (game.user?.isGM && isFeatureEnabled("enableStickyNotes")) {
     try {
       stickyNotesManager.restoreOpenNotes();
     } catch (err) {

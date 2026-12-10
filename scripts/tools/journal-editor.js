@@ -821,12 +821,21 @@ export class JournalEditor {
     }
   }
 
+  static isEnabled() {
+    try {
+      return Boolean(game.settings?.get(MODULE_ID, "enableJournalEditor"));
+    } catch {
+      return true;
+    }
+  }
+
   /**
    * Registers custom button into the ProseMirror toolbar.
    */
   static _registerProseMirrorToolbarButton() {
     // 1. Hook createProseMirrorEditor to track all ProseMirror EditorView instances
     Hooks.on("createProseMirrorEditor", (uuid, plugins, options) => {
+      if (!JournalEditor.isEnabled()) return;
       const pm = globalThis.ProseMirror || foundry?.prosemirror;
       if (!pm?.Plugin) return;
       plugins.pf2eAwesomeGmEditorTracker = new pm.Plugin({
@@ -843,6 +852,7 @@ export class JournalEditor {
 
     // 2. Add toolbar button into ProseMirror menu
     Hooks.on("getProseMirrorMenuItems", (menu, items) => {
+      if (!JournalEditor.isEnabled()) return;
       if (items.some(i => i.action === "pf2e-ap-templates")) return;
 
       const scopes = menu?.constructor?._MENU_ITEM_SCOPES || { BOTH: "", TEXT: "text", HTML: "html" };

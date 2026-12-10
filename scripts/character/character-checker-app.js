@@ -55,7 +55,16 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 /* HELPERS                                                                   */
 /* ------------------------------------------------------------------------- */
 
+export function isCharacterCheckerEnabled() {
+  try {
+    return Boolean(game.settings?.get(MODULE_ID, "enableCharacterChecker"));
+  } catch {
+    return true;
+  }
+}
+
 function isSheetGuidesEnabled() {
+  if (!isCharacterCheckerEnabled()) return false;
   try {
     return Boolean(game.settings.get(MODULE_ID, "showCharacterSheetGuides"));
   } catch {
@@ -214,6 +223,10 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
   }
 
   toggle() {
+    if (!isCharacterCheckerEnabled()) {
+      if (game.user?.isGM) ui.notifications?.warn("Enable 'PF2e Character Checker' in Module Settings first.");
+      return;
+    }
     if (this.rendered) {
       this.close();
     } else {
@@ -222,6 +235,10 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
   }
 
   openForActor(actorOrId) {
+    if (!isCharacterCheckerEnabled()) {
+      if (game.user?.isGM) ui.notifications?.warn("Enable 'PF2e Character Checker' in Module Settings first.");
+      return;
+    }
     const id = typeof actorOrId === "string" ? actorOrId : actorOrId?.id;
     if (id) {
       this._selectedActorId = id;
@@ -976,7 +993,9 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
     const plannerBtnHtml = plannerEnabled
       ? `<button type="button" class="pf2e-cc-sheet-btn is-primary" data-lp-open="1" title="Open PF2e Level Planner">Planner</button>`
       : "";
-    const checklistBtnHtml = `<button type="button" class="pf2e-cc-sheet-btn" data-cc-open="1" title="Open Full Character Completeness Checklist">Checklist</button>`;
+    const checklistBtnHtml = isCharacterCheckerEnabled()
+      ? `<button type="button" class="pf2e-cc-sheet-btn" data-cc-open="1" title="Open PF2e Character Checker">Checklist</button>`
+      : "";
 
     const bindCommonStripButtons = (el) => {
       el.querySelector('[data-lp-open="1"]')?.addEventListener("click", (ev) => {

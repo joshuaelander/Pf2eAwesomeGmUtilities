@@ -13,11 +13,20 @@ export class SceneLinks {
   static _activePlacement = null;
   static _initialized = false;
 
+  static isEnabled() {
+    try {
+      return Boolean(game.settings?.get(MODULE_ID, "enableSceneLinks"));
+    } catch {
+      return true;
+    }
+  }
+
   /**
    * Initializes scene link interceptors, drag-and-drop hooks, and note double-click patches.
    */
   static initialize() {
     if (!game.user?.isGM) return;
+    if (!this.isEnabled()) return;
     if (this._initialized) return;
     this._initialized = true;
 
@@ -28,17 +37,32 @@ export class SceneLinks {
     this._patchNotePlaceables();
 
     // 3. Register Canvas drag-and-drop handler for Scenes
-    Hooks.on("dropCanvasData", this._onDropCanvasData.bind(this));
+    Hooks.on("dropCanvasData", (canvasObj, data) => {
+      if (!SceneLinks.isEnabled()) return;
+      return this._onDropCanvasData(canvasObj, data);
+    });
 
     // 4. Register Note HUD hook to add instant Scene Transition icon
-    Hooks.on("renderNoteHUD", this._onRenderNoteHUD.bind(this));
+    Hooks.on("renderNoteHUD", (hud, html, data) => {
+      if (!SceneLinks.isEnabled()) return;
+      return this._onRenderNoteHUD(hud, html, data);
+    });
 
     // 5. Register Note Config sheet hook to allow linking existing notes to scenes
-    Hooks.on("renderNoteConfig", this._onRenderNoteConfig.bind(this));
+    Hooks.on("renderNoteConfig", (app, html, data) => {
+      if (!SceneLinks.isEnabled()) return;
+      return this._onRenderNoteConfig(app, html, data);
+    });
 
     // 6. Direct Note lifecycle hooks to ensure notes remain interactive across all tools & layers
-    Hooks.on("drawNote", (note) => SceneLinks.setupNoteInteractivity(note));
-    Hooks.on("canvasReady", () => SceneLinks.refreshAllNotes());
+    Hooks.on("drawNote", (note) => {
+      if (!SceneLinks.isEnabled()) return;
+      SceneLinks.setupNoteInteractivity(note);
+    });
+    Hooks.on("canvasReady", () => {
+      if (!SceneLinks.isEnabled()) return;
+      SceneLinks.refreshAllNotes();
+    });
 
     // Run immediate refresh in case canvas is already ready
     if (canvas?.ready) {
@@ -56,6 +80,7 @@ export class SceneLinks {
    */
   static _registerContentLinkInterceptor() {
     document.addEventListener("click", async (event) => {
+      if (!SceneLinks.isEnabled()) return;
       // Find content link or entity link
       const link = event.target?.closest?.("a.content-link, a.entity-link");
       if (!link) return;
@@ -147,6 +172,7 @@ export class SceneLinks {
     // Pure boolean predicates always invoke wrapped() -> safe to register as conflict-free "WRAPPER"
     const isInteractableWrapper = function (wrapped) {
       const base = wrapped ? wrapped() : false;
+      if (!SceneLinks.isEnabled()) return base;
       if (this.isPreview) return false;
       if (this.document?.getFlag(MODULE_ID, "isSceneLink") && game.user?.isGM) {
         return true;
@@ -156,6 +182,7 @@ export class SceneLinks {
 
     const canViewWrapper = function (wrapped, user, event) {
       const base = wrapped(user, event);
+      if (!SceneLinks.isEnabled()) return base;
       if (this.document?.getFlag(MODULE_ID, "isSceneLink")) {
         return game.user?.isGM ?? false;
       }
