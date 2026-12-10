@@ -160,11 +160,36 @@ function computeBudgetGp(partyLevel, partySize, scopeId) {
 /* 1. Party PC Profiling (Reads Native PF2e Character Sheet Data)            */
 /* ------------------------------------------------------------------------- */
 
-function getDefaultPartyActors() {
-  const partyMembers = game.actors?.party?.members || [];
-  const partyPcs = partyMembers.filter(a => a?.type === "character");
-  if (partyPcs.length > 0) return partyPcs;
-  return (game.actors || []).filter(a => a.type === "character" && a.hasPlayerOwner);
+function getMainPartyInfo() {
+  const activeParty = game.actors?.party || null;
+  const partyMembers = (activeParty?.members || []).filter(a => a?.type === "character");
+  if (partyMembers.length > 0) {
+    return {
+      label: activeParty?.name || "Party",
+      actors: partyMembers
+    };
+  }
+
+  // Fallback 1: Actor folder named "Party" / "PCs" / "Player Characters"
+  const partyFolder = (game.folders || []).find(f =>
+    f.type === "Actor" && /^(the\s+)?(party|pcs|player\s+characters)$/i.test(String(f.name || "").trim())
+  );
+  if (partyFolder) {
+    const folderPcs = (game.actors || []).filter(a => a.type === "character" && a.folder?.id === partyFolder.id);
+    if (folderPcs.length > 0) {
+      return {
+        label: partyFolder.name,
+        actors: folderPcs
+      };
+    }
+  }
+
+  // Fallback 2: Player-owned character actors
+  const owned = (game.actors || []).filter(a => a.type === "character" && a.hasPlayerOwner);
+  return {
+    label: "Party PCs",
+    actors: owned
+  };
 }
 
 function profilePcActor(actor) {
@@ -637,6 +662,8 @@ export class PartyLootApp extends HandlebarsApplicationMixin(ApplicationV2) {
     },
     actions: {
       togglePc: PartyLootApp._onTogglePc,
+      togglePcPanel: PartyLootApp._onTogglePcPanel,
+      toggleShowAllPcs: PartyLootApp._onToggleShowAllPcs,
       scanParty: PartyLootApp._onScanParty,
       togglePick: PartyLootApp._onTogglePick,
       rerollPick: PartyLootApp._onRerollPick,
@@ -658,6 +685,8 @@ export class PartyLootApp extends HandlebarsApplicationMixin(ApplicationV2) {
   constructor(options = {}) {
     super(options);
     this._selectedPcIds = null; // Set<string> initialized lazily from party
+    this._pcPanelExpanded = true;
+    this._showAllPcs = false;
     this._minLvl = null;
     this._maxLvl = null;
     this._rarity = "uncommon";
@@ -700,9 +729,10 @@ export class PartyLootApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   _ensureDefaults() {
     const allPcs = (game.actors || []).filter(a => a.type === "character");
-    const defaultParty = getDefaultPartyActors();
+    const mainParty = getMainPartyInfo();
+    const partyIdSet = new Set(mainParty.actors.map(a => a.id));
     if (!this._selectedPcIds) {
-      this._selectedPcIds = new Set(defaultParty.map(a => a.id));
+      this._selectedPcIds = new Set(mainParty.actors.map(a => a.id));
     } else {
       // Remove stale IDs
       for (const id of Array.from(this._selectedPcIds)) {
@@ -719,20 +749,38 @@ export class PartyLootApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (this._maxLvl === null) this._maxLvl = Math.min(20, avgLvl + 1);
     if (!this._newLootName) this._newLootName = `Level ${avgLvl} Party Hoard`;
 
-    return { allPcs, activePcs, avgLvl };
+    return { allPcs, mainParty, partyIdSet, activePcs, avgLvl };
   }
 
   async _prepareContext(_options) {
-    const { allPcs, activePcs, avgLvl } = this._ensureDefaults();
+    const { allPcs, mainParty, partyIdSet, activePcs, avgLvl } = this._ensureDefaults();
 
-    const pcChips = allPcs
+    const toChip = (a, isPartyMember) => ({
+      id: a.id,
+      name: a.name,
+      level: Number(a.level || 1),
+      isPartyMember,
+      selected: this._selectedPcIds.has(a.id)
+    });
+
+    const partyPcs = allPcs
+      .filter(a => partyIdSet.has(a.id))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const otherPcs = allPcs
+      .filter(a => !partyIdSet.has(a.id))
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    const partyChips = partyPcs.map(a => toChip(a, true));
+    // Show non-party PCs only when "Show All PCs" is toggled ON (or if a non-party PC is currently selected)
+    const visibleOtherChips = this._showAllPcs
+      ? otherPcs.map(a => toChip(a, false))
+      : otherPcs.filter(a => this._selectedPcIds.has(a.id)).map(a => toChip(a, false));
+
+    const selectedSummaryText = activePcs
+      .slice()
       .sort((a, b) => a.name.localeCompare(b.name))
-      .map(a => ({
-        id: a.id,
-        name: a.name,
-        level: Number(a.level || 1),
-        selected: this._selectedPcIds.has(a.id)
-      }));
+      .map(a => a.name)
+      .join(", ");
 
     // Compute selected totals & PF2e Table 10-9 budget meter
     let permCount = 0;
@@ -775,8 +823,17 @@ export class PartyLootApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     return {
-      pcChips,
-      hasPcs: pcChips.length > 0,
+      partyLabel: mainParty.label,
+      partyChips,
+      hasPartyChips: partyChips.length > 0,
+      otherChips: visibleOtherChips,
+      hasVisibleOtherChips: visibleOtherChips.length > 0,
+      otherPcCount: otherPcs.length,
+      hasOtherPcs: otherPcs.length > 0,
+      pcPanelExpanded: this._pcPanelExpanded,
+      showAllPcs: this._showAllPcs,
+      selectedSummaryText,
+      hasPcs: allPcs.length > 0,
       selectedPcCount: activePcs.length,
       avgLvl,
       minLvl: this._minLvl,
@@ -878,6 +935,17 @@ export class PartyLootApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this._maxLvl = null;
       this._newLootName = "";
     }
+    this.render({ force: false });
+  }
+
+  static _onTogglePcPanel() {
+    this._pcPanelExpanded = !this._pcPanelExpanded;
+    this.render({ force: false });
+  }
+
+  static _onToggleShowAllPcs() {
+    this._showAllPcs = !this._showAllPcs;
+    if (this._showAllPcs) this._pcPanelExpanded = true;
     this.render({ force: false });
   }
 

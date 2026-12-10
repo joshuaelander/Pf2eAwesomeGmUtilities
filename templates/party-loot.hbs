@@ -1,20 +1,60 @@
 <div class="ploot-root">
   {{!-- Top Setup Bar: Party PCs & Scan Options --}}
   <header class="ploot-setup">
-    <div class="ploot-pc-bar">
-      <span class="ploot-label"><i class="fa-solid fa-users"></i> Party PCs ({{selectedPcCount}})</span>
-      {{#if hasPcs}}
-        <div class="ploot-pc-chips">
-          {{#each pcChips}}
-            <button type="button" class="ploot-pc-chip {{#if this.selected}}is-selected{{/if}}" data-action="togglePc" data-pc-id="{{this.id}}">
-              <i class="fa-solid {{#if this.selected}}fa-square-check{{else}}fa-square{{/if}}"></i>
-              <span>{{this.name}}</span>
-              <span class="ploot-pc-lvl">L{{this.level}}</span>
-            </button>
-          {{/each}}
-        </div>
-      {{else}}
-        <span class="ploot-muted">No PF2e player character actors found in world.</span>
+    <div class="ploot-pc-section">
+      <div class="ploot-pc-headbar">
+        <button type="button" class="ploot-pc-toggle-btn" data-action="togglePcPanel" title="Expand or collapse party character selector">
+          <i class="fa-solid {{#if pcPanelExpanded}}fa-chevron-down{{else}}fa-chevron-right{{/if}}"></i>
+          <i class="fa-solid fa-users ploot-label-icon"></i>
+          <strong>{{partyLabel}} ({{selectedPcCount}})</strong>
+          {{#unless pcPanelExpanded}}
+            {{#if selectedSummaryText}}
+              <span class="ploot-pc-summary">{{selectedSummaryText}}</span>
+            {{/if}}
+          {{/unless}}
+        </button>
+
+        {{#if hasOtherPcs}}
+          <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost {{#if showAllPcs}}is-active-filter{{/if}}" data-action="toggleShowAllPcs" title="Toggle viewing all character actors outside the active party">
+            <i class="fa-solid {{#if showAllPcs}}fa-filter{{else}}fa-user-plus{{/if}}"></i>
+            {{#if showAllPcs}}Party Only{{else}}Show All PCs (+{{otherPcCount}}){{/if}}
+          </button>
+        {{/if}}
+      </div>
+
+      {{#if pcPanelExpanded}}
+        {{#if hasPcs}}
+          <div class="ploot-pc-chips-wrap">
+            {{#if hasPartyChips}}
+              <div class="ploot-pc-chips">
+                {{#each partyChips}}
+                  <button type="button" class="ploot-pc-chip {{#if this.selected}}is-selected{{/if}}" data-action="togglePc" data-pc-id="{{this.id}}">
+                    <i class="fa-solid {{#if this.selected}}fa-square-check{{else}}fa-square{{/if}}"></i>
+                    <span>{{this.name}}</span>
+                    <span class="ploot-pc-lvl">L{{this.level}}</span>
+                  </button>
+                {{/each}}
+              </div>
+            {{/if}}
+
+            {{#if hasVisibleOtherChips}}
+              <div class="ploot-other-pcs">
+                <span class="ploot-sub-label">Other World PCs</span>
+                <div class="ploot-pc-chips">
+                  {{#each otherChips}}
+                    <button type="button" class="ploot-pc-chip ploot-pc-chip-other {{#if this.selected}}is-selected{{/if}}" data-action="togglePc" data-pc-id="{{this.id}}">
+                      <i class="fa-solid {{#if this.selected}}fa-square-check{{else}}fa-square{{/if}}"></i>
+                      <span>{{this.name}}</span>
+                      <span class="ploot-pc-lvl">L{{this.level}}</span>
+                    </button>
+                  {{/each}}
+                </div>
+              </div>
+            {{/if}}
+          </div>
+        {{else}}
+          <span class="ploot-muted">No PF2e player character actors found in world.</span>
+        {{/if}}
       {{/if}}
     </div>
 

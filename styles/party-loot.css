@@ -36,11 +36,92 @@
   border-bottom: 1px solid var(--pf2e-gm-border-card);
 }
 
-.ploot-pc-bar {
+.ploot-pc-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ploot-pc-headbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+}
+
+.ploot-pc-toggle-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+  gap: 6px !important;
+  height: auto !important;
+  min-height: 24px !important;
+  line-height: 1.2 !important;
+  padding: 2px 4px !important;
+  margin: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--pf2e-gm-text-cream) !important;
+  font-size: 0.76rem !important;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  cursor: pointer;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ploot-pc-toggle-btn:hover {
+  color: var(--pf2e-gm-text-white) !important;
+}
+
+.ploot-label-icon {
+  color: var(--pf2e-gm-yellow);
+}
+
+.ploot-pc-summary {
+  margin-left: 4px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--pf2e-gm-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ploot-pc-chips-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 145px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.ploot-other-pcs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--pf2e-gm-border-subtle);
+}
+
+.ploot-sub-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pf2e-gm-text-muted);
+}
+
+.ploot-btn.is-active-filter {
+  color: var(--pf2e-gm-cyan-tint-text) !important;
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.2) !important;
+  border-color: rgba(var(--pf2e-gm-cyan-rgb), 0.55) !important;
 }
 
 .ploot-label {
