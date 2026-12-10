@@ -3,18 +3,20 @@
   <!-- Left Party / Character Roster Sidebar -->
   <aside class="pf2e-cc-sidebar">
     <div class="pf2e-cc-sidebar-head">
-      <h3><i class="fa-solid fa-users"></i> Characters</h3>
+      <h3><i class="fa-solid fa-users"></i> {{partyHeading}}</h3>
       <button type="button" class="pf2e-cc-btn pf2e-cc-btn-icon" data-cc-action="refresh"
-        title="Refresh character checks">
+        title="Refresh party &amp; character checks">
         <i class="fa-solid fa-arrows-rotate"></i>
       </button>
     </div>
 
     {{#if isGM}}
+    {{#if hasOtherWorldPCs}}
     <label class="pf2e-cc-toggle-all">
       <input type="checkbox" id="pf2e-cc-show-all" {{#if showAllWorldPCs}}checked{{/if}} />
-      <span>Show All World PCs</span>
+      <span>Show All World PCs (+{{otherWorldPcCount}})</span>
     </label>
+    {{/if}}
     {{/if}}
 
     <div class="pf2e-cc-roster-list">
@@ -66,7 +68,7 @@
       <div class="pf2e-cc-hero-actions">
         {{#if levelPlannerEnabled}}
         <button type="button" class="pf2e-cc-btn pf2e-cc-btn-gold" data-cc-action="open-level-planner"
-          title="Open Level 1-20 Build Planner & Guided Level-Up">
+          title="Open PF2e Level Planner">
           <i class="fa-solid fa-stairs"></i> Level Planner
         </button>
         {{/if}}

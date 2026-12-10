@@ -25,6 +25,7 @@ import {
 import {
   analyzeCharacter,
   collectCandidateActors,
+  collectCandidateActorsInfo,
   resolveSpellDocumentByUuid
 } from "./character-checker-engine.js";
 import {
@@ -813,7 +814,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   toggle() {
     if (!isLevelPlannerEnabled()) {
-      ui.notifications?.warn("Enable 'PF2e Level 1-20 Build Planner & Guided Level-Up' in Module Settings first.");
+      ui.notifications?.warn("Enable 'PF2e Level Planner' in Module Settings first.");
       return;
     }
     if (this.rendered) {
@@ -825,7 +826,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   openForActor(actorOrId, focusLevel = null) {
     if (!isLevelPlannerEnabled()) {
-      ui.notifications?.warn("The Level 1-20 Build Planner is currently disabled by the GM in Module Settings.");
+      ui.notifications?.warn("PF2e Level Planner is currently disabled by the GM in Module Settings.");
       return;
     }
     const id = typeof actorOrId === "string" ? actorOrId : actorOrId?.id;
@@ -855,7 +856,8 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _prepareContext(_options) {
     const isGM = Boolean(game.user?.isGM);
-    const actors = collectCandidateActors(this._showAllWorldPCs);
+    const candInfo = collectCandidateActorsInfo(this._showAllWorldPCs);
+    const actors = candInfo.actors;
 
     if (!this._selectedActorId || !actors.some(a => a.id === this._selectedActorId)) {
       this._selectedActorId = actors[0]?.id || null;
@@ -1074,13 +1076,20 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       }
     }
 
+    const partyHeading = isGM
+      ? (this._showAllWorldPCs ? `All PCs (${candInfo.totalCount})` : `${candInfo.partyLabel} (${candInfo.partyCount})`)
+      : "Character";
+
     return {
       isGM,
       canEdit,
+      partyHeading,
       showAllWorldPCs: this._showAllWorldPCs,
+      hasOtherWorldPCs: candInfo.hasOtherWorldPCs,
+      otherWorldPcCount: candInfo.otherCount,
       hidePastLevels: this._hidePastLevels,
       actorOptions,
-      hasMultipleActors: actorOptions.length > 1 || isGM,
+      hasMultipleActors: actorOptions.length > 1 || (isGM && candInfo.hasOtherWorldPCs),
       hasRoadmap: Boolean(roadmap),
       roadmap,
       navLevels,
@@ -1111,6 +1120,10 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
   _bindReactiveHooks() {
     if (this._hookIds.length > 0) return;
     const onActorChange = (actor, changes) => {
+      if (actor?.type === "party" && game.user?.isGM) {
+        this._scheduleRefresh();
+        return;
+      }
       if (actor?.type !== "character" || actor.id !== this._selectedActorId) return;
       if (isCombatOnlyActorUpdate(changes)) return;
       this._scheduleRefresh();

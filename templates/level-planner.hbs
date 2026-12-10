@@ -8,16 +8,19 @@
 
     {{#if hasMultipleActors}}
       <div class="pf2e-lp-actor-picker">
+        <div class="pf2e-lp-picker-sublabel">{{partyHeading}}</div>
         <select id="pf2e-lp-actor-select" title="Select Character">
           {{#each actorOptions}}
             <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.name}} (Lv {{this.level}})</option>
           {{/each}}
         </select>
         {{#if isGM}}
-          <label class="pf2e-lp-check-inline">
-            <input type="checkbox" id="pf2e-lp-show-all" {{#if showAllWorldPCs}}checked{{/if}} />
-            <span>Show All World PCs</span>
-          </label>
+          {{#if hasOtherWorldPCs}}
+            <label class="pf2e-lp-check-inline">
+              <input type="checkbox" id="pf2e-lp-show-all" {{#if showAllWorldPCs}}checked{{/if}} />
+              <span>Show All World PCs (+{{otherWorldPcCount}})</span>
+            </label>
+          {{/if}}
         {{/if}}
       </div>
     {{/if}}
@@ -112,7 +115,7 @@
             </button>
           {{/if}}
           {{#if hasCheckerCallback}}
-            <button type="button" class="pf2e-lp-btn" data-lp-action="open-checker" title="Open Character Completeness Checker">
+            <button type="button" class="pf2e-lp-btn" data-lp-action="open-checker" title="Open PF2e Character Checker">
               <i class="fa-solid fa-clipboard-check"></i> Checklist
             </button>
           {{/if}}

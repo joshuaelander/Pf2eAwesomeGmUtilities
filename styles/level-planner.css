@@ -66,6 +66,14 @@
   gap: 6px;
 }
 
+.pf2e-lp-container .pf2e-lp-picker-sublabel {
+  font-size: 0.72em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pf2e-gm-text-muted);
+}
+
 .pf2e-lp-container .pf2e-lp-actor-picker select,
 .pf2e-lp-container .pf2e-lp-select {
   width: 100%;

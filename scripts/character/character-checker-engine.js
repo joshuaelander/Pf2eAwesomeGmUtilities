@@ -3299,7 +3299,7 @@ export async function postChecklistToChat(actor, { whisperToOwners = false } = {
   `;
 
   const msgData = {
-    speaker: ChatMessage.getSpeaker({ alias: "Character Completeness Checker" }),
+    speaker: ChatMessage.getSpeaker({ alias: "PF2e Character Checker" }),
     content
   };
 
@@ -3316,46 +3316,113 @@ export async function postChecklistToChat(actor, { whisperToOwners = false } = {
   return await ChatMessage.create(msgData);
 }
 
+function isFolderInside(folder, rootId) {
+  let cur = folder;
+  let depth = 0;
+  while (cur && depth < 10) {
+    if (cur.id === rootId) return true;
+    cur = cur.folder || null;
+    depth++;
+  }
+  return false;
+}
+
 /**
- * Returns candidate PC actors visible to the current user (Party + player-owned for GMs,
+ * Resolves the active Party PCs and world PC counts with clear, predictable criteria:
+ *  - Players: only characters they own.
+ *  - GMs (default, `showAllWorldPCs = false`):
+ *      1. PF2e Active Party members (`game.actors.party.members`), OR
+ *      2. Characters inside an Actor folder named "Party" / "PCs" / "Player Characters", OR
+ *      3. Characters explicitly assigned/owned by a non-GM player, OR
+ *      4. Fallback to all world PCs if none of the above exist.
+ *  - GMs (`showAllWorldPCs = true`): all world character actors (Party members sorted first).
+ */
+export function collectCandidateActorsInfo(showAllWorldPCs = false) {
+  const isGM = Boolean(game.user?.isGM);
+
+  if (!isGM) {
+    const owned = (game.actors?.contents || [])
+      .filter(a => a.type === "character" && a.isOwner)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return {
+      actors: owned,
+      partyLabel: "Characters",
+      partyCount: owned.length,
+      otherCount: 0,
+      totalCount: owned.length,
+      hasOtherWorldPCs: false
+    };
+  }
+
+  const allWorldPCs = (game.actors?.contents || [])
+    .filter(a => a.type === "character")
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  let partyLabel = "Party";
+  let mainPartyPCs = [];
+
+  // 1. Official PF2e Active Party (`game.actors.party.members`)
+  const activeParty = game.actors?.party || null;
+  const activePartyChars = (activeParty?.members || []).filter(m => m?.type === "character");
+  if (activePartyChars.length > 0) {
+    partyLabel = activeParty?.name || "Party";
+    mainPartyPCs = activePartyChars;
+  } else {
+    // 2. Fallback: Foundry Actor Folder named "Party" / "The Party" / "PCs" / "Player Characters"
+    const partyFolder = (game.folders || []).find(f =>
+      f.type === "Actor" && /^(the\s+)?(party|pcs|player\s+characters)$/i.test(String(f.name || "").trim())
+    );
+    if (partyFolder) {
+      const folderPCs = allWorldPCs.filter(a => isFolderInside(a.folder, partyFolder.id));
+      if (folderPCs.length > 0) {
+        partyLabel = partyFolder.name;
+        mainPartyPCs = folderPCs;
+      }
+    }
+  }
+
+  // 3. Fallback: Explicitly player-assigned / player-owned PCs (ignores default-ownership test PCs)
+  if (mainPartyPCs.length === 0) {
+    const nonGmUsers = (game.users?.contents || []).filter(u => !u.isGM);
+    const ownerLevel = CONST?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3;
+    const playerPCs = allWorldPCs.filter(actor =>
+      nonGmUsers.some(u =>
+        u.character?.id === actor.id
+        || Number(actor.ownership?.[u.id] ?? 0) >= ownerLevel
+      )
+    );
+    if (playerPCs.length > 0) {
+      partyLabel = "Player PCs";
+      mainPartyPCs = playerPCs;
+    }
+  }
+
+  // 4. Final fallback: if no party, party folder, or player-owned PCs exist yet
+  if (mainPartyPCs.length === 0) {
+    partyLabel = "All PCs";
+    mainPartyPCs = allWorldPCs;
+  }
+
+  const partyById = new Map();
+  for (const a of mainPartyPCs) partyById.set(a.id, a);
+  const sortedParty = Array.from(partyById.values()).sort((a, b) => a.name.localeCompare(b.name));
+  const otherPCs = allWorldPCs.filter(a => !partyById.has(a.id));
+
+  const actors = showAllWorldPCs ? [...sortedParty, ...otherPCs] : sortedParty;
+  return {
+    actors,
+    partyLabel,
+    partyCount: sortedParty.length,
+    otherCount: otherPCs.length,
+    totalCount: allWorldPCs.length,
+    hasOtherWorldPCs: otherPCs.length > 0
+  };
+}
+
+/**
+ * Returns candidate PC actors visible to the current user (active Party by default for GMs,
  * or all world PCs when `showAllWorldPCs` is true; owned PCs only for players).
  */
 export function collectCandidateActors(showAllWorldPCs = false) {
-  const isGM = Boolean(game.user?.isGM);
-  const byId = new Map();
-
-  if (!isGM) {
-    for (const actor of game.actors?.contents || []) {
-      if (actor.type === "character" && actor.isOwner) {
-        byId.set(actor.id, actor);
-      }
-    }
-    return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name));
-  }
-
-  const partyMembers = game.actors?.party?.members || [];
-  for (const m of partyMembers) {
-    if (m?.type === "character") byId.set(m.id, m);
-  }
-
-  const nonGmUsers = (game.users?.contents || []).filter(u => !u.isGM);
-  const allWorldPCs = [];
-  for (const actor of game.actors?.contents || []) {
-    if (actor.type !== "character") continue;
-    allWorldPCs.push(actor);
-    if (showAllWorldPCs) {
-      byId.set(actor.id, actor);
-      continue;
-    }
-    if (nonGmUsers.some(u => actor.testUserPermission(u, "OWNER"))) {
-      byId.set(actor.id, actor);
-    }
-  }
-
-  // Fallback when no party and no player-owned PCs exist yet: show all world PCs
-  if (byId.size === 0) {
-    for (const actor of allWorldPCs) byId.set(actor.id, actor);
-  }
-
-  return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name));
+  return collectCandidateActorsInfo(showAllWorldPCs).actors;
 }

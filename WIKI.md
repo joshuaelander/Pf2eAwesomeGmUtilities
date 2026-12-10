@@ -15,8 +15,8 @@ All GM tools can be opened from the **Session GM Utilities** and **Planning GM U
 5. [Map Pins & Scene Links](#5-map-pins--scene-links)
 6. [AP Journal Styler](#6-ap-journal-styler)
 7. [PF2e Quick-Reference GM Screen](#7-pf2e-quick-reference-gm-screen)
-8. [Character Completeness Checker](#8-character-completeness-checker)
-9. [Level 1-20 Build Planner (Opt-In)](#9-level-1-20-build-planner-opt-in)
+8. [PF2e Character Checker](#8-pf2e-character-checker)
+9. [PF2e Level Planner (Opt-In)](#9-pf2e-level-planner-opt-in)
 10. [Quick File Browser & Batch Uploader (GM Only)](#10-quick-file-browser--batch-uploader-gm-only)
 11. [Floating GM Sticky Notes (GM Only)](#11-floating-gm-sticky-notes-gm-only)
 12. [Combat Tracker Dock (Opt-In)](#12-combat-tracker-dock-opt-in)
@@ -126,7 +126,7 @@ Open with `Shift + G` or the **GM Utilities** menu.
 
 ---
 
-## 8. Character Completeness Checker
+## 8. PF2e Character Checker
 
 Open from the **GM Utilities** menu, the macro, or the checklist button on a character sheet.
 
@@ -137,9 +137,9 @@ Open from the **GM Utilities** menu, the macro, or the checklist button on a cha
 
 ---
 
-## 9. Level 1-20 Build Planner (Opt-In)
+## 9. PF2e Level Planner (Opt-In)
 
-Disabled by default. Turn on **Enable Level 1-20 Build Planner & Guided Level-Up** in Module Settings to use it. Once enabled, GMs and players can open it from the Utilities menu, Character Sheets, or the Character Completeness Checker.
+Disabled by default. Turn on **Enable PF2e Level Planner** in Module Settings to use it. Once enabled, GMs and players can open it from the Utilities menu, Character Sheets, or PF2e Character Checker.
 
 - **Level 1–20 Roadmap:** Plan feats, spells, attribute boosts, skill increases, INT bonus skills/languages, and formulas across levels 1–20 using your character's live PF2e class and variant rules (including Dual Class, Free Archetype, Ancestry Paragon, Gradual Ability Boosts, and homebrew classes).
 - **Compendium Picking:** Open PF2e's Compendium Browser pre-filtered for any feat slot or spell rank and drag items onto future levels, or use the built-in Quick Pick search.
@@ -300,7 +300,7 @@ Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities
 | **Performance Checker** | Stutter / Frame Spike Threshold (ms) | `100ms` | Minimum freeze duration before a frame spike is logged. |
 | **Character Checker** | Show Character Sheet Completeness Guides | On | Shows inline build progress reminders on PF2e character sheets. |
 | **Character Checker** | Allow Players to Auto-Add & Sync Spellcasting | On | Lets players use the auto-create/sync spellcasting buttons on their own sheets. |
-| **Level Planner** | Enable Level 1–20 Build Planner (Opt-In) | Off | Enables the Level 1–20 Build Planner and guided level-up assistant. |
+| **PF2e Level Planner** | Enable PF2e Level Planner (Opt-In) | Off | Enables PF2e Level Planner and the guided level-up assistant. |
 
 ---
 

@@ -22,6 +22,7 @@ import {
   capitalize,
   clearCheckerOverrides,
   collectCandidateActors,
+  collectCandidateActorsInfo,
   createOrSyncAllSpellcastingEntries,
   createSpellcastingEntry,
   getCheckerOverrides,
@@ -237,7 +238,8 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
 
   async _prepareContext(_options) {
     const isGM = Boolean(game.user?.isGM);
-    const actors = collectCandidateActors(this._showAllWorldPCs);
+    const candInfo = collectCandidateActorsInfo(this._showAllWorldPCs);
+    const actors = candInfo.actors;
 
     // Ensure selected actor is valid
     if (!this._selectedActorId || !actors.some(a => a.id === this._selectedActorId)) {
@@ -415,9 +417,16 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
       );
     }
 
+    const partyHeading = isGM
+      ? (this._showAllWorldPCs ? `All PCs (${candInfo.totalCount})` : `${candInfo.partyLabel} (${candInfo.partyCount})`)
+      : "Characters";
+
     return {
       isGM,
+      partyHeading,
       showAllWorldPCs: this._showAllWorldPCs,
+      hasOtherWorldPCs: candInfo.hasOtherWorldPCs,
+      otherWorldPcCount: candInfo.otherCount,
       levelPlannerEnabled: Boolean(isLevelPlannerEnabled() && this._onOpenLevelPlanner),
       roster,
       report: selectedReport,
@@ -437,9 +446,18 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
   _bindReactiveHooks() {
     if (this._hookIds.length > 0) return;
     const onActorChange = (actor, changes) => {
+      if (actor?.type === "party" && game.user?.isGM) {
+        this._scheduleRefresh();
+        return;
+      }
       if (actor?.type !== "character") return;
       if (!game.user?.isGM && !actor.isOwner) return;
       if (isCombatOnlyActorUpdate(changes)) return;
+      this._scheduleRefresh();
+    };
+    const onActorListChange = (actor) => {
+      if (actor?.type !== "character" && actor?.type !== "party") return;
+      if (!game.user?.isGM && !actor.isOwner) return;
       this._scheduleRefresh();
     };
     const onItemChange = (item) => {
@@ -451,6 +469,8 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
     };
     this._hookIds.push(
       { hook: "updateActor", id: Hooks.on("updateActor", onActorChange) },
+      { hook: "createActor", id: Hooks.on("createActor", onActorListChange) },
+      { hook: "deleteActor", id: Hooks.on("deleteActor", onActorListChange) },
       { hook: "createItem", id: Hooks.on("createItem", onItemChange) },
       { hook: "updateItem", id: Hooks.on("updateItem", onItemChange) },
       { hook: "deleteItem", id: Hooks.on("deleteItem", onItemChange) }
@@ -586,9 +606,16 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
         break;
       }
 
-      case "refresh":
-        this.render({ force: false });
+      case "refresh": {
+        if (this._refreshTimer) {
+          clearTimeout(this._refreshTimer);
+          this._refreshTimer = null;
+        }
+        const refreshed = collectCandidateActorsInfo(this._showAllWorldPCs);
+        await this.render({ force: true });
+        ui.notifications?.info(`Refreshed PF2e Character Checker (${refreshed.actors.length} character${refreshed.actors.length === 1 ? "" : "s"}).`);
         break;
+      }
 
       case "open-sheet":
         if (actor?.sheet) actor.sheet.render({ force: true });
@@ -947,7 +974,7 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
     if (!root || typeof root.querySelector !== "function") return;
 
     const plannerBtnHtml = plannerEnabled
-      ? `<button type="button" class="pf2e-cc-sheet-btn is-primary" data-lp-open="1" title="Open Level 1-20 Build Planner & Guided Level-Up">Planner</button>`
+      ? `<button type="button" class="pf2e-cc-sheet-btn is-primary" data-lp-open="1" title="Open PF2e Level Planner">Planner</button>`
       : "";
     const checklistBtnHtml = `<button type="button" class="pf2e-cc-sheet-btn" data-cc-open="1" title="Open Full Character Completeness Checklist">Checklist</button>`;
 

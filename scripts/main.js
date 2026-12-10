@@ -892,8 +892,8 @@ function registerSettings() {
       if (game.user?.isGM) {
         ui.notifications?.info(
           enabled
-            ? "Level 1-20 Build Planner enabled! GMs and players can now plan future levels and apply guided level-ups from Character Sheets."
-            : "Level 1-20 Build Planner disabled (zero sheet or menu overhead)."
+            ? "PF2e Level Planner enabled! GMs and players can now plan future levels and apply guided level-ups from Character Sheets."
+            : "PF2e Level Planner disabled (zero sheet or menu overhead)."
         );
       }
     }
@@ -1001,13 +1001,13 @@ function injectSettingsSectionHeaders(html) {
     },
     {
       id: "pf2e-gm-hdr-characterchecker",
-      title: "Character Completeness Checker",
+      title: "PF2e Character Checker",
       gmOnly: true,
       keys: ["showCharacterSheetGuides", "allowPlayerAutoSpellcasting"]
     },
     {
       id: "pf2e-gm-hdr-levelplanner",
-      title: "Level 1-20 Build Planner & Guided Level-Up",
+      title: "PF2e Level Planner",
       gmOnly: true,
       keys: ["enableLevelPlanner"]
     }
