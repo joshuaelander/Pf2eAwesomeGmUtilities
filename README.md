@@ -19,11 +19,11 @@ See [WIKI.md](WIKI.md) for usage guides, tips, and settings.
 - **AP Journal Styler:** Add Adventure Path read-aloud boxes, callouts, skill check DC tables, and clickable map/creature/item cards to Foundry journals.
 - **PF2e GM Screen:** Quick-reference PF2e Remaster GM screen with search, DC and counteract calculators, encounter XP builder, and condition popouts.
 - **PF2e Character Checker:** Audit party characters for missing feats, skills, boosts, languages, formulas, and spells, with inline reminders on character sheets.
-- **PF2e Level Planner (Opt-In):** Plan character builds from level 1 to 20, apply planned choices on level-up, or revert a character back to an earlier level. *(Off by default in settings.)*
+- **PF2e Level Planner:** Plan character builds from level 1 to 20, apply planned choices on level-up, or revert a character back to an earlier level.
 - **Quick File Browser (GM Only):** Browse Foundry folders, save bookmarks, preview images/audio/video, and drag-and-drop upload batches of files.
 - **GM Sticky Notes (GM Only):** Pop up quick floating notes mid-session, stamp them with the time or combat round, and archive them to a dated journal page when done.
-- **Combat Tracker Dock (Opt-In):** Lightweight top-center combat turn bar with pinned turn controls, Delay/Rejoin support, portraits or tokens, and optional transparent floating mode. *(Off by default in settings.)*
-- **Performance Checker (GM Only, Opt-In):** Check FPS, memory usage, stutters, heavy scenes/actors, and module impact when troubleshooting lag. *(Off by default in settings.)*
+- **Combat Tracker:** Lightweight top-center combat portrait carousel with pinned turn controls, Delay/Rejoin support, portraits or tokens, and transparent floating mode.
+- **Performance Profiler (GM Only):** Check FPS, memory usage, stutters, heavy scenes/actors, and module impact when troubleshooting lag.
 
 ## Default Keybindings
 

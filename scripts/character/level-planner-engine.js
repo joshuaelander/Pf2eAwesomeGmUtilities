@@ -123,10 +123,10 @@ async function updateActorFromPlanner(actor, updates) {
 
 export function isLevelPlannerEnabled() {
   try {
-    if (!game?.settings?.settings?.has?.(`${MODULE_ID}.enableLevelPlanner`)) return false;
+    if (!game?.settings?.settings?.has?.(`${MODULE_ID}.enableLevelPlanner`)) return true;
     return Boolean(game.settings.get(MODULE_ID, "enableLevelPlanner"));
   } catch {
-    return false;
+    return true;
   }
 }
 

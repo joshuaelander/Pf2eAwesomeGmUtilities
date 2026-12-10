@@ -1316,10 +1316,10 @@ class CombatDockController {
 
   isEnabled() {
     try {
-      if (!game?.settings?.settings?.has?.(`${MODULE_ID}.${COMBAT_DOCK_ENABLE_SETTING}`)) return false;
+      if (!game?.settings?.settings?.has?.(`${MODULE_ID}.${COMBAT_DOCK_ENABLE_SETTING}`)) return true;
       return Boolean(game.settings.get(MODULE_ID, COMBAT_DOCK_ENABLE_SETTING));
     } catch {
-      return false;
+      return true;
     }
   }
 
@@ -1337,7 +1337,7 @@ class CombatDockController {
       const val = game.settings.get(MODULE_ID, COMBAT_DOCK_ACTIVE_SCALE_SETTING);
       if (val === "normal" || val === "large" || val === "xlarge") return val;
     } catch { /* ignore */ }
-    return "large";
+    return "xlarge";
   }
 
   getActivePosition() {
@@ -1345,7 +1345,7 @@ class CombatDockController {
       const val = game.settings.get(MODULE_ID, COMBAT_DOCK_ACTIVE_POS_SETTING);
       if (val === "left" || val === "center") return val;
     } catch { /* ignore */ }
-    return "left";
+    return "center";
   }
 
   isActiveBorderEnabled() {
@@ -1359,19 +1359,19 @@ class CombatDockController {
 
   isShowInitiativeEnabled() {
     try {
-      if (!game?.settings?.settings?.has?.(`${MODULE_ID}.${COMBAT_DOCK_SHOW_INIT_SETTING}`)) return true;
+      if (!game?.settings?.settings?.has?.(`${MODULE_ID}.${COMBAT_DOCK_SHOW_INIT_SETTING}`)) return false;
       return Boolean(game.settings.get(MODULE_ID, COMBAT_DOCK_SHOW_INIT_SETTING));
     } catch {
-      return true;
+      return false;
     }
   }
 
   isTurnAnimationEnabled() {
     try {
-      if (!game?.settings?.settings?.has?.(`${MODULE_ID}.${COMBAT_DOCK_ANIMATE_SETTING}`)) return false;
+      if (!game?.settings?.settings?.has?.(`${MODULE_ID}.${COMBAT_DOCK_ANIMATE_SETTING}`)) return true;
       return Boolean(game.settings.get(MODULE_ID, COMBAT_DOCK_ANIMATE_SETTING));
     } catch {
-      return false;
+      return true;
     }
   }
 
@@ -1380,16 +1380,16 @@ class CombatDockController {
       const val = game.settings.get(MODULE_ID, COMBAT_DOCK_IMAGE_SOURCE_SETTING);
       if (val === "token" || val === "portrait" || val === "pc-portrait") return val;
     } catch { /* ignore */ }
-    return "token";
+    return "portrait";
   }
 
   getBgOpacity() {
     try {
-      if (!game?.settings?.settings?.has?.(`${MODULE_ID}.${COMBAT_DOCK_BG_OPACITY_SETTING}`)) return 95;
+      if (!game?.settings?.settings?.has?.(`${MODULE_ID}.${COMBAT_DOCK_BG_OPACITY_SETTING}`)) return 0;
       const val = Number(game.settings.get(MODULE_ID, COMBAT_DOCK_BG_OPACITY_SETTING));
       if (Number.isFinite(val)) return Math.max(0, Math.min(100, Math.round(val)));
     } catch { /* ignore */ }
-    return 95;
+    return 0;
   }
 
   applyBgOpacity(val = this.getBgOpacity()) {

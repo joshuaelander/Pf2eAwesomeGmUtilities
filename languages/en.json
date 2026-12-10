@@ -263,7 +263,7 @@
       "ResizeHint": "Drag to resize"
     },
     "CombatDock": {
-      "Title": "PF2e Combat Tracker Dock",
+      "Title": "PF2e Combat Tracker",
       "Start": "Start",
       "StartCombat": "Begin Combat",
       "Next": "Next",
@@ -280,8 +280,8 @@
       "ToggleDefeated": "Toggle Defeated",
       "ToggleTarget": "Target / Untarget Token (Shift+Click to keep other targets)",
       "HiddenCombatant": "Hidden from Players",
-      "Collapse": "Collapse Combat Dock",
-      "Expand": "Expand Combat Dock",
+      "Collapse": "Collapse Combat Tracker",
+      "Expand": "Expand Combat Tracker",
       "ScrollLeft": "Scroll Earlier",
       "ScrollRight": "Scroll Upcoming",
       "NoCombatants": "No combatants in encounter",
@@ -404,7 +404,7 @@
       },
       "EnablePerformanceMonitor": {
         "Name": "Enable Performance Profiler",
-        "Hint": "GM-only diagnostic tool. Enables Performance Profiler in Planning GM Utilities (Shift+P) to monitor FPS, memory, stutters, module errors, hook timings, and PF2e world bloat. Default OFF (zero overhead when disabled; never runs on player clients)."
+        "Hint": "GM-only diagnostic tool. Enables Performance Profiler in Planning GM Utilities (Shift+P) to monitor FPS, memory, stutters, module errors, hook timings, and PF2e world bloat. Turn OFF for zero telemetry overhead (never runs on player clients)."
       },
       "PerfSpikeThresholdMs": {
         "Name": "Stutter / Frame Spike Threshold (ms)",
@@ -420,55 +420,55 @@
       },
       "EnableLevelPlanner": {
         "Name": "Enable PF2e Level Planner",
-        "Hint": "Enables the lightweight PF2e Level Planner and 1-click Guided Level-Up Assistant for GMs and players (on Character Sheets, PF2e Character Checker, and the Utilities menu). Reads schedules directly from live PF2e class items and integrates with PF2e's native Compendium Browser. Default OFF (zero overhead when disabled)."
+        "Hint": "Enables the lightweight PF2e Level Planner and 1-click Guided Level-Up Assistant for GMs and players (on Character Sheets, PF2e Character Checker, and the Utilities menu). Reads schedules directly from live PF2e class items and integrates with PF2e's native Compendium Browser. Turn OFF for zero sheet or menu overhead."
       },
       "StickyNotesKeepAfterArchive": {
         "Name": "Keep Sticky Notes Open After Sending to Journal",
         "Hint": "By default, sending a GM Sticky Note to a Journal archives it and immediately removes the sticky note from your screen. Enable this to keep the sticky note open after sending."
       },
       "EnableCombatDock": {
-        "Name": "Enable Combat Tracker Dock",
-        "Hint": "Displays a lightweight top-center PF2e combat portrait carousel during active encounters with pinned Prev/Next controls that never clip off-screen, token-accurate player HP/name visibility, and zero overhead when disabled or outside combat. Default OFF."
+        "Name": "Enable Combat Tracker",
+        "Hint": "Displays a lightweight top-center PF2e combat portrait carousel during active encounters with pinned Prev/Next controls that never clip off-screen, token-accurate player HP/name visibility, and zero overhead when disabled or outside combat."
       },
       "CombatDockNearDeathTint": {
-        "Name": "Combat Dock: Near-Death Crimson Tint",
+        "Name": "Combat Tracker: Near-Death Crimson Tint",
         "Hint": "Adds a subtle red vignette to living combatants at 25% HP or below (without exposing numeric HP values to players). Defeated combatants are always greyed out."
       },
       "CombatDockActiveScale": {
-        "Name": "Combat Dock: Active Turn Highlight Size",
+        "Name": "Combat Tracker: Active Turn Highlight Size",
         "Hint": "Controls how much larger the active combatant's portrait card appears compared to other turns.",
         "Normal": "Subtle (Slightly Larger)",
-        "Large": "Prominent (Recommended)",
+        "Large": "Prominent",
         "XLarge": "Extra Large"
       },
       "CombatDockActivePosition": {
-        "Name": "Combat Dock: Active Turn Position",
+        "Name": "Combat Tracker: Active Turn Position",
         "Hint": "Choose whether the active combatant appears on the left side (leading into upcoming turns) or centered in the carousel with previous turns on the left and upcoming turns on the right.",
         "Left": "Left Side (Active Turn First)",
         "Center": "Centered (Carousel Style)"
       },
       "CombatDockActiveBorder": {
-        "Name": "Combat Dock: Yellow Border on Active Turn",
+        "Name": "Combat Tracker: Yellow Border on Active Turn",
         "Hint": "Adds a yellow border and glow around the active combatant's card. Disable to rely cleanly on the enlarged card and TURN badge."
       },
       "CombatDockImageSource": {
-        "Name": "Combat Dock: Card Image Source",
-        "Hint": "Choose whether combat cards display each combatant's Token image (fastest, already loaded on the canvas), their Actor Portrait (falls back to Token if unset), or Portraits for PCs Only while keeping Tokens for NPCs.",
-        "Token": "Use Token (Default — Fastest)",
+        "Name": "Combat Tracker: Card Image Source",
+        "Hint": "Choose whether combat cards display each combatant's Actor Portrait (falls back to Token if unset), their Token image (fastest, already loaded on the canvas), or Portraits for PCs Only while keeping Tokens for NPCs.",
+        "Token": "Use Token (Fastest)",
         "Portrait": "Use Portrait",
         "PcPortrait": "Portrait for PCs Only"
       },
       "CombatDockBgOpacity": {
-        "Name": "Combat Dock: Background Opacity (%)",
-        "Hint": "Adjust the outer backdrop opacity behind the Combat Dock (0% = fully see-through so portrait cards and buttons float directly over the map; 95% = solid dark panel)."
+        "Name": "Combat Tracker: Background Opacity (%)",
+        "Hint": "Adjust the outer backdrop opacity behind the Combat Tracker (0% = fully see-through so portrait cards and buttons float directly over the map; 95% = solid dark panel)."
       },
       "CombatDockShowInitiative": {
-        "Name": "Combat Dock: Show Initiative Numbers on Cards",
-        "Hint": "Displays each combatant's rolled initiative number in the top-left corner of their card. Disable for cleaner portraits once initiative is rolled (unrolled combatants still show a roll button, and hover tooltips still show initiative)."
+        "Name": "Combat Tracker: Show Initiative Numbers on Cards",
+        "Hint": "Displays each combatant's rolled initiative number in the top-left corner of their card. Leave off for cleaner portraits once initiative is rolled (unrolled combatants still show a roll button, and hover tooltips still show initiative)."
       },
       "CombatDockTurnAnimation": {
-        "Name": "Combat Dock: Turn Slide Animation",
-        "Hint": "Adds a brief GPU-composited slide transition when advancing or rewinding combat turns. Default OFF (zero animation overhead when disabled; also respects OS Reduced Motion)."
+        "Name": "Combat Tracker: Turn Slide Animation",
+        "Hint": "Adds a brief GPU-composited slide transition when advancing or rewinding combat turns (respects OS Reduced Motion; turn OFF for zero animation overhead)."
       },
       "EnableQuickShapes": {
         "Name": "Enable Quick Shapes",

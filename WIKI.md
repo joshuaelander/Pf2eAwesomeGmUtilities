@@ -16,16 +16,16 @@ All GM tools can be opened from the **Session GM Utilities** and **Planning GM U
 6. [AP Journal Styler](#6-ap-journal-styler)
 7. [PF2e Quick-Reference GM Screen](#7-pf2e-quick-reference-gm-screen)
 8. [PF2e Character Checker](#8-pf2e-character-checker)
-9. [PF2e Level Planner (Opt-In)](#9-pf2e-level-planner-opt-in)
+9. [PF2e Level Planner](#9-pf2e-level-planner)
 10. [Quick File Browser & Batch Uploader (GM Only)](#10-quick-file-browser--batch-uploader-gm-only)
 11. [Floating GM Sticky Notes (GM Only)](#11-floating-gm-sticky-notes-gm-only)
-12. [Combat Tracker Dock (Opt-In)](#12-combat-tracker-dock-opt-in)
+12. [Combat Tracker](#12-combat-tracker)
 13. [Quick Shapes & Area Effects (GM Only)](#13-quick-shapes--area-effects-gm-only)
 14. [Better PF2e Shop & Merchant UI](#14-better-pf2e-shop--merchant-ui)
 15. [Party-Tailored Loot Generator (GM Only)](#15-party-tailored-loot-generator-gm-only)
 16. [AP Player's Guide Generator (GM Only)](#16-ap-players-guide-generator-gm-only)
 17. [Custom Item & Rule Element Builder (GM Only)](#17-custom-item--rule-element-builder-gm-only)
-18. [Performance Profiler (GM Only, Opt-In)](#18-performance-profiler-gm-only-opt-in)
+18. [Performance Profiler (GM Only)](#18-performance-profiler-gm-only)
 19. [Module Settings](#19-module-settings)
 20. [Default Keybindings](#20-default-keybindings)
 
@@ -137,9 +137,9 @@ Open from the **GM Utilities** menu, the macro, or the checklist button on a cha
 
 ---
 
-## 9. PF2e Level Planner (Opt-In)
+## 9. PF2e Level Planner
 
-Disabled by default. Turn on **Enable PF2e Level Planner** in Module Settings to use it. Once enabled, GMs and players can open it from the Utilities menu, Character Sheets, or PF2e Character Checker.
+Enabled by default (can be turned off in Module Settings). GMs and players can open it from the Utilities menu, Character Sheets, or PF2e Character Checker.
 
 - **Level 1–20 Roadmap:** Plan feats, spells, attribute boosts, skill increases, INT bonus skills/languages, and formulas across levels 1–20 using your character's live PF2e class and variant rules (including Dual Class, Free Archetype, Ancestry Paragon, Gradual Ability Boosts, and homebrew classes).
 - **Compendium Picking:** Open PF2e's Compendium Browser pre-filtered for any feat slot or spell rank and drag items onto future levels, or use the built-in Quick Pick search.
@@ -170,9 +170,9 @@ Press `Shift + N` or click the Sticky Note button in the **GM Utilities** menu t
 
 ---
 
-## 12. Combat Tracker Dock (Opt-In)
+## 12. Combat Tracker
 
-Disabled by default. Enable **Enable Lightweight Combat Tracker Dock (Opt-In)** in Module Settings. It only appears while a combat encounter is active.
+Enabled by default (can be turned off in Module Settings). It only appears while a combat encounter is active.
 
 - **Top-Center Carousel:** Shows turn order across the top of the screen with left and right control rails pinned in place so **Next**, **Prev**, **Start**, **Roll Initiative**, and **End Combat** never get cut off in large fights.
 - **Collapsible Bar:** Collapse the dock down to a compact bar showing the current round, active combatant, Delay, and Next Turn buttons.
@@ -184,7 +184,7 @@ Disabled by default. Enable **Enable Lightweight Combat Tracker Dock (Opt-In)** 
   - **Hover a card:** Highlights the token on the canvas and shows a compact stat/condition tooltip (HP, AC, Speed, Perception, and active PF2e conditions/effects for GMs/observers).
 - **Delay & Rejoin:** Click the hourglass button on the active turn to delay and move on. Delayed combatants appear in a small **Delayed** tray underneath the dock with **Rejoin** (slots right after the current combatant so they go next once the current turn finishes), a **Rejoin After…** picker to choose any other combatant, and a **Cancel** button. Players can request a rejoin for their own characters too.
 - **Customization Options (in Module Settings):**
-  - **Card Image Source:** Use Token (default), Actor Portrait, or Portrait for PCs Only.
+  - **Card Image Source:** Use Portrait (default), Token, or Portrait for PCs Only.
   - **Background Opacity (%):** Fade the outer dock backdrop all the way down to `0%` so the portrait cards and buttons float directly over the map.
   - **Active Turn Size & Position:** Make the active turn card Subtle, Prominent, or Extra Large, and place it on the Left Side or Centered in the carousel.
   - **Visual Toggles:** Show/hide rolled initiative numbers on cards, toggle the optional yellow active-turn border, toggle the near-death crimson tint, and toggle the optional turn slide animation.
@@ -252,9 +252,9 @@ Open from the **Planning GM Utilities** menu (**Custom Item Builder**) or the `P
 
 ---
 
-## 18. Performance Profiler (GM Only, Opt-In)
+## 18. Performance Profiler (GM Only)
 
-Disabled by default and strictly GM-only. Enable **Enable Performance Profiler** in Module Settings, then press `Shift + P` or click the gauge icon in **Planning GM Utilities**.
+Enabled by default and strictly GM-only (can be turned off in Module Settings). Press `Shift + P` or click the gauge icon in **Planning GM Utilities**.
 
 - **Overview & Mini HUD:** Shows current FPS, frame time, memory usage, stutters above your configured threshold, and an optional tiny floating HUD pill.
 - **Modules Leaderboard:** Lists active modules by errors, stutters, hook time, asset size, and stored data size, with a shortcut to Manage Modules.
@@ -298,17 +298,17 @@ Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities
 | **PF2e Character Checker** | Enable PF2e Character Checker | On | Enables PF2e Character Checker and inline character sheet guides. |
 | **PF2e Character Checker** | Show Character Sheet Completeness Guides | On | Shows inline build progress reminders on PF2e character sheets. |
 | **PF2e Character Checker** | Allow Players to Auto-Add & Sync Spellcasting | On | Lets players use the auto-create/sync spellcasting buttons on their own sheets. |
-| **PF2e Level Planner** | Enable PF2e Level Planner | Off | Enables PF2e Level Planner and the guided level-up assistant. |
-| **Combat Tracker Dock** | Enable Combat Tracker Dock | Off | Turns on the top-center Combat Tracker Dock during active combat. |
-| **Combat Tracker Dock** | Near-Death Crimson Tint | On | Adds a subtle red tint to living combatants at 25% HP or below. |
-| **Combat Tracker Dock** | Active Turn Highlight Size | Prominent | Size of the active combatant's card (Subtle, Prominent, Extra Large). |
-| **Combat Tracker Dock** | Active Turn Position | Left Side | Place the active turn on the left or centered in the carousel. |
-| **Combat Tracker Dock** | Yellow Border on Active Turn | Off | Adds a yellow outline and glow around the active turn card. |
-| **Combat Tracker Dock** | Card Image Source | Use Token | Choose between Token images, Actor Portraits, or Portraits for PCs Only. |
-| **Combat Tracker Dock** | Background Opacity (%) | `95%` | Adjust backdrop transparency (`0%` = floating cards and buttons over the map). |
-| **Combat Tracker Dock** | Show Initiative Numbers on Cards | On | Show or hide rolled initiative badges on cards. |
-| **Combat Tracker Dock** | Turn Slide Animation | Off | Adds a short slide transition when changing turns. |
-| **Performance Profiler** | Enable Performance Profiler | Off | Enables Performance Profiler in Planning GM Utilities (`Shift + P`). |
+| **PF2e Level Planner** | Enable PF2e Level Planner | On | Enables PF2e Level Planner and the guided level-up assistant. |
+| **Combat Tracker** | Enable Combat Tracker | On | Turns on the top-center Combat Tracker during active combat. |
+| **Combat Tracker** | Near-Death Crimson Tint | On | Adds a subtle red tint to living combatants at 25% HP or below. |
+| **Combat Tracker** | Active Turn Highlight Size | Extra Large | Size of the active combatant's card (Subtle, Prominent, Extra Large). |
+| **Combat Tracker** | Active Turn Position | Centered | Place the active turn on the left or centered in the carousel. |
+| **Combat Tracker** | Yellow Border on Active Turn | Off | Adds a yellow outline and glow around the active turn card. |
+| **Combat Tracker** | Card Image Source | Use Portrait | Choose between Actor Portraits, Token images, or Portraits for PCs Only. |
+| **Combat Tracker** | Background Opacity (%) | `0%` | Adjust backdrop transparency (`0%` = floating cards and buttons over the map). |
+| **Combat Tracker** | Show Initiative Numbers on Cards | Off | Show or hide rolled initiative badges on cards. |
+| **Combat Tracker** | Turn Slide Animation | On | Adds a short slide transition when changing turns. |
+| **Performance Profiler** | Enable Performance Profiler | On | Enables Performance Profiler in Planning GM Utilities (`Shift + P`). |
 | **Performance Profiler** | Stutter / Frame Spike Threshold (ms) | `100ms` | Minimum freeze duration before a frame spike is logged. |
 | **Macros & General** | Auto-Sync GM Utilities Macros | On | Automatically creates and updates macros in the `PF2e Awesome GM Utilities` folder for enabled utilities. |
 

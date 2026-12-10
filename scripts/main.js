@@ -829,14 +829,14 @@ function registerSettings() {
     }
   });
 
-  // ---- PF2e Level Planner (Opt-In, Default OFF) ----
+  // ---- PF2e Level Planner ----
   game.settings.register(MODULE_ID, "enableLevelPlanner", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Name"),
     hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Hint"),
     scope: "world",
     config: true,
     type: Boolean,
-    default: false,
+    default: true,
     onChange: (enabled) => {
       if (!enabled && levelPlannerInstance?.rendered) {
         levelPlannerInstance.close();
@@ -849,14 +849,14 @@ function registerSettings() {
     }
   });
 
-  // ---- Combat Tracker Dock (Opt-In, Default OFF) ----
+  // ---- Combat Tracker ----
   game.settings.register(MODULE_ID, COMBAT_DOCK_ENABLE_SETTING, {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableCombatDock.Name"),
     hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableCombatDock.Hint"),
     scope: "world",
     config: true,
     type: Boolean,
-    default: false,
+    default: true,
     onChange: (enabled) => {
       combatDockController.onSettingChanged(Boolean(enabled));
     }
@@ -885,7 +885,7 @@ function registerSettings() {
       large: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActiveScale.Large"),
       xlarge: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActiveScale.XLarge")
     },
-    default: "large",
+    default: "xlarge",
     onChange: () => {
       if (combatDockController.isEnabled()) combatDockController.sync();
     }
@@ -901,7 +901,7 @@ function registerSettings() {
       left: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActivePosition.Left"),
       center: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockActivePosition.Center")
     },
-    default: "left",
+    default: "center",
     onChange: () => {
       if (combatDockController.isEnabled()) combatDockController.sync();
     }
@@ -930,7 +930,7 @@ function registerSettings() {
       portrait: game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockImageSource.Portrait"),
       "pc-portrait": game.i18n.localize("PF2E_AWESOME_GM.Settings.CombatDockImageSource.PcPortrait")
     },
-    default: "token",
+    default: "portrait",
     onChange: () => {
       if (combatDockController.isEnabled()) combatDockController.sync();
     }
@@ -943,7 +943,7 @@ function registerSettings() {
     config: true,
     type: Number,
     range: { min: 0, max: 100, step: 5 },
-    default: 95,
+    default: 0,
     onChange: (val) => {
       if (combatDockController.isEnabled()) combatDockController.applyBgOpacity(val);
     }
@@ -955,7 +955,7 @@ function registerSettings() {
     scope: "world",
     config: true,
     type: Boolean,
-    default: true,
+    default: false,
     onChange: () => {
       if (combatDockController.isEnabled()) combatDockController.sync();
     }
@@ -967,17 +967,17 @@ function registerSettings() {
     scope: "world",
     config: true,
     type: Boolean,
-    default: false
+    default: true
   });
 
-  // ---- Performance Profiler (GM-Only Opt-In, Default OFF) ----
+  // ---- Performance Profiler (GM-Only) ----
   game.settings.register(MODULE_ID, "enablePerformanceMonitor", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePerformanceMonitor.Name"),
     hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnablePerformanceMonitor.Hint"),
     scope: "world",
     config: true,
     type: Boolean,
-    default: false,
+    default: true,
     onChange: (enabled) => {
       if (!game.user?.isGM) return;
       if (enabled) {
@@ -1133,7 +1133,7 @@ function injectSettingsSectionHeaders(html) {
     },
     {
       id: "pf2e-gm-hdr-combatdock",
-      title: "Combat Tracker Dock",
+      title: "Combat Tracker",
       gmOnly: true,
       keys: [
         COMBAT_DOCK_ENABLE_SETTING,

@@ -142,10 +142,10 @@ class PerformanceMonitorEngine {
   isEnabled() {
     if (!this.isUserGM()) return false;
     try {
-      if (!game?.settings?.settings?.has?.(`${MODULE_ID}.enablePerformanceMonitor`)) return false;
+      if (!game?.settings?.settings?.has?.(`${MODULE_ID}.enablePerformanceMonitor`)) return true;
       return Boolean(game.settings.get(MODULE_ID, "enablePerformanceMonitor"));
     } catch {
-      return false;
+      return true;
     }
   }
 

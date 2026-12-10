@@ -869,7 +869,7 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._scanStatus = "";
     this._savedScrollTop = 0;
     this._savedInnerScrolls = {};
-    this._openSections = { journals: true, scenes: true, actors: false, packs: false };
+    this._openSections = { journals: false, scenes: false, actors: false, packs: false };
     this._selectedJournalIds = new Set();
     this._selectedSceneIds = new Set();
     this._selectedActorFolderIds = new Set();
