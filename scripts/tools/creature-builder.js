@@ -432,6 +432,11 @@ function createHazardStateFromPreset(presetId, level = 1) {
     triggerText: d.triggerText || "",
     effectText: d.effectText || "",
     routineText: d.routineText || "",
+    routineCustomOffense: false,
+    routineSaveType: d.routineSaveType || d.saveType || "reflex",
+    routineSaveDcTier: d.routineSaveDcTier || d.saveDcTier || "high",
+    routineDmgTier: d.routineDmgTier || d.dmgTier || "high",
+    routineDamageType: d.routineDamageType || d.damageType || "bludgeoning",
     resetText: d.resetText || "",
     // Optional numeric overrides (blank = auto from GM Core tables)
     overrideStealthDc: "",
@@ -442,7 +447,9 @@ function createHazardStateFromPreset(presetId, level = 1) {
     overrideRef: "",
     overrideAtk: "",
     overrideSaveDc: "",
-    overrideDmg: ""
+    overrideDmg: "",
+    overrideRoutineSaveDc: "",
+    overrideRoutineDmg: ""
   };
 }
 
@@ -556,6 +563,15 @@ function computeEffectiveHazardStats(h) {
   const saveDc = parseOptionalInt(h.overrideSaveDc) ?? row.saveDc[h.saveDcTier] ?? row.saveDc.high;
   const damageFormula = String(h.overrideDmg || "").trim() || dmgTable[h.dmgTier] || dmgTable.high;
 
+  const routineSaveDc = h.routineCustomOffense
+    ? (parseOptionalInt(h.overrideRoutineSaveDc) ?? row.saveDc[h.routineSaveDcTier] ?? row.saveDc.high)
+    : saveDc;
+  const routineDamageFormula = h.routineCustomOffense
+    ? (String(h.overrideRoutineDmg || "").trim() || row.complexDmg[h.routineDmgTier] || row.complexDmg.high)
+    : damageFormula;
+  const routineSaveType = h.routineCustomOffense ? (h.routineSaveType || h.saveType) : h.saveType;
+  const routineDamageType = h.routineCustomOffense ? (h.routineDamageType || h.damageType) : h.damageType;
+
   const stealthProf = h.stealthProf === "auto" ? autoProf : h.stealthProf;
   const disableOptions = (Array.isArray(h.disableOptions) && h.disableOptions.length > 0
     ? h.disableOptions
@@ -589,7 +605,11 @@ function computeEffectiveHazardStats(h) {
     bt,
     attackBonus,
     saveDc,
-    damageFormula
+    damageFormula,
+    routineSaveDc,
+    routineDamageFormula,
+    routineSaveType,
+    routineDamageType
   };
 }
 
@@ -1165,6 +1185,7 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     const hazardHasOverrides = Boolean(
       h.overrideStealthDc || h.overrideAc || h.overrideHardness ||
       h.overrideHp || h.overrideFort || h.overrideRef || h.overrideAtk || h.overrideSaveDc || h.overrideDmg ||
+      h.overrideRoutineSaveDc || h.overrideRoutineDmg ||
       h.disableOptions.some((d) => String(d.overrideDc || "").trim())
     );
 
@@ -1345,11 +1366,17 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       hazardCanAddDisable: hStats.disableOptions.length < 4,
       hazardRarities: RARITY_OPTIONS.map((r) => ({ ...r, selected: r.id === h.rarity })),
       hazardDamageTypes: DAMAGE_TYPES.map((dt) => ({ ...dt, selected: dt.id === h.damageType })),
+      hazardRoutineDamageTypes: DAMAGE_TYPES.map((dt) => ({ ...dt, selected: dt.id === h.routineDamageType })),
       hazardStealthProfs: hazardProfOptions(h.stealthProf),
       hazardSaveTypes: [
         { id: "fortitude", label: "Fortitude", selected: h.saveType === "fortitude" },
         { id: "reflex", label: "Reflex", selected: h.saveType === "reflex" },
         { id: "will", label: "Will", selected: h.saveType === "will" }
+      ],
+      hazardRoutineSaveTypes: [
+        { id: "fortitude", label: "Fortitude", selected: h.routineSaveType === "fortitude" },
+        { id: "reflex", label: "Reflex", selected: h.routineSaveType === "reflex" },
+        { id: "will", label: "Will", selected: h.routineSaveType === "will" }
       ],
       hazardOffenseModes: [
         { id: "save", label: "Saving Throw", selected: h.offenseMode === "save" },
@@ -1365,6 +1392,8 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       hRefTiers: tierButtons3("refTier", h.refTier),
       hSaveDcTiers: tierButtons3("saveDcTier", h.saveDcTier),
       hDmgTiers: tierButtons3("dmgTier", h.dmgTier),
+      hRoutineSaveDcTiers: tierButtons3("routineSaveDcTier", h.routineSaveDcTier),
+      hRoutineDmgTiers: tierButtons3("routineDmgTier", h.routineDmgTier),
 
       // Monster tab data
       monster: m,
@@ -1721,7 +1750,9 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
         fortTier: "overrideFort",
         refTier: "overrideRef",
         saveDcTier: "overrideSaveDc",
-        dmgTier: "overrideDmg"
+        dmgTier: "overrideDmg",
+        routineSaveDcTier: "overrideRoutineSaveDc",
+        routineDmgTier: "overrideRoutineDmg"
       };
       if (overrideMap[field]) this._hazard[overrideMap[field]] = "";
       this.render({ force: false });
@@ -1772,7 +1803,9 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       overrideRef: "",
       overrideAtk: "",
       overrideSaveDc: "",
-      overrideDmg: ""
+      overrideDmg: "",
+      overrideRoutineSaveDc: "",
+      overrideRoutineDmg: ""
     });
     for (const opt of this._hazard.disableOptions) {
       opt.overrideDc = "";
@@ -2111,8 +2144,16 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     });
     const disableHtml = disableLines.join("");
 
+    const routineTokenCtx = {
+      saveType: stats.routineSaveType,
+      saveDc: stats.routineSaveDc,
+      damageFormula: stats.routineDamageFormula,
+      damageType: stats.routineDamageType,
+      condMap
+    };
+
     const descriptionHtml = toParagraphHtml(expandHazardTokens(h.description, tokenCtx));
-    const routineHtml = h.isComplex ? toParagraphHtml(expandHazardTokens(h.routineText, tokenCtx)) : "";
+    const routineHtml = h.isComplex ? toParagraphHtml(expandHazardTokens(h.routineText, routineTokenCtx)) : "";
     const resetHtml = toParagraphHtml(expandHazardTokens(h.resetText, tokenCtx));
 
     const triggerPart = String(h.triggerText || "").trim();

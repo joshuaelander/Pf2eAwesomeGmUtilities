@@ -342,10 +342,62 @@
       </label>
 
       {{#if hazard.isComplex}}
-      <label class="cb-field">
-        <span>Complex Routine (Actions Each Turn)</span>
-        <textarea class="cb-textarea" rows="2" data-cb-hazard-text="routineText">{{hazard.routineText}}</textarea>
-      </label>
+      <div class="cb-routine-box">
+        <div class="cb-routine-head">
+          <span class="cb-routine-title">Complex Routine (Actions Each Turn)</span>
+          <label class="cb-check-inline">
+            <input type="checkbox" {{#if hazard.routineCustomOffense}}checked{{/if}} data-cb-hazard-change="routineCustomOffense" />
+            <span>Different Save / Damage for Routine</span>
+          </label>
+        </div>
+
+        {{#if hazard.routineCustomOffense}}
+        <div class="cb-grid-2">
+          <label class="cb-field">
+            <span>Routine Saving Throw</span>
+            <select class="cb-select" data-cb-hazard-change="routineSaveType">
+              {{#each hazardRoutineSaveTypes}}
+              <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="cb-field">
+            <span>Routine Damage Type</span>
+            <select class="cb-select" data-cb-hazard-change="routineDamageType">
+              {{#each hazardRoutineDamageTypes}}
+              <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+        </div>
+
+        <div class="cb-tier-list">
+          <div class="cb-tier-row">
+            <span class="cb-tier-name">Routine DC</span>
+            <div class="cb-tier-pills">
+              {{#each hRoutineSaveDcTiers}}
+              <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setHazardTier" data-field="{{this.field}}" data-tier="{{this.id}}">{{this.label}}</button>
+              {{/each}}
+            </div>
+            <span class="cb-tier-val">DC {{hStats.routineSaveDc}}</span>
+            <input type="number" class="cb-input cb-override-input" value="{{hazard.overrideRoutineSaveDc}}" data-cb-hazard-change="overrideRoutineSaveDc" placeholder="Auto" />
+          </div>
+
+          <div class="cb-tier-row">
+            <span class="cb-tier-name">Routine Dmg</span>
+            <div class="cb-tier-pills">
+              {{#each hRoutineDmgTiers}}
+              <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setHazardTier" data-field="{{this.field}}" data-tier="{{this.id}}">{{this.label}}</button>
+              {{/each}}
+            </div>
+            <span class="cb-tier-val">{{hStats.routineDamageFormula}} {{hazard.routineDamageType}}</span>
+            <input type="text" class="cb-input cb-override-wide" value="{{hazard.overrideRoutineDmg}}" data-cb-hazard-change="overrideRoutineDmg" placeholder="Dice override" />
+          </div>
+        </div>
+        {{/if}}
+
+        <textarea class="cb-textarea" rows="2" data-cb-hazard-text="routineText" placeholder="Describe the hazard's Routine actions ({save} and {damage} use the Routine values above)...">{{hazard.routineText}}</textarea>
+      </div>
       {{/if}}
 
       <div class="cb-grid-2">
