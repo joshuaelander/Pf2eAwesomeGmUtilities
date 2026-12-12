@@ -62,7 +62,8 @@ export {
   collectActorGrantedSpellsProgression,
   formatSlotsSummary,
   normalizeSlug,
-  resolveSpellDocumentByUuid
+  resolveSpellDocumentByUuid,
+  warmDomainSpellCache
 };
 
 const LEGACY_SKILL_MAP = {
@@ -2068,7 +2069,22 @@ function analyzeSpellcasting(actor, level, dualInfo) {
     const entrySpells = allSpells.filter(s => s.system?.location?.value === entry.id);
     const { uuids: existingUuids, names: existingNames } = indexSpellUuidsAndNames(entrySpells);
 
-    const missingAutoSpells = unlockedAutoSpells.filter(sp => !isSpellAlreadyInEntry(sp, existingUuids, existingNames));
+    const isFocusSrc = Boolean(src.isFocus || src.castingType === "focus");
+    const focusChoiceTotal = isFocusSrc
+      ? unlockedChoiceGroups.reduce((s, g) => s + Math.max(1, Number(g.pickCount || 1)), 0)
+      : 0;
+    const focusExpectedCount = isFocusSrc
+      ? Math.max(1, Number(src.expectedFocusSpells || 1), unlockedAutoSpells.length + focusChoiceTotal)
+      : 0;
+    const missingAutoSpells = unlockedAutoSpells.filter(sp => {
+      if (isSpellAlreadyInEntry(sp, existingUuids, existingNames)) return false;
+      // Avoid a false "Auto-add available: <Domain> Domain Spell" flash right after reload while the
+      // domain spell journal cache is still warming if the focus entry already has its full spell count.
+      if (isFocusSrc && sp.domainSlug && !sp.uuid && entrySpells.length >= focusExpectedCount) {
+        return false;
+      }
+      return true;
+    });
 
     // For Cleric Divine Font: check whether the chosen Heal / Harm spell is already prepared in all fontRank slots!
     let needsFontPrepare = false;
@@ -2354,6 +2370,7 @@ function analyzeSpellcasting(actor, level, dualInfo) {
   return {
     isSpellcaster: expectedSources.length > 0 || existingEntries.length > 0 || focusEntries.length > 0,
     hasExpectedSources: expectedSources.length > 0,
+    hasDeferredDomain: Boolean(grantedProg.hasDeferredDomain),
     sources: items,
     existingCount: existingEntries.length,
     focusCount: focusEntries.length,

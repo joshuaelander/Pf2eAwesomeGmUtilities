@@ -31,7 +31,8 @@ import {
   restoreCheckerIssue,
   sanitizeIssueId,
   saveCheckerOverrides,
-  syncSpellcastingEntrySlots
+  syncSpellcastingEntrySlots,
+  warmDomainSpellCache
 } from "./character-checker-engine.js";
 import {
   buildLevelRoadmap,
@@ -263,24 +264,37 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
       this._selectedActorId = actors[0]?.id || null;
     }
 
-    const roster = [];
+    let roster = [];
     let selectedReport = null;
+    let needsDomainWarm = false;
 
-    for (const actor of actors) {
-      const report = analyzeCharacter(actor);
-      if (!report) continue;
-      const isSelected = actor.id === this._selectedActorId;
-      roster.push({
-        id: actor.id,
-        name: report.actorName,
-        img: report.actorImg,
-        level: report.level,
-        classDisplay: report.classDisplay,
-        status: report.status,
-        statusLabel: report.statusLabel,
-        isSelected
-      });
-      if (isSelected) selectedReport = report;
+    const buildRoster = () => {
+      roster = [];
+      selectedReport = null;
+      needsDomainWarm = false;
+      for (const actor of actors) {
+        const report = analyzeCharacter(actor);
+        if (!report) continue;
+        if (report.spellcasting?.hasDeferredDomain) needsDomainWarm = true;
+        const isSelected = actor.id === this._selectedActorId;
+        roster.push({
+          id: actor.id,
+          name: report.actorName,
+          img: report.actorImg,
+          level: report.level,
+          classDisplay: report.classDisplay,
+          status: report.status,
+          statusLabel: report.statusLabel,
+          isSelected
+        });
+        if (isSelected) selectedReport = report;
+      }
+    };
+
+    buildRoster();
+    if (needsDomainWarm) {
+      await warmDomainSpellCache();
+      buildRoster();
     }
 
     const selectedActor = this._selectedActorId ? game.actors?.get(this._selectedActorId) : null;
@@ -962,6 +976,7 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
 const expandedSkillsGuideActors = new Set();
 const expandedSpellGuideActors = new Set();
 const expandedFormulaGuideActors = new Set();
+const pendingDomainWarmSheets = new WeakSet();
 
 /**
  * Registers the `renderCharacterSheetPF2e` hook that injects helpful, unified
@@ -1248,6 +1263,12 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
     // C. Spellcasting Tab: Unified Collapsible Spellcasting Check Strip
     // ---------------------------------------------------------------------
     const spellTab = root.querySelector('.tab[data-tab="spellcasting"]');
+    if (report.spellcasting.hasDeferredDomain && !pendingDomainWarmSheets.has(sheet)) {
+      pendingDomainWarmSheets.add(sheet);
+      warmDomainSpellCache().then(() => {
+        if (sheet.rendered) sheet.render({ force: false });
+      }).catch(() => {});
+    }
     if (spellTab && report.spellcasting.hasExpectedSources && !spellTab.querySelector(".pf2e-cc-sheet-spells-bar")) {
       const sp = report.spellcasting;
       const isExpanded = expandedSpellGuideActors.has(actor.id);
@@ -1444,7 +1465,14 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
         ev.stopPropagation();
         if (!canAutoModifySpellcasting(actor)) return;
         await runLockedActorAction(actor, syncAllBtn, async () => {
-          await executeSyncAllSpells(actor, { includeActorName: false });
+          const res = await executeSyncAllSpells(actor, { includeActorName: false });
+          const madeChanges = (res?.created?.length || 0)
+            + (res?.synced?.length || 0)
+            + (res?.addedSpells?.length || 0)
+            + (res?.preparedFonts?.length || 0);
+          if (madeChanges === 0 && sheet.rendered) {
+            sheet.render({ force: false });
+          }
         });
       });
 
