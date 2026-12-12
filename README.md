@@ -36,7 +36,7 @@ See [WIKI.md](WIKI.md) for usage guides, tips, and settings.
 | PF2e GM Screen | `Shift + G` | GM |
 | Quick File Browser | `Shift + F` | GM |
 | GM Sticky Note | `Shift + N` | GM |
-| Quick Shapes | `Shift + T` | GM |
+| Quick Shapes | *(Unbound by default)* | GM |
 | Performance Checker *(when enabled)* | `Shift + P` | GM |
 
 ## Info & Support

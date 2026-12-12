@@ -1312,10 +1312,8 @@ function registerKeybindings() {
 
   game.keybindings.register(MODULE_ID, "toggleQuickShapes", {
     name: "Toggle Quick Shapes",
-    hint: "Quickly open or close Quick Shapes.",
-    editable: [
-      { key: "KeyT", modifiers: ["Shift"] }
-    ],
+    hint: "Quickly open or close Quick Shapes (unbound by default; set your own shortcut in Configure Controls).",
+    editable: [],
     onDown: () => {
       if (!game.user?.isGM || !isQuickShapesEnabled()) return false;
       getQuickShapes().toggle();

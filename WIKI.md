@@ -193,7 +193,7 @@ Enabled by default (can be turned off in Module Settings). It only appears while
 
 ## 13. Quick Shapes & Area Effects (GM Only)
 
-Open with `Shift + T`, the **GM Utilities** menu, or the Regions toolbar. Lets you place PF2e measured shapes and tactical zones on the map without digging through region menus.
+Open from the **Session GM Utilities** menu, the Regions toolbar, or an optional custom shortcut in Configure Controls. Lets you place PF2e measured shapes and tactical zones on the map without digging through region menus.
 
 - **Shapes & PF2e Sizes:** Pick **Burst**, **Emanation**, **90° Cone**, **Line** (5, 10, or 15 ft wide), or **Square / Box**, choose a quick PF2e size or type a custom distance, pick a color, and choose **Everyone** or **GM Only** visibility.
 - **Placing Shapes:** Click **Place on Canvas** to place with a live preview (scroll wheel rotates cones and lines; right-click or press `ESC` to cancel), or click **On Token** to center a burst, emanation, or square directly on the selected token (with an optional **Follow Selected Token** toggle).
@@ -334,5 +334,5 @@ All shortcuts can be changed under **Configure Controls → PF2e Awesome GM Util
 | PF2e GM Screen | `Shift + G` | GM |
 | Quick File Browser | `Shift + F` | GM |
 | GM Sticky Note | `Shift + N` | GM |
-| Quick Shapes | `Shift + T` | GM |
+| Quick Shapes | *(Unbound by default)* | GM |
 | Performance Checker *(when enabled)* | `Shift + P` | GM |
