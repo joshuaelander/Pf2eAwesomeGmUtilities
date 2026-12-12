@@ -67,6 +67,15 @@ import {
   isLevelPlannerEnabled,
   revertActorToLevel
 } from "./character/level-planner-engine.js";
+import {
+  BROWSER_QUICK_ADD_ENABLE_SETTING,
+  BROWSER_QUICK_ADD_CLOSE_FEATS_SETTING,
+  BROWSER_QUICK_ADD_CLOSE_OTHER_SETTING,
+  isBrowserQuickAddEnabled,
+  setBrowserQuickAddEnabled,
+  setBrowserQuickAddContext,
+  refreshBrowserQuickAddBar
+} from "./character/browser-quick-add.js";
 import { GmScreenApp } from "./gm-screen/gm-screen-app.js";
 import { FileBrowserApp } from "./tools/file-browser.js";
 import {
@@ -829,6 +838,43 @@ function registerSettings() {
     }
   });
 
+  // PF2e Character Checker: Compendium Browser Quick-Add (GM & Players)
+  game.settings.register(MODULE_ID, BROWSER_QUICK_ADD_ENABLE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableBrowserQuickAdd.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableBrowserQuickAdd.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      setBrowserQuickAddEnabled(Boolean(enabled));
+    }
+  });
+
+  game.settings.register(MODULE_ID, BROWSER_QUICK_ADD_CLOSE_FEATS_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.BrowserQuickAddCloseFeats.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.BrowserQuickAddCloseFeats.Hint"),
+    scope: "client",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => {
+      refreshBrowserQuickAddBar();
+    }
+  });
+
+  game.settings.register(MODULE_ID, BROWSER_QUICK_ADD_CLOSE_OTHER_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.BrowserQuickAddCloseOther.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.BrowserQuickAddCloseOther.Hint"),
+    scope: "client",
+    config: true,
+    type: Boolean,
+    default: false,
+    onChange: () => {
+      refreshBrowserQuickAddBar();
+    }
+  });
+
   // ---- PF2e Level Planner ----
   game.settings.register(MODULE_ID, "enableLevelPlanner", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableLevelPlanner.Name"),
@@ -1123,7 +1169,14 @@ function injectSettingsSectionHeaders(html) {
       id: "pf2e-gm-hdr-characterchecker",
       title: "PF2e Character Checker",
       gmOnly: true,
-      keys: ["enableCharacterChecker", "showCharacterSheetGuides", "allowPlayerAutoSpellcasting"]
+      keys: [
+        "enableCharacterChecker",
+        "showCharacterSheetGuides",
+        "allowPlayerAutoSpellcasting",
+        BROWSER_QUICK_ADD_ENABLE_SETTING,
+        BROWSER_QUICK_ADD_CLOSE_FEATS_SETTING,
+        BROWSER_QUICK_ADD_CLOSE_OTHER_SETTING
+      ]
     },
     {
       id: "pf2e-gm-hdr-levelplanner",
@@ -2060,6 +2113,14 @@ Hooks.once("ready", async () => {
     applyLevelUp: (actor) => applyPlannedLevelUp(actor),
     inspectRevert: (actor, targetLevel) => inspectLevelRevert(actor, targetLevel),
     revertToLevel: (actor, targetLevel, options) => revertActorToLevel(actor, targetLevel, options)
+  };
+
+  // PF2e Character Checker: Compendium Browser Quick-Add (GM & Players when enabled by GM)
+  setBrowserQuickAddEnabled(isBrowserQuickAddEnabled());
+  game.pf2eAwesomeGmUtilities.browserQuickAdd = {
+    isEnabled: () => isBrowserQuickAddEnabled(),
+    setContext: (ctx) => setBrowserQuickAddContext(ctx),
+    refresh: () => refreshBrowserQuickAddBar()
   };
 
   // Lightweight Combat Tracker Dock (Opt-In; zero hooks when disabled, auto-mounts during active combat)

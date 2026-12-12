@@ -418,6 +418,18 @@
         "Name": "Allow Players to Auto-Add & Sync Spellcasting Entries",
         "Hint": "Allows players who own a character sheet to click 'Add Entry' and 'Sync Slots' on their Spellcasting tab and in PF2e Character Checker. When disabled, only the GM sees the auto-create buttons."
       },
+      "EnableBrowserQuickAdd": {
+        "Name": "Compendium Browser: Quick-Add Button",
+        "Hint": "Adds a lightweight '+ Add' button and target character bar to PF2e Compendium Browser tabs (Feats, Spells, and Equipment without native Take/Buy buttons) for GMs and Players so items can be added without dragging. Zero overhead when disabled or when the browser is closed."
+      },
+      "BrowserQuickAddCloseFeats": {
+        "Name": "Compendium Browser: Auto-Close After Adding Feats",
+        "Hint": "Automatically closes the PF2e Compendium Browser right after clicking '+ Add' on a Feat (default ON)."
+      },
+      "BrowserQuickAddCloseOther": {
+        "Name": "Compendium Browser: Auto-Close After Adding Spells & Equipment",
+        "Hint": "Automatically closes the PF2e Compendium Browser right after clicking '+ Add' on a Spell or Equipment item (default OFF so you can add multiple spells or items in a row)."
+      },
       "EnableLevelPlanner": {
         "Name": "Enable PF2e Level Planner",
         "Hint": "Enables the lightweight PF2e Level Planner and 1-click Guided Level-Up Assistant for GMs and players (on Character Sheets, PF2e Character Checker, and the Utilities menu). Reads schedules directly from live PF2e class items and integrates with PF2e's native Compendium Browser. Turn OFF for zero sheet or menu overhead."

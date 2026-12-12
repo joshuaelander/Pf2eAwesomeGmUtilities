@@ -134,6 +134,7 @@ Open from the **GM Utilities** menu, the macro, or the checklist button on a cha
 - **Whisper Checklist:** Send a clean summary of missing items directly to the owning player with one click.
 - **Character Sheet Guides:** Shows compact progress reminders on the Character, Skills, Spellcasting, Feats, and Crafting tabs (can be toggled off in settings).
 - **Auto-Create & Sync Spellcasting:** Detects spellcasting from primary class, dual class, and archetype dedications (plus Focus spell features) and lets you create or sync missing spellcasting entries and slot counts without wiping prepared spells.
+- **Compendium Browser Quick-Add:** Adds a lightweight **+ Add** button and target-character bar inside PF2e's native Compendium Browser (**Feats**, **Spells**, and **Equipment** rows that don't already show Take/Buy) for both GMs and Players. Automatically slots Feats into the clicked or matching empty slot, adds Spells into the chosen Spellcasting Entry, stacks Consumables cleanly in Inventory, and supports auto-closing after adding Feats (ON by default) or Spells & Equipment (OFF by default).
 
 ---
 
@@ -305,6 +306,9 @@ Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities
 | **PF2e Character Checker** | Enable PF2e Character Checker | On | Enables PF2e Character Checker and inline character sheet guides. |
 | **PF2e Character Checker** | Show Character Sheet Completeness Guides | On | Shows inline build progress reminders on PF2e character sheets. |
 | **PF2e Character Checker** | Allow Players to Auto-Add & Sync Spellcasting | On | Lets players use the auto-create/sync spellcasting buttons on their own sheets. |
+| **PF2e Character Checker** | Compendium Browser: Quick-Add Button | On | Adds a lightweight `+ Add` button to PF2e Compendium Browser (Feats, Spells, and Equipment without Take/Buy) for GMs and Players. |
+| **PF2e Character Checker** | Compendium Browser: Auto-Close After Adding Feats | On | Automatically closes the Compendium Browser after quick-adding a Feat. |
+| **PF2e Character Checker** | Compendium Browser: Auto-Close After Adding Spells & Equipment | Off | Automatically closes the Compendium Browser after quick-adding a Spell or Equipment item. |
 | **PF2e Level Planner** | Enable PF2e Level Planner | On | Enables PF2e Level Planner and the guided level-up assistant. |
 | **Combat Tracker** | Enable Combat Tracker | On | Turns on the top-center Combat Tracker during active combat. |
 | **Combat Tracker** | Near-Death Crimson Tint | On | Adds a subtle red tint to living combatants at 25% HP or below. |
