@@ -125,7 +125,7 @@ async function getGlossaryAbilitiesIndex() {
       const index = await pack.getIndex({
         fields: ["type", "system.actionType.value", "system.actions.value", "system.category", "system.traits.value"]
       });
-      return index
+      return Array.from(index)
         .filter((e) => e && e.name)
         .map((e) => {
           const actionType = e.system?.actionType?.value || "passive";
@@ -157,10 +157,20 @@ async function getSpellSrdIndex() {
     const pack = game.packs?.get("pf2e.spells-srd");
     if (!pack) return [];
     try {
-      return await pack.getIndex({
-        fields: ["type", "system.level.value", "system.traits.traditions", "system.traits.rarity", "system.traits.value"]
+      const index = await pack.getIndex({
+        fields: [
+          "type",
+          "system.level.value",
+          "system.traits.traditions",
+          "system.traditions.value",
+          "system.traits.rarity",
+          "system.traits.value",
+          "system.ritual"
+        ]
       });
-    } catch {
+      return Array.from(index);
+    } catch (err) {
+      console.warn("PF2e Awesome GM Utilities | Could not load pf2e.spells-srd index:", err);
       return [];
     }
   })();
@@ -421,6 +431,8 @@ function createMonsterStateFromRole(roleId, level = 1) {
     draftAbilityName: "",
     draftAbilityCost: "2", // "1"|"2"|"3"|"reaction"|"free"|"passive"
     draftAbilityCategory: "offensive",
+    draftAbilityBasicSave: true,
+    draftAbilityDmgType: "bludgeoning",
     draftAbilityDesc: "",
     // Optional Spellcasting
     enableSpellcasting: Boolean(role.spellcasting),
@@ -1013,6 +1025,7 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
         refSigned: fmtSigned(mStats.ref),
         willSigned: fmtSigned(mStats.will),
         spellAtkSigned: fmtSigned(mStats.spellAtk),
+        primaryAtkSigned: fmtSigned(mStats.strikes[0]?.resolvedAtk ?? mStats.row.atk.moderate),
         skillModSigned: fmtSigned(mStats.skillMod),
         maxSpellRank: Math.max(1, Math.min(10, Math.ceil(Math.max(1, m.level) / 2)))
       },
@@ -1075,7 +1088,11 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
         { id: "offensive", label: "Offensive", selected: m.draftAbilityCategory === "offensive" },
         { id: "defensive", label: "Defensive", selected: m.draftAbilityCategory === "defensive" },
         { id: "interaction", label: "Interaction", selected: m.draftAbilityCategory === "interaction" }
-      ]
+      ],
+      draftAbilityDamageTypes: DAMAGE_TYPES.map((dt) => ({
+        ...dt,
+        selected: dt.id === (m.draftAbilityDmgType || "bludgeoning")
+      }))
     };
   }
 
@@ -1460,12 +1477,19 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
   static _onInsertAbilityTag(_event, target) {
     const tagKind = target.dataset.tagKind;
     const mStats = computeEffectiveMonsterStats(this._monster);
+    const basicSuffix = this._monster.draftAbilityBasicSave ? "|basic:true" : "";
+    const dmgType = this._monster.draftAbilityDmgType || "bludgeoning";
+    const atkBonus = mStats.strikes[0]?.resolvedAtk ?? mStats.row.atk.moderate;
+    const atkSigned = fmtSigned(atkBonus);
+
     let snippet = "";
-    if (tagKind === "fort") snippet = `@Check[fortitude|dc:${mStats.dc}]`;
-    else if (tagKind === "ref") snippet = `@Check[reflex|dc:${mStats.dc}|basic:true]`;
-    else if (tagKind === "will") snippet = `@Check[will|dc:${mStats.dc}]`;
-    else if (tagKind === "dmg") snippet = `@Damage[${mStats.row.dmg.moderate}[bludgeoning]]`;
-    else if (tagKind === "aoe") snippet = `@Damage[${mStats.areaLimited}[fire]]`;
+    if (tagKind === "fort") snippet = `@Check[fortitude|dc:${mStats.dc}${basicSuffix}]`;
+    else if (tagKind === "ref") snippet = `@Check[reflex|dc:${mStats.dc}${basicSuffix}]`;
+    else if (tagKind === "will") snippet = `@Check[will|dc:${mStats.dc}${basicSuffix}]`;
+    else if (tagKind === "atk") snippet = `[[/r 1d20${atkSigned} # Attack Roll]]`;
+    else if (tagKind === "dmg") snippet = `@Damage[${mStats.row.dmg.moderate}[${dmgType}]]`;
+    else if (tagKind === "dmgHigh") snippet = `@Damage[${mStats.row.dmg.high}[${dmgType}]]`;
+    else if (tagKind === "aoe") snippet = `@Damage[${mStats.areaLimited}[${dmgType}]]`;
 
     const textarea = this.element?.querySelector('[data-cb-monster-text="draftAbilityDesc"]');
     const current = this._monster.draftAbilityDesc || "";
@@ -1923,19 +1947,27 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
 
     const spellPack = game.packs?.get("pf2e.spells-srd");
     const spellIndex = await getSpellSrdIndex();
-    if (!spellPack || !spellIndex.length) return;
+    if (!spellPack || !Array.isArray(spellIndex) || spellIndex.length === 0) return;
+
+    const extractTraditions = (s) => {
+      const raw = s?.system?.traits?.traditions ?? s?.system?.traditions?.value ?? s?.system?.traditions ?? [];
+      const arr = Array.isArray(raw) ? raw : (raw instanceof Set ? Array.from(raw) : []);
+      return arr.map((t) => String(t || "").toLowerCase());
+    };
 
     const pickSpellsForRank = (rank, isCantrip, count) => {
       const pool = spellIndex.filter((s) => {
-        if (s.type !== "spell") return false;
+        if (!s || s.type !== "spell") return false;
+        if (s.system?.ritual) return false;
         const rarity = String(s.system?.traits?.rarity || "common").toLowerCase();
         if (rarity !== "common") return false;
-        const tList = (s.system?.traits?.value || []).map((t) => String(t).toLowerCase());
+        const tList = (Array.isArray(s.system?.traits?.value) ? s.system.traits.value : [])
+          .map((t) => String(t).toLowerCase());
         if (tList.includes("focus") || tList.includes("ritual")) return false;
         const hasCantrip = tList.includes("cantrip");
         if (isCantrip !== hasCantrip) return false;
         if (!isCantrip && Number(s.system?.level?.value) !== rank) return false;
-        const trads = (s.system?.traits?.traditions || []).map((t) => String(t).toLowerCase());
+        const trads = extractTraditions(s);
         return trads.includes(tradition);
       });
 
@@ -1950,9 +1982,8 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
 
     const picksByRank = new Map();
     picksByRank.set(0, pickSpellsForRank(1, true, 4));
-    const startRank = Math.max(1, maxRank - 2); // Keep spell list focused on top 3 ranks so sheets stay readable
-    for (let r = startRank; r <= maxRank; r++) {
-      const count = prepType === "innate" ? 1 : (r === maxRank ? 2 : 3);
+    for (let r = 1; r <= maxRank; r++) {
+      const count = prepType === "innate" ? 1 : (r === maxRank ? 2 : (r >= maxRank - 1 ? 3 : 2));
       picksByRank.set(r, pickSpellsForRank(r, false, count));
     }
 

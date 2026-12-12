@@ -771,7 +771,12 @@
 }
 
 .cb-custom-ab-row textarea {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.cb-custom-ab-row button {
+  flex: 0 0 auto;
 }
 
 /* Shared Action Buttons */

@@ -754,11 +754,25 @@
             </label>
           </div>
           <div class="cb-tag-bar">
-            <span>Insert Scaled Tag:</span>
-            <button type="button" class="cb-tag-btn" data-action="insertAbilityTag" data-tag-kind="fort">Fort DC {{mStats.dc}}</button>
-            <button type="button" class="cb-tag-btn" data-action="insertAbilityTag" data-tag-kind="ref">Basic Ref DC {{mStats.dc}}</button>
-            <button type="button" class="cb-tag-btn" data-action="insertAbilityTag" data-tag-kind="will">Will DC {{mStats.dc}}</button>
-            <button type="button" class="cb-tag-btn" data-action="insertAbilityTag" data-tag-kind="dmg">Strike Dmg ({{mStats.row.dmg.moderate}})</button>
+            <span>Saves &amp; Attack:</span>
+            <label class="cb-check-inline">
+              <input type="checkbox" {{#if monster.draftAbilityBasicSave}}checked{{/if}} data-cb-monster-change="draftAbilityBasicSave" />
+              <span>Basic</span>
+            </label>
+            <button type="button" class="cb-tag-btn" data-action="insertAbilityTag" data-tag-kind="fort">{{#if monster.draftAbilityBasicSave}}Basic {{/if}}Fort DC {{mStats.dc}}</button>
+            <button type="button" class="cb-tag-btn" data-action="insertAbilityTag" data-tag-kind="ref">{{#if monster.draftAbilityBasicSave}}Basic {{/if}}Ref DC {{mStats.dc}}</button>
+            <button type="button" class="cb-tag-btn" data-action="insertAbilityTag" data-tag-kind="will">{{#if monster.draftAbilityBasicSave}}Basic {{/if}}Will DC {{mStats.dc}}</button>
+            <button type="button" class="cb-tag-btn" data-action="insertAbilityTag" data-tag-kind="atk">Attack ({{mStats.primaryAtkSigned}})</button>
+          </div>
+          <div class="cb-tag-bar">
+            <span>Damage:</span>
+            <select class="cb-select cb-select-compact" data-cb-monster-change="draftAbilityDmgType" title="Damage type for inserted @Damage tags">
+              {{#each draftAbilityDamageTypes}}
+              <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+              {{/each}}
+            </select>
+            <button type="button" class="cb-tag-btn" data-action="insertAbilityTag" data-tag-kind="dmg">Attack Dmg ({{mStats.row.dmg.moderate}})</button>
+            <button type="button" class="cb-tag-btn" data-action="insertAbilityTag" data-tag-kind="dmgHigh">High Dmg ({{mStats.row.dmg.high}})</button>
             <button type="button" class="cb-tag-btn" data-action="insertAbilityTag" data-tag-kind="aoe">AoE Dmg ({{mStats.areaLimited}})</button>
           </div>
           <div class="cb-custom-ab-row">
