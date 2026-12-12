@@ -317,6 +317,9 @@
     "PartyLoot": {
       "Title": "Party Loot Generator"
     },
+    "CreatureBuilder": {
+      "Title": "Monster & Hazard Builder"
+    },
     "Settings": {
       "EnableSoundPad": {
         "Name": "Enable Sound Pad",
@@ -501,6 +504,10 @@
       "EnablePartyLoot": {
         "Name": "Enable Party Loot Generator",
         "Hint": "Enables the GM-only Party-Tailored Loot Generator in Planning GM Utilities to scan party PCs and recommend level-appropriate PF2e loot. Turn OFF to hide its toolbar button and skip creating its macro."
+      },
+      "EnableCreatureBuilder": {
+        "Name": "Enable Monster & Hazard Builder",
+        "Hint": "Enables the GM-only Monster & Hazard Builder in Planning GM Utilities for creating custom PF2e Hazards and Monsters using official GM Core tables, presets, role roadmaps, and mix-and-match abilities. Turn OFF to hide its toolbar button and skip creating its macro."
       }
     }
   }

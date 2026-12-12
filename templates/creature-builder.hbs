@@ -1,0 +1,825 @@
+<div class="cb-root">
+
+  {{!-- Pinned Top Header: 2 Tabs + Destination Actor Folder --}}
+  <header class="cb-topbar">
+    <nav class="cb-tabs" role="tablist">
+      <button type="button" class="cb-tab {{#if isHazardTab}}is-active{{/if}}" data-action="switchTab" data-tab="hazard" role="tab">
+        Hazard Builder
+      </button>
+      <button type="button" class="cb-tab {{#if isMonsterTab}}is-active{{/if}}" data-action="switchTab" data-tab="monster" role="tab">
+        Monster Builder
+      </button>
+    </nav>
+
+    <label class="cb-folder-pick">
+      <span>Folder</span>
+      <select class="cb-select cb-select-compact" data-cb-folder>
+        {{#each folderOptions}}
+        <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+  </header>
+
+  {{!-- Pinned Live GM Core Stat Strip --}}
+  {{#if isHazardTab}}
+  <div class="cb-stat-strip">
+    <div class="cb-stat-pill"><span>Level</span><strong>{{hazard.level}}</strong></div>
+    <div class="cb-stat-pill"><span>Type</span><strong>{{#if hazard.isComplex}}Complex{{else}}Simple{{/if}}</strong></div>
+    <div class="cb-stat-pill">
+      <span>Stealth</span>
+      <strong>{{#if hazard.autoDetected}}Obvious{{else}}DC {{hStats.stealthDc}} ({{hStats.stealthModSigned}}){{/if}}</strong>
+    </div>
+    <div class="cb-stat-pill"><span>Disable</span><strong>DC {{hStats.disableDc}}</strong></div>
+    {{#if hazard.hasPhysicalBody}}
+    <div class="cb-stat-pill"><span>AC / Hard / HP</span><strong>{{hStats.ac}} / {{hStats.hardness}} / {{hStats.hp}} (BT {{hStats.bt}})</strong></div>
+    {{else}}
+    <div class="cb-stat-pill"><span>Body</span><strong>None (Environmental / Haunt)</strong></div>
+    {{/if}}
+    {{#if hazardShowSave}}
+    <div class="cb-stat-pill"><span>Save DC</span><strong>{{hStats.saveDc}}</strong></div>
+    {{/if}}
+    {{#if hazardShowAttack}}
+    <div class="cb-stat-pill"><span>Attack</span><strong>{{hStats.attackBonusSigned}}</strong></div>
+    {{/if}}
+    <div class="cb-stat-pill"><span>Damage</span><strong>{{hStats.damageFormula}} {{hazard.damageType}}</strong></div>
+  </div>
+  {{else}}
+  <div class="cb-stat-strip">
+    <div class="cb-stat-pill"><span>Level</span><strong>{{monster.level}}</strong></div>
+    <div class="cb-stat-pill"><span>AC</span><strong>{{mStats.ac}}</strong></div>
+    <div class="cb-stat-pill"><span>HP</span><strong>{{mStats.hp}}</strong></div>
+    <div class="cb-stat-pill"><span>Perc</span><strong>{{mStats.percSigned}}</strong></div>
+    <div class="cb-stat-pill"><span>Saves (F/R/W)</span><strong>{{mStats.fortSigned}} / {{mStats.refSigned}} / {{mStats.willSigned}}</strong></div>
+    <div class="cb-stat-pill"><span>DC</span><strong>{{mStats.dc}}</strong></div>
+    <div class="cb-stat-pill"><span>Abilities</span><strong>{{selectedAbilityCount}}</strong></div>
+  </div>
+  {{/if}}
+
+  {{!-- Scrollable Builder Content --}}
+  <div class="cb-scroll-body">
+
+    {{!-- ================================================================= --}}
+    {{!-- TAB 1: HAZARD BUILDER                                             --}}
+    {{!-- ================================================================= --}}
+    {{#if isHazardTab}}
+
+    {{!-- 1. Starter Presets --}}
+    <section class="cb-card">
+      <div class="cb-card-head">
+        <span>Starter Presets</span>
+        <span class="cb-head-hint">Auto-fills traits, disable, trigger, and clickable PF2e rolls for any level</span>
+      </div>
+      <div class="cb-preset-grid">
+        {{#each hazardPresets}}
+        <button
+          type="button"
+          class="cb-preset-btn {{#if this.active}}is-active{{/if}}"
+          data-action="selectHazardPreset"
+          data-preset-id="{{this.id}}"
+          title="{{this.shortDesc}}">
+          {{this.label}}
+        </button>
+        {{/each}}
+      </div>
+    </section>
+
+    {{!-- 2. Identity & Traits --}}
+    <section class="cb-card">
+      <div class="cb-card-head">
+        <span>Identity &amp; Complexity</span>
+      </div>
+      <div class="cb-grid-4">
+        <label class="cb-field cb-span-2">
+          <span>Hazard Name</span>
+          <input type="text" class="cb-input" value="{{hazard.name}}" data-cb-hazard-text="name" placeholder="e.g. Falling Timber, Rushing Torrent, Noxious Corpses" />
+        </label>
+        <label class="cb-field">
+          <span>Level (-1 to 20)</span>
+          <input type="number" class="cb-input" min="-1" max="20" value="{{hazard.level}}" data-cb-hazard-change="level" />
+        </label>
+        <label class="cb-field">
+          <span>Rarity</span>
+          <select class="cb-select" data-cb-hazard-change="rarity">
+            {{#each hazardRarities}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+      </div>
+
+      <div class="cb-inline-bar">
+        <div class="cb-seg-group">
+          <span class="cb-seg-label">Complexity</span>
+          <button type="button" class="cb-seg-btn {{#unless hazard.isComplex}}is-active{{/unless}}" data-action="toggleHazardFlag" data-field="isComplex" data-val="false">Simple (1 Trigger)</button>
+          <button type="button" class="cb-seg-btn {{#if hazard.isComplex}}is-active{{/if}}" data-action="toggleHazardFlag" data-field="isComplex" data-val="true">Complex (Initiative + Routine)</button>
+        </div>
+        <label class="cb-check-inline">
+          <input type="checkbox" {{#if hazard.hasPhysicalBody}}checked{{/if}} data-cb-hazard-change="hasPhysicalBody" />
+          <span>Has Physical Body (AC, Hardness, HP)</span>
+        </label>
+        <label class="cb-check-inline">
+          <input type="checkbox" {{#if hazard.autoDetected}}checked{{/if}} data-cb-hazard-change="autoDetected" />
+          <span>Obvious (No Stealth Check)</span>
+        </label>
+      </div>
+
+      <div class="cb-chip-row">
+        {{#each hazardTraitChips}}
+        <button type="button" class="cb-chip {{#if this.active}}is-active{{/if}}" data-action="toggleHazardTrait" data-trait="{{this.id}}">
+          {{this.label}}
+        </button>
+        {{/each}}
+      </div>
+
+      <label class="cb-field">
+        <span>Extra Traits (comma-separated, optional)</span>
+        <input type="text" class="cb-input" value="{{hazard.extraTraits}}" data-cb-hazard-text="extraTraits" placeholder="e.g. disease, cursed, divine, darkness" />
+      </label>
+    </section>
+
+    {{!-- 3. Detection, Disable & Defenses --}}
+    <section class="cb-card">
+      <div class="cb-card-head">
+        <span>Detection, Disable &amp; Defenses (GM Core)</span>
+        {{#if hazardHasOverrides}}
+        <button type="button" class="cb-btn-link" data-action="resetHazardOverrides">Reset Overrides</button>
+        {{/if}}
+      </div>
+
+      <div class="cb-tier-list">
+        {{#unless hazard.autoDetected}}
+        <div class="cb-tier-row">
+          <span class="cb-tier-name">Stealth</span>
+          <div class="cb-tier-pills">
+            {{#each hStealthTiers}}
+            <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setHazardTier" data-field="{{this.field}}" data-tier="{{this.id}}">{{this.label}}</button>
+            {{/each}}
+          </div>
+          <span class="cb-tier-val">DC {{hStats.stealthDc}} ({{hStats.stealthModSigned}})</span>
+          <select class="cb-select cb-select-compact" data-cb-hazard-change="stealthProf">
+            {{#each hazardStealthProfs}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+          <input type="number" class="cb-input cb-override-input" value="{{hazard.overrideStealthDc}}" data-cb-hazard-change="overrideStealthDc" placeholder="DC" title="Optional custom Stealth DC override" />
+        </div>
+        {{/unless}}
+
+        <div class="cb-tier-row">
+          <span class="cb-tier-name">Disable</span>
+          <div class="cb-tier-pills">
+            {{#each hDisableTiers}}
+            <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setHazardTier" data-field="{{this.field}}" data-tier="{{this.id}}">{{this.label}}</button>
+            {{/each}}
+          </div>
+          <span class="cb-tier-val">DC {{hStats.disableDc}}</span>
+          <select class="cb-select cb-select-compact" data-cb-hazard-change="disableSkill">
+            {{#each hazardDisableSkills}}
+            <option value="{{this.slug}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+          <select class="cb-select cb-select-compact" data-cb-hazard-change="disableProf">
+            {{#each hazardDisableProfs}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+          <input type="number" class="cb-input cb-override-input" value="{{hazard.overrideDisableDc}}" data-cb-hazard-change="overrideDisableDc" placeholder="DC" title="Optional custom Disable DC override" />
+        </div>
+
+        <label class="cb-field">
+          <span>Disable Details</span>
+          <input type="text" class="cb-input" value="{{hazard.disableNote}}" data-cb-hazard-text="disableNote" placeholder="e.g. to jam the mechanism, brace the beams, or calm the spirit" />
+        </label>
+
+        {{#if hazard.hasPhysicalBody}}
+        <div class="cb-divider"></div>
+        <div class="cb-grid-2">
+          <div class="cb-tier-row">
+            <span class="cb-tier-name">AC</span>
+            <div class="cb-tier-pills">
+              {{#each hAcTiers}}
+              <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setHazardTier" data-field="{{this.field}}" data-tier="{{this.id}}">{{this.label}}</button>
+              {{/each}}
+            </div>
+            <span class="cb-tier-val">{{hStats.ac}}</span>
+            <input type="number" class="cb-input cb-override-input" value="{{hazard.overrideAc}}" data-cb-hazard-change="overrideAc" placeholder="Auto" />
+          </div>
+
+          <div class="cb-tier-row">
+            <span class="cb-tier-name">Hard / HP</span>
+            <span class="cb-tier-val">Hard {{hStats.hardness}} · HP {{hStats.hp}} (BT {{hStats.bt}})</span>
+            <input type="number" class="cb-input cb-override-input" value="{{hazard.overrideHardness}}" data-cb-hazard-change="overrideHardness" placeholder="Hard" />
+            <input type="number" class="cb-input cb-override-input" value="{{hazard.overrideHp}}" data-cb-hazard-change="overrideHp" placeholder="HP" />
+          </div>
+
+          <div class="cb-tier-row">
+            <span class="cb-tier-name">Fortitude</span>
+            <div class="cb-tier-pills">
+              {{#each hFortTiers}}
+              <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setHazardTier" data-field="{{this.field}}" data-tier="{{this.id}}">{{this.label}}</button>
+              {{/each}}
+            </div>
+            <span class="cb-tier-val">{{hStats.fortSigned}}</span>
+            <input type="number" class="cb-input cb-override-input" value="{{hazard.overrideFort}}" data-cb-hazard-change="overrideFort" placeholder="Auto" />
+          </div>
+
+          <div class="cb-tier-row">
+            <span class="cb-tier-name">Reflex</span>
+            <div class="cb-tier-pills">
+              {{#each hRefTiers}}
+              <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setHazardTier" data-field="{{this.field}}" data-tier="{{this.id}}">{{this.label}}</button>
+              {{/each}}
+            </div>
+            <span class="cb-tier-val">{{hStats.refSigned}}</span>
+            <input type="number" class="cb-input cb-override-input" value="{{hazard.overrideRef}}" data-cb-hazard-change="overrideRef" placeholder="Auto" />
+          </div>
+        </div>
+        {{/if}}
+      </div>
+    </section>
+
+    {{!-- 4. Offense, Trigger & Routine --}}
+    <section class="cb-card">
+      <div class="cb-card-head">
+        <span>Offense, Trigger &amp; Effects</span>
+        <span class="cb-head-hint">Placeholders {damage}, {save}, and {cond:Prone} convert to clickable PF2e rolls</span>
+      </div>
+
+      <div class="cb-grid-4">
+        <label class="cb-field">
+          <span>Offense Mode</span>
+          <select class="cb-select" data-cb-hazard-change="offenseMode">
+            {{#each hazardOffenseModes}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+
+        {{#if hazardShowSave}}
+        <label class="cb-field">
+          <span>Saving Throw</span>
+          <select class="cb-select" data-cb-hazard-change="saveType">
+            {{#each hazardSaveTypes}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        {{/if}}
+
+        <label class="cb-field">
+          <span>Damage Type</span>
+          <select class="cb-select" data-cb-hazard-change="damageType">
+            {{#each hazardDamageTypes}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+
+        {{#if hazardShowAttack}}
+        <label class="cb-field">
+          <span>Strike Name</span>
+          <input type="text" class="cb-input" value="{{hazard.attackName}}" data-cb-hazard-text="attackName" placeholder="e.g. Poison Dart, Scythe Blade" />
+        </label>
+        {{/if}}
+      </div>
+
+      <div class="cb-tier-list">
+        {{#if hazardShowSave}}
+        <div class="cb-tier-row">
+          <span class="cb-tier-name">Save DC</span>
+          <div class="cb-tier-pills">
+            {{#each hSaveDcTiers}}
+            <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setHazardTier" data-field="{{this.field}}" data-tier="{{this.id}}">{{this.label}}</button>
+            {{/each}}
+          </div>
+          <span class="cb-tier-val">DC {{hStats.saveDc}}</span>
+          <input type="number" class="cb-input cb-override-input" value="{{hazard.overrideSaveDc}}" data-cb-hazard-change="overrideSaveDc" placeholder="Auto" />
+        </div>
+        {{/if}}
+
+        <div class="cb-tier-row">
+          <span class="cb-tier-name">{{#if hazard.isComplex}}Complex Dmg{{else}}Simple Dmg{{/if}}</span>
+          <div class="cb-tier-pills">
+            {{#each hDmgTiers}}
+            <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setHazardTier" data-field="{{this.field}}" data-tier="{{this.id}}">{{this.label}}</button>
+            {{/each}}
+          </div>
+          <span class="cb-tier-val">{{hStats.damageFormula}}{{#if hazardShowAttack}} · Atk {{hStats.attackBonusSigned}}{{/if}}</span>
+          <input type="text" class="cb-input cb-override-wide" value="{{hazard.overrideDmg}}" data-cb-hazard-change="overrideDmg" placeholder="Dice override" />
+          {{#if hazardShowAttack}}
+          <input type="number" class="cb-input cb-override-input" value="{{hazard.overrideAtk}}" data-cb-hazard-change="overrideAtk" placeholder="Atk" />
+          <label class="cb-check-inline">
+            <input type="checkbox" {{#if hazard.attackIsRanged}}checked{{/if}} data-cb-hazard-change="attackIsRanged" />
+            <span>Ranged</span>
+          </label>
+          {{/if}}
+        </div>
+      </div>
+
+      <div class="cb-grid-2">
+        <label class="cb-field">
+          <span>Trigger Action Name</span>
+          <input type="text" class="cb-input" value="{{hazard.triggerName}}" data-cb-hazard-text="triggerName" placeholder="e.g. Timber Collapse" />
+        </label>
+        <label class="cb-field">
+          <span>Trigger Condition</span>
+          <input type="text" class="cb-input" value="{{hazard.triggerText}}" data-cb-hazard-text="triggerText" placeholder="e.g. A creature enters the area." />
+        </label>
+      </div>
+
+      <label class="cb-field">
+        <span>Trigger Effect</span>
+        <textarea class="cb-textarea" rows="2" data-cb-hazard-text="effectText">{{hazard.effectText}}</textarea>
+      </label>
+
+      {{#if hazard.isComplex}}
+      <label class="cb-field">
+        <span>Complex Routine (Actions Each Turn)</span>
+        <textarea class="cb-textarea" rows="2" data-cb-hazard-text="routineText">{{hazard.routineText}}</textarea>
+      </label>
+      {{/if}}
+
+      <div class="cb-grid-2">
+        <label class="cb-field">
+          <span>Description</span>
+          <textarea class="cb-textarea" rows="2" data-cb-hazard-text="description">{{hazard.description}}</textarea>
+        </label>
+        <label class="cb-field">
+          <span>Reset</span>
+          <textarea class="cb-textarea" rows="2" data-cb-hazard-text="resetText">{{hazard.resetText}}</textarea>
+        </label>
+      </div>
+    </section>
+
+    {{!-- ================================================================= --}}
+    {{!-- TAB 2: MONSTER BUILDER                                            --}}
+    {{!-- ================================================================= --}}
+    {{else}}
+
+    {{!-- 1. Role Roadmap --}}
+    <section class="cb-card">
+      <div class="cb-card-head">
+        <span>Role Roadmap</span>
+        <span class="cb-head-hint">{{activeRoleSummary}}</span>
+      </div>
+      <div class="cb-preset-grid">
+        {{#each monsterRoles}}
+        <button
+          type="button"
+          class="cb-preset-btn {{#if this.active}}is-active{{/if}}"
+          data-action="selectMonsterRole"
+          data-role-id="{{this.id}}"
+          title="{{this.summary}}">
+          {{this.label}}
+        </button>
+        {{/each}}
+      </div>
+    </section>
+
+    {{!-- 2. Identity, Speed, Senses & Traits --}}
+    <section class="cb-card">
+      <div class="cb-card-head">
+        <span>Identity &amp; Senses</span>
+      </div>
+      <div class="cb-grid-4">
+        <label class="cb-field cb-span-2">
+          <span>Monster Name</span>
+          <input type="text" class="cb-input" value="{{monster.name}}" data-cb-monster-text="name" placeholder="e.g. Bog Stalker, Ironbound Sentinel" />
+        </label>
+        <label class="cb-field">
+          <span>Level (-1 to 24)</span>
+          <input type="number" class="cb-input" min="-1" max="24" value="{{monster.level}}" data-cb-monster-change="level" />
+        </label>
+        <label class="cb-field">
+          <span>Size</span>
+          <select class="cb-select" data-cb-monster-change="size">
+            {{#each monsterSizes}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+
+        <label class="cb-field">
+          <span>Rarity</span>
+          <select class="cb-select" data-cb-monster-change="rarity">
+            {{#each monsterRarities}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="cb-field">
+          <span>Vision</span>
+          <select class="cb-select" data-cb-monster-change="vision">
+            {{#each monsterVisions}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="cb-field">
+          <span>Speed (ft)</span>
+          <input type="number" class="cb-input" min="0" max="120" step="5" value="{{monster.speed}}" data-cb-monster-change="speed" />
+        </label>
+        <label class="cb-field">
+          <span>Languages</span>
+          <input type="text" class="cb-input" value="{{monster.languages}}" data-cb-monster-text="languages" placeholder="common, draconic" />
+        </label>
+      </div>
+
+      <div class="cb-grid-4 cb-speed-row">
+        <label class="cb-field">
+          <span>Fly (ft)</span>
+          <input type="number" class="cb-input" min="0" step="5" value="{{monster.flySpeed}}" data-cb-monster-text="flySpeed" placeholder="—" />
+        </label>
+        <label class="cb-field">
+          <span>Swim (ft)</span>
+          <input type="number" class="cb-input" min="0" step="5" value="{{monster.swimSpeed}}" data-cb-monster-text="swimSpeed" placeholder="—" />
+        </label>
+        <label class="cb-field">
+          <span>Climb (ft)</span>
+          <input type="number" class="cb-input" min="0" step="5" value="{{monster.climbSpeed}}" data-cb-monster-text="climbSpeed" placeholder="—" />
+        </label>
+        <label class="cb-field">
+          <span>Burrow (ft)</span>
+          <input type="number" class="cb-input" min="0" step="5" value="{{monster.burrowSpeed}}" data-cb-monster-text="burrowSpeed" placeholder="—" />
+        </label>
+      </div>
+
+      <div class="cb-chip-row">
+        {{#each monsterTraitChips}}
+        <button type="button" class="cb-chip {{#if this.active}}is-active{{/if}}" data-action="toggleMonsterTrait" data-trait="{{this.id}}">
+          {{this.label}}
+        </button>
+        {{/each}}
+      </div>
+
+      <div class="cb-grid-2">
+        <label class="cb-field">
+          <span>Extra Traits (comma-separated)</span>
+          <input type="text" class="cb-input" value="{{monster.extraTraits}}" data-cb-monster-text="extraTraits" placeholder="e.g. fire, shadow, unholy, troop" />
+        </label>
+        <label class="cb-field">
+          <span>Short Blurb / Notes (optional)</span>
+          <input type="text" class="cb-input" value="{{monster.publicNotes}}" data-cb-monster-text="publicNotes" placeholder="Lore or tactics summary..." />
+        </label>
+      </div>
+    </section>
+
+    {{!-- 3. Core Stats, Ability Modifiers, Defenses & Skills --}}
+    <section class="cb-card">
+      <div class="cb-card-head">
+        <span>Combat Numbers &amp; Saves (GM Core)</span>
+        {{#if monsterHasOverrides}}
+        <button type="button" class="cb-btn-link" data-action="resetMonsterOverrides">Reset Overrides</button>
+        {{/if}}
+      </div>
+
+      <div class="cb-grid-2">
+        <div class="cb-tier-row">
+          <span class="cb-tier-name">AC</span>
+          <div class="cb-tier-pills">
+            {{#each mAcTiers}}
+            <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setMonsterTier" data-field="{{this.field}}" data-tier="{{this.id}}">{{this.label}}</button>
+            {{/each}}
+          </div>
+          <span class="cb-tier-val">{{mStats.ac}}</span>
+          <input type="number" class="cb-input cb-override-input" value="{{monster.overrideAc}}" data-cb-monster-change="overrideAc" placeholder="Auto" />
+        </div>
+
+        <div class="cb-tier-row">
+          <span class="cb-tier-name">Max HP</span>
+          <div class="cb-tier-pills">
+            {{#each mHpTiers}}
+            <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setMonsterTier" data-field="{{this.field}}" data-tier="{{this.id}}">{{this.label}}</button>
+            {{/each}}
+          </div>
+          <span class="cb-tier-val">{{mStats.hp}}</span>
+          <input type="number" class="cb-input cb-override-input" value="{{monster.overrideHp}}" data-cb-monster-change="overrideHp" placeholder="Auto" />
+        </div>
+
+        <div class="cb-tier-row">
+          <span class="cb-tier-name">Perception</span>
+          <div class="cb-tier-pills">
+            {{#each mPercTiers}}
+            <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setMonsterTier" data-field="{{this.field}}" data-tier="{{this.id}}">{{this.label}}</button>
+            {{/each}}
+          </div>
+          <span class="cb-tier-val">{{mStats.percSigned}}</span>
+          <input type="number" class="cb-input cb-override-input" value="{{monster.overridePerc}}" data-cb-monster-change="overridePerc" placeholder="Auto" />
+        </div>
+
+        <div class="cb-tier-row">
+          <span class="cb-tier-name">Ability DC</span>
+          <div class="cb-tier-pills">
+            {{#each mDcTiers}}
+            <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setMonsterTier" data-field="{{this.field}}" data-tier="{{this.id}}">{{this.label}}</button>
+            {{/each}}
+          </div>
+          <span class="cb-tier-val">DC {{mStats.dc}}</span>
+          <input type="number" class="cb-input cb-override-input" value="{{monster.overrideDc}}" data-cb-monster-change="overrideDc" placeholder="Auto" />
+        </div>
+
+        <div class="cb-tier-row">
+          <span class="cb-tier-name">Fortitude</span>
+          <div class="cb-tier-pills">
+            {{#each mFortTiers}}
+            <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setMonsterTier" data-field="{{this.field}}" data-tier="{{this.id}}">{{this.label}}</button>
+            {{/each}}
+          </div>
+          <span class="cb-tier-val">{{mStats.fortSigned}}</span>
+          <input type="number" class="cb-input cb-override-input" value="{{monster.overrideFort}}" data-cb-monster-change="overrideFort" placeholder="Auto" />
+        </div>
+
+        <div class="cb-tier-row">
+          <span class="cb-tier-name">Reflex</span>
+          <div class="cb-tier-pills">
+            {{#each mRefTiers}}
+            <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setMonsterTier" data-field="{{this.field}}" data-tier="{{this.id}}">{{this.label}}</button>
+            {{/each}}
+          </div>
+          <span class="cb-tier-val">{{mStats.refSigned}}</span>
+          <input type="number" class="cb-input cb-override-input" value="{{monster.overrideRef}}" data-cb-monster-change="overrideRef" placeholder="Auto" />
+        </div>
+
+        <div class="cb-tier-row">
+          <span class="cb-tier-name">Will</span>
+          <div class="cb-tier-pills">
+            {{#each mWillTiers}}
+            <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setMonsterTier" data-field="{{this.field}}" data-tier="{{this.id}}">{{this.label}}</button>
+            {{/each}}
+          </div>
+          <span class="cb-tier-val">{{mStats.willSigned}}</span>
+          <input type="number" class="cb-input cb-override-input" value="{{monster.overrideWill}}" data-cb-monster-change="overrideWill" placeholder="Auto" />
+        </div>
+      </div>
+
+      {{!-- 6-column Ability Modifiers --}}
+      <div class="cb-abi-grid">
+        {{#each abilityModRows}}
+        <div class="cb-abi-cell">
+          <div class="cb-abi-head"><span>{{this.label}}</span><strong>{{this.value}}</strong></div>
+          <select class="cb-select cb-select-compact" data-cb-abi-tier="{{this.key}}">
+            {{#each this.tiers}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+        </div>
+        {{/each}}
+      </div>
+
+      {{!-- Collapsible Skills & Defenses --}}
+      <details class="cb-details" data-cb-details="skills" {{#if skillsDetailsOpen}}open{{/if}}>
+        <summary>Skills ({{mStats.skillModSigned}}) &amp; Resistances / Immunities / Weaknesses (Value {{mStats.resLow}})</summary>
+        <div class="cb-details-body">
+          <div class="cb-inline-bar">
+            <label class="cb-field-inline">
+              <span>Skill Tier</span>
+              <select class="cb-select cb-select-compact" data-cb-monster-change="skillTier">
+                {{#each monsterSkillTiers}}
+                <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+                {{/each}}
+              </select>
+            </label>
+            <span class="cb-head-hint">Click skills to grant {{mStats.skillModSigned}}</span>
+          </div>
+          <div class="cb-chip-row">
+            {{#each monsterSkills}}
+            <button type="button" class="cb-chip {{#if this.active}}is-active{{/if}}" data-action="toggleMonsterSkill" data-skill="{{this.slug}}">
+              {{this.label}}
+            </button>
+            {{/each}}
+          </div>
+          <div class="cb-grid-3">
+            <label class="cb-field">
+              <span>Immunities (comma-separated)</span>
+              <input type="text" class="cb-input" value="{{monster.immunities}}" data-cb-monster-text="immunities" placeholder="e.g. poison, bleed, mental" />
+            </label>
+            <label class="cb-field">
+              <span>Resistances (Value {{mStats.resLow}})</span>
+              <input type="text" class="cb-input" value="{{monster.resistances}}" data-cb-monster-text="resistances" placeholder="e.g. fire, cold, physical" />
+            </label>
+            <label class="cb-field">
+              <span>Weaknesses (Value {{mStats.resLow}})</span>
+              <input type="text" class="cb-input" value="{{monster.weaknesses}}" data-cb-monster-text="weaknesses" placeholder="e.g. silver, fire, vitality" />
+            </label>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    {{!-- 4. Strikes --}}
+    <section class="cb-card">
+      <div class="cb-card-head">
+        <span>Strikes (Melee &amp; Ranged)</span>
+        <button type="button" class="cb-btn-subtle" data-action="addStrike">+ Add Strike</button>
+      </div>
+
+      <div class="cb-strike-list">
+        {{#each strikeRows}}
+        <div class="cb-strike-row">
+          <input type="text" class="cb-input cb-strike-name" value="{{this.name}}" data-cb-strike-idx="{{this.index}}" data-cb-strike-field="name" placeholder="Weapon / Natural Attack" />
+          <select class="cb-select cb-select-compact" data-cb-strike-idx="{{this.index}}" data-cb-strike-field="isRanged">
+            <option value="melee" {{#unless this.isRanged}}selected{{/unless}}>Melee</option>
+            <option value="ranged" {{#if this.isRanged}}selected{{/if}}>Ranged</option>
+          </select>
+          {{#if this.isRanged}}
+          <input type="number" class="cb-input cb-override-input" min="10" max="500" step="10" value="{{this.rangeFt}}" data-cb-strike-idx="{{this.index}}" data-cb-strike-field="rangeFt" title="Range increment (ft)" />
+          {{/if}}
+          <select class="cb-select cb-select-compact" data-cb-strike-idx="{{this.index}}" data-cb-strike-field="atkTier" title="Attack bonus tier">
+            {{#each this.atkTiers}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>Atk: {{this.label}}</option>
+            {{/each}}
+          </select>
+          <select class="cb-select cb-select-compact" data-cb-strike-idx="{{this.index}}" data-cb-strike-field="dmgTier" title="Damage tier">
+            {{#each this.dmgTiers}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>Dmg: {{this.label}}</option>
+            {{/each}}
+          </select>
+          <select class="cb-select cb-select-compact" data-cb-strike-idx="{{this.index}}" data-cb-strike-field="dmgType">
+            {{#each this.damageTypes}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+          <span class="cb-strike-preview">{{this.atkSigned}} · {{this.resolvedDmg}}</span>
+          <input type="text" class="cb-input cb-strike-traits" value="{{this.traits}}" data-cb-strike-idx="{{this.index}}" data-cb-strike-field="traits" placeholder="Traits: agile, reach-10" />
+          {{#if this.canRemove}}
+          <button type="button" class="cb-btn-x" data-action="removeStrike" data-strike-idx="{{this.index}}" title="Remove Strike">&times;</button>
+          {{/if}}
+        </div>
+        {{/each}}
+      </div>
+    </section>
+
+    {{!-- 5. Mix-and-Match Abilities Picker --}}
+    <section class="cb-card">
+      <div class="cb-card-head">
+        <span>Abilities &amp; Traits Kit</span>
+        <span class="cb-head-hint">Click to mix &amp; match — DCs ({{mStats.dc}}) and damage scale automatically to Level {{monster.level}}</span>
+      </div>
+
+      {{#if selectedAbilityCount}}
+      <div class="cb-selected-bar">
+        <span class="cb-selected-label">Selected ({{selectedAbilityCount}}):</span>
+        {{#each selectedAbilitiesChips}}
+          {{#if this.isCurated}}
+          <button type="button" class="cb-selected-chip" data-action="toggleCuratedAbility" data-ability-id="{{this.id}}" title="Click to remove">
+            {{this.label}} <span>&times;</span>
+          </button>
+          {{else if this.isGlossary}}
+          <button type="button" class="cb-selected-chip is-glossary" data-action="toggleGlossaryAbility" data-uuid="{{this.id}}" title="Click to remove">
+            {{this.label}} <span>&times;</span>
+          </button>
+          {{else}}
+          <button type="button" class="cb-selected-chip is-custom" data-action="removeCustomAbility" data-ability-id="{{this.id}}" title="Click to remove">
+            {{this.label}} <span>&times;</span>
+          </button>
+          {{/if}}
+        {{/each}}
+      </div>
+      {{/if}}
+
+      <div class="cb-ability-toolbar">
+        <div class="cb-cat-tabs">
+          {{#each abilityCategories}}
+          <button type="button" class="cb-cat-btn {{#if this.active}}is-active{{/if}}" data-action="setMonsterAbilityCategory" data-category="{{this.id}}">
+            {{this.label}}
+          </button>
+          {{/each}}
+        </div>
+        <input type="text" class="cb-input cb-search-input" value="{{monster.abilitySearch}}" data-cb-ability-search placeholder="Filter abilities..." />
+      </div>
+
+      <div class="cb-ability-list">
+        {{#if glossaryLoading}}
+        <div class="cb-empty-msg">Loading PF2e Bestiary Ability Glossary...</div>
+        {{else if displayedAbilities.length}}
+          {{#each displayedAbilities}}
+            {{#if this.isGlossary}}
+            <button type="button" class="cb-ability-item {{#if this.selected}}is-selected{{/if}}" data-action="toggleGlossaryAbility" data-uuid="{{this.uuid}}">
+              <div class="cb-ab-top">
+                <strong>{{this.name}}</strong>
+                <span class="cb-ab-cost">{{this.costLabel}}</span>
+              </div>
+              <div class="cb-ab-desc">{{this.summary}}</div>
+            </button>
+            {{else}}
+            <button type="button" class="cb-ability-item {{#if this.selected}}is-selected{{/if}}" data-action="toggleCuratedAbility" data-ability-id="{{this.id}}">
+              <div class="cb-ab-top">
+                <strong>{{this.name}}</strong>
+                <span class="cb-ab-cost">{{this.costLabel}}</span>
+              </div>
+              <div class="cb-ab-desc">{{this.summary}}</div>
+            </button>
+            {{/if}}
+          {{/each}}
+        {{else}}
+        <div class="cb-empty-msg">No matching abilities found. Try clearing the search filter or switching tabs.</div>
+        {{/if}}
+      </div>
+
+      {{!-- Custom Ability Composer --}}
+      <details class="cb-details" data-cb-details="customAbility" {{#if customAbilityDetailsOpen}}open{{/if}}>
+        <summary>Add Custom Ability</summary>
+        <div class="cb-details-body">
+          <div class="cb-grid-4">
+            <label class="cb-field cb-span-2">
+              <span>Ability Name</span>
+              <input type="text" class="cb-input" value="{{monster.draftAbilityName}}" data-cb-monster-text="draftAbilityName" placeholder="e.g. Tail Sweep, Acid Spit" />
+            </label>
+            <label class="cb-field">
+              <span>Action Cost</span>
+              <select class="cb-select" data-cb-monster-change="draftAbilityCost">
+                {{#each draftAbilityCosts}}
+                <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+                {{/each}}
+              </select>
+            </label>
+            <label class="cb-field">
+              <span>Category</span>
+              <select class="cb-select" data-cb-monster-change="draftAbilityCategory">
+                {{#each draftAbilityCategories}}
+                <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+                {{/each}}
+              </select>
+            </label>
+          </div>
+          <div class="cb-tag-bar">
+            <span>Insert Scaled Tag:</span>
+            <button type="button" class="cb-tag-btn" data-action="insertAbilityTag" data-tag-kind="fort">Fort DC {{mStats.dc}}</button>
+            <button type="button" class="cb-tag-btn" data-action="insertAbilityTag" data-tag-kind="ref">Basic Ref DC {{mStats.dc}}</button>
+            <button type="button" class="cb-tag-btn" data-action="insertAbilityTag" data-tag-kind="will">Will DC {{mStats.dc}}</button>
+            <button type="button" class="cb-tag-btn" data-action="insertAbilityTag" data-tag-kind="dmg">Strike Dmg ({{mStats.row.dmg.moderate}})</button>
+            <button type="button" class="cb-tag-btn" data-action="insertAbilityTag" data-tag-kind="aoe">AoE Dmg ({{mStats.areaLimited}})</button>
+          </div>
+          <div class="cb-custom-ab-row">
+            <textarea class="cb-textarea" rows="2" data-cb-monster-text="draftAbilityDesc" placeholder="Describe the ability's trigger and effect...">{{monster.draftAbilityDesc}}</textarea>
+            <button type="button" class="cb-btn-subtle" data-action="addCustomAbility">Add Ability</button>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    {{!-- 6. Optional Spellcasting --}}
+    <section class="cb-card">
+      <div class="cb-inline-bar">
+        <label class="cb-check-inline cb-check-strong">
+          <input type="checkbox" {{#if monster.enableSpellcasting}}checked{{/if}} data-cb-monster-change="enableSpellcasting" />
+          <span>Include Spellcasting Entry</span>
+        </label>
+        {{#if monster.enableSpellcasting}}
+        <span class="cb-head-hint">Spell DC {{mStats.dc}} · Spell Attack {{mStats.spellAtkSigned}} · Up to Rank {{mStats.maxSpellRank}}</span>
+        {{/if}}
+      </div>
+
+      {{#if monster.enableSpellcasting}}
+      <div class="cb-grid-3">
+        <label class="cb-field">
+          <span>Tradition</span>
+          <select class="cb-select" data-cb-monster-change="spellTradition">
+            {{#each spellTraditions}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="cb-field">
+          <span>Casting Type</span>
+          <select class="cb-select" data-cb-monster-change="spellCastingType">
+            {{#each spellCastingTypes}}
+            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="cb-check-inline cb-align-bottom">
+          <input type="checkbox" {{#if monster.autoFillSpells}}checked{{/if}} data-cb-monster-change="autoFillSpells" />
+          <span>Auto-fill common spells from PF2e Compendium</span>
+        </label>
+      </div>
+      {{/if}}
+    </section>
+
+    {{/if}}
+  </div>
+
+  {{!-- Pinned Footer Actions --}}
+  <footer class="cb-footer">
+    <span class="cb-footer-note">PF2e Remaster GM Core tables · Native PF2e Actor created directly in World</span>
+    <div class="cb-footer-actions">
+      {{#if isHazardTab}}
+      <button type="button" class="cb-btn-secondary" data-action="createHazardAndPlace" {{#unless hasActiveScene}}disabled title="Open a Scene first"{{/unless}}>
+        Create &amp; Place on Map
+      </button>
+      <button type="button" class="cb-btn-primary" data-action="createHazard">
+        Create Hazard
+      </button>
+      {{else}}
+      <button type="button" class="cb-btn-secondary" data-action="createMonsterAndPlace" {{#unless hasActiveScene}}disabled title="Open a Scene first"{{/unless}}>
+        Create &amp; Place on Map
+      </button>
+      <button type="button" class="cb-btn-primary" data-action="createMonster">
+        Create Monster
+      </button>
+      {{/if}}
+    </div>
+  </footer>
+
+</div>

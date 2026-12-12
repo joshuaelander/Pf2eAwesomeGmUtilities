@@ -53,6 +53,9 @@ export const MERCHANT_SHOP_MACRO_ICON = "icons/svg/coins.svg";
 export const PARTY_LOOT_MACRO_NAME = "PF2e Party Loot Generator";
 export const PARTY_LOOT_MACRO_ICON = "icons/svg/chest.svg";
 
+export const CREATURE_BUILDER_MACRO_NAME = "PF2e Monster & Hazard Builder";
+export const CREATURE_BUILDER_MACRO_ICON = "icons/svg/skull.svg";
+
 export const MACRO_FOLDER_NAME = "PF2e Awesome GM Utilities";
 export const MACRO_FOLDER_COLOR = "#7a0b0b";
 

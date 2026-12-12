@@ -36,6 +36,8 @@ import {
   MERCHANT_SHOP_MACRO_ICON,
   PARTY_LOOT_MACRO_NAME,
   PARTY_LOOT_MACRO_ICON,
+  CREATURE_BUILDER_MACRO_NAME,
+  CREATURE_BUILDER_MACRO_ICON,
   MACRO_FOLDER_NAME,
   MACRO_FOLDER_COLOR,
   GM_UTILITIES_MENU_ICON,
@@ -121,6 +123,12 @@ import {
   PARTY_LOOT_ENABLE_SETTING,
   isPartyLootEnabled
 } from "./items/party-loot.js";
+import {
+  CreatureBuilderApp,
+  CREATURE_BUILDER_ENABLE_SETTING,
+  isCreatureBuilderEnabled,
+  cancelActivePlacement
+} from "./tools/creature-builder.js";
 import { isUserGM, resolveHtmlRoot } from "./utils.js";
 
 let soundPadInstance = null;
@@ -137,6 +145,7 @@ let quickShapesInstance = null;
 let playersGuideInstance = null;
 let ruleBuilderInstance = null;
 let partyLootInstance = null;
+let creatureBuilderInstance = null;
 
 function getSoundPad() {
   if (!soundPadInstance) {
@@ -284,6 +293,13 @@ function getPartyLoot() {
     partyLootInstance = new PartyLootApp();
   }
   return partyLootInstance;
+}
+
+function getCreatureBuilder() {
+  if (!creatureBuilderInstance) {
+    creatureBuilderInstance = new CreatureBuilderApp();
+  }
+  return creatureBuilderInstance;
 }
 
 function rerenderOpenCharacterSheets() {
@@ -792,6 +808,26 @@ function registerSettings() {
     }
   });
 
+  // ---- Monster & Hazard Builder ----
+  game.settings.register(MODULE_ID, CREATURE_BUILDER_ENABLE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableCreatureBuilder.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableCreatureBuilder.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      if (!game.user?.isGM) return;
+      if (!enabled) {
+        cancelActivePlacement();
+        if (creatureBuilderInstance?.rendered) {
+          creatureBuilderInstance.close();
+        }
+      }
+      ui.controls?.render?.({ reset: true });
+    }
+  });
+
   // ---- PF2e Character Checker ----
   game.settings.register(MODULE_ID, "enableCharacterChecker", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableCharacterChecker.Name"),
@@ -1166,6 +1202,12 @@ function injectSettingsSectionHeaders(html) {
       keys: [RULE_BUILDER_ENABLE_SETTING]
     },
     {
+      id: "pf2e-gm-hdr-creaturebuilder",
+      title: "Monster & Hazard Builder",
+      gmOnly: true,
+      keys: [CREATURE_BUILDER_ENABLE_SETTING]
+    },
+    {
       id: "pf2e-gm-hdr-characterchecker",
       title: "PF2e Character Checker",
       gmOnly: true,
@@ -1500,6 +1542,14 @@ const SCENE_CONTROL_TOOLS = {
     button: true,
     onClick: () => getRuleBuilder().toggle()
   },
+  creatureBuilder: {
+    name: "pf2e-creature-builder",
+    title: "Monster & Hazard Builder",
+    icon: "fa-solid fa-skull",
+    visible: true,
+    button: true,
+    onClick: () => getCreatureBuilder().toggle()
+  },
   merchantShop: {
     name: "pf2e-merchant-shop",
     title: "Merchant Shop",
@@ -1626,6 +1676,7 @@ function registerSceneControls(controls) {
   const merchantShopEnabled = isMerchantShopEnabled();
   const playersGuideEnabled = isGM && isPlayersGuideEnabled();
   const ruleBuilderEnabled = isGM && isRuleBuilderEnabled();
+  const creatureBuilderEnabled = isGM && isCreatureBuilderEnabled();
   const partyLootEnabled = isGM && isPartyLootEnabled();
   const perfEnabled = isGM && performanceMonitor.isEnabled();
   const plannerEnabled = isLevelPlannerEnabled();
@@ -1722,6 +1773,7 @@ function registerSceneControls(controls) {
   // 2. Planning GM Utilities (strictly GM-only prep, authoring, auditing & diagnostics)
   if (isGM) {
     const planningUtilityTools = [
+      ...(creatureBuilderEnabled ? [T.creatureBuilder] : []),
       ...(partyLootEnabled ? [T.partyLoot] : []),
       ...(ruleBuilderEnabled ? [T.ruleBuilder] : []),
       ...(playersGuideEnabled ? [T.playersGuide] : []),
@@ -1854,6 +1906,11 @@ const DESIRED_MACROS = [
     name: PARTY_LOOT_MACRO_NAME,
     icon: PARTY_LOOT_MACRO_ICON,
     command: `game.pf2eAwesomeGmUtilities.partyLoot.toggle();`
+  },
+  {
+    name: CREATURE_BUILDER_MACRO_NAME,
+    icon: CREATURE_BUILDER_MACRO_ICON,
+    command: `game.pf2eAwesomeGmUtilities.creatureBuilder.toggle();`
   }
 ];
 
@@ -1910,7 +1967,8 @@ async function syncMacros() {
     [PLAYERS_GUIDE_MACRO_NAME]: () => isPlayersGuideEnabled(),
     [RULE_BUILDER_MACRO_NAME]: () => isRuleBuilderEnabled(),
     [MERCHANT_SHOP_MACRO_NAME]: () => isMerchantShopEnabled(),
-    [PARTY_LOOT_MACRO_NAME]: () => isPartyLootEnabled()
+    [PARTY_LOOT_MACRO_NAME]: () => isPartyLootEnabled(),
+    [CREATURE_BUILDER_MACRO_NAME]: () => isCreatureBuilderEnabled()
   };
 
   for (const desired of DESIRED_MACROS) {
@@ -2197,6 +2255,13 @@ Hooks.once("ready", async () => {
       isEnabled: () => isPartyLootEnabled(),
       toggle: () => getPartyLoot().toggle(),
       render: (options = { force: true }) => getPartyLoot().render(options)
+    };
+
+    game.pf2eAwesomeGmUtilities.creatureBuilder = {
+      get app() { return getCreatureBuilder(); },
+      isEnabled: () => isCreatureBuilderEnabled(),
+      toggle: (tab) => getCreatureBuilder().toggle(tab),
+      render: (options = { force: true }) => getCreatureBuilder().render(options)
     };
 
     game.pf2eAwesomeGmUtilities.performanceMonitor = {

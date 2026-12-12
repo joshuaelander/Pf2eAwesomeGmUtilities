@@ -25,9 +25,10 @@ All GM tools can be opened from the **Session GM Utilities** and **Planning GM U
 15. [Party Loot Generator (GM Only)](#15-party-loot-generator-gm-only)
 16. [AP Player's Guide Generator (GM Only)](#16-ap-players-guide-generator-gm-only)
 17. [Custom Item & Rule Element Builder (GM Only)](#17-custom-item--rule-element-builder-gm-only)
-18. [Performance Profiler (GM Only)](#18-performance-profiler-gm-only)
-19. [Module Settings](#19-module-settings)
-20. [Default Keybindings](#20-default-keybindings)
+18. [Monster & Hazard Builder (GM Only)](#18-monster--hazard-builder-gm-only)
+19. [Performance Profiler (GM Only)](#19-performance-profiler-gm-only)
+20. [Module Settings](#20-module-settings)
+21. [Default Keybindings](#21-default-keybindings)
 
 ---
 
@@ -260,7 +261,24 @@ Open from the **Planning GM Utilities** menu (**Custom Item Builder**) or the `P
 
 ---
 
-## 18. Performance Profiler (GM Only)
+## 18. Monster & Hazard Builder (GM Only)
+
+Open from the **Planning GM Utilities** menu (**Monster & Hazard Builder**) or the `PF2e Monster & Hazard Builder` macro. Combines a **Hazard Builder** and a **Monster Builder** in one lightweight window backed by official PF2e Remaster GM Core tables.
+
+### Hazard Builder Tab (Levels −1 to 20)
+- **Starter Presets:** 1-click starting templates for **Falling Wood**, **Rushing Water**, **Smelly Corpses**, **Blade / Dart Trap**, **Hidden Pit**, **Restless Haunt**, **Arcane Rune**, or a **Blank Hazard**—each scales cleanly to whatever level you pick.
+- **Simple vs. Complex & Physical Body:** Toggle Simple (single trigger) vs. Complex (initiative + routine), mark obvious environmental hazards as auto-detected, and turn off **Has Physical Body** for intangible hazards (like carrion fumes, rushing water, or haunts).
+- **GM Core Tables & Overrides:** Pick Low / High / Extreme tiers for Stealth DC, Disable DC, AC, Saves, Save DC, Attack Bonus, and Simple/Complex Damage (with Hardness, HP, and Broken Threshold calculated automatically), or type a custom override into any field.
+- **Clickable PF2e Rolls:** Trigger effects, Disable text, and Routines automatically convert `{damage}`, `{save}`, and `{cond:Prone}` / `{cond:Sickened:1}` placeholders into native PF2e `@Check[...]`, `@Damage[...]`, and condition `@UUID` links.
+
+### Monster Builder Tab (Levels −1 to 24)
+- **Role Roadmaps:** 1-click starting profiles for **Brute**, **Soldier**, **Skirmisher**, **Sniper**, **Spellcaster**, **Boss / Solo**, **Trickster**, or **Blank**, setting official GM Core tiers for AC, HP, Perception, Saves, Ability Modifiers, Speed, Skills, and default Strikes.
+- **Mix-and-Match Abilities Kit:** Pick from role-suggested and categorized curated PF2e abilities (Reactive Strike, Grab, Improved Grab, Knockdown, Push, Wide Swipe, Sneak Attack, Pack Attack, Pounce, Trample, Constrict, Engulf, Ferocity, Fast Healing, Breath Weapon, Frightful Presence, Stench Aura, Scent, Tremorsense, and more) whose DCs, damage dice, and condition links scale automatically to the monster's level—**or** switch to the **PF2e Glossary** tab to search and attach official `pf2e.bestiary-ability-glossary-srd` abilities, or compose a custom ability with 1-click scaled `@Check` / `@Damage` tag buttons.
+- **Optional Spellcasting & Map Placement:** Enable spellcasting to generate a native PF2e `spellcastingEntry` with level-scaled Spell DC, Spell Attack, slots, and optional auto-filled common spells from `pf2e.spells-srd`. Click **Create** to open the new Actor sheet or **Create & Place on Map** to click directly on the canvas.
+
+---
+
+## 19. Performance Profiler (GM Only)
 
 Enabled by default and strictly GM-only (can be turned off in Module Settings). Press `Shift + P` or click the gauge icon in **Planning GM Utilities**.
 
@@ -272,7 +290,7 @@ Enabled by default and strictly GM-only (can be turned off in Module Settings). 
 
 ---
 
-## 19. Module Settings
+## 20. Module Settings
 
 Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities** (GM-only). Every utility has its own **Enable** toggle so you can disable anything your table doesn't use:
 
@@ -303,6 +321,7 @@ Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities
 | **Party Loot Generator** | Enable Party Loot Generator | On | Enables Party Loot Generator in Planning GM Utilities and its macro. |
 | **Player's Guide Generator** | Enable Player's Guide Generator | On | Enables Player's Guide Generator in Planning GM Utilities and its macro. |
 | **Custom Item Builder** | Enable Custom Item Builder | On | Enables Custom Item Builder in Planning GM Utilities and its macro. |
+| **Monster & Hazard Builder** | Enable Monster & Hazard Builder | On | Enables Monster & Hazard Builder in Planning GM Utilities and its macro. |
 | **PF2e Character Checker** | Enable PF2e Character Checker | On | Enables PF2e Character Checker and inline character sheet guides. |
 | **PF2e Character Checker** | Show Character Sheet Completeness Guides | On | Shows inline build progress reminders on PF2e character sheets. |
 | **PF2e Character Checker** | Allow Players to Auto-Add & Sync Spellcasting | On | Lets players use the auto-create/sync spellcasting buttons on their own sheets. |
@@ -325,7 +344,7 @@ Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities
 
 ---
 
-## 20. Default Keybindings
+## 21. Default Keybindings
 
 All shortcuts can be changed under **Configure Controls → PF2e Awesome GM Utilities**:
 

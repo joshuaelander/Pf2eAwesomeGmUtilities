@@ -1,7 +1,7 @@
 {
   "id": "pf2e-awesome-gm-utilities",
   "title": "PF2e Awesome GM Utilities",
-  "version": "2.0.17",
+  "version": "2.0.18",
   "compatibility": {
     "minimum": "14",
     "verified": "14"
@@ -31,7 +31,8 @@
     "styles/rule-builder.css",
     "styles/merchant-shop.css",
     "styles/party-loot.css",
-    "styles/browser-quick-add.css"
+    "styles/browser-quick-add.css",
+    "styles/creature-builder.css"
   ],
   "languages": [
     {
@@ -46,7 +47,7 @@
       "name": "Aeneas"
     }
   ],
-  "description": "Essential widgets, utilities, and UI improvements for Pathfinder 2e Game Masters. Features a Music & SFX Sound Pad, Scene Switcher & Map Pins, Party Placement, Quick Shapes & Area Effects, Better PF2e Shop & Merchant UI, Party-Tailored Loot Generator, AP Player's Guide Generator, Custom Item & Rule Element Builder, Resource & Subsystem Tracker with floating HUD, Quick-Reference GM Screen, PF2e Character Checker, PF2e Level Planner, AP Journal Editor, Floating GM Sticky Notes, Quick File Browser, a Combat Tracker, and a Performance Profiler.",
+  "description": "Essential widgets, utilities, and UI improvements for Pathfinder 2e Game Masters. Features a Music & SFX Sound Pad, Scene Switcher & Map Pins, Party Placement, Quick Shapes & Area Effects, Better PF2e Shop & Merchant UI, Party-Tailored Loot Generator, Monster & Hazard Builder, AP Player's Guide Generator, Custom Item & Rule Element Builder, Resource & Subsystem Tracker with floating HUD, Quick-Reference GM Screen, PF2e Character Checker, PF2e Level Planner, AP Journal Editor, Floating GM Sticky Notes, Quick File Browser, a Combat Tracker, and a Performance Profiler.",
   "relationships": {
     "systems": [
       {
