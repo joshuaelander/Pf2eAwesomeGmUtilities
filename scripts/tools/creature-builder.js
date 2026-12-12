@@ -301,6 +301,10 @@ function getActorFolderOptions(selectedId) {
 function createHazardStateFromPreset(presetId, level = 1) {
   const preset = HAZARD_PRESETS.find((p) => p.id === presetId) || HAZARD_PRESETS[0];
   const d = preset.defaults;
+  const rawDisables = Array.isArray(d.disableOptions) && d.disableOptions.length > 0
+    ? d.disableOptions
+    : [{ skill: "thievery", tier: "high", prof: "auto", note: "to safely bypass or disable the hazard" }];
+
   return {
     presetId: preset.id,
     name: d.name,
@@ -313,10 +317,14 @@ function createHazardStateFromPreset(presetId, level = 1) {
     autoDetected: Boolean(d.autoDetected),
     stealthTier: d.stealthTier || "high",
     stealthProf: "auto",
-    disableTier: d.disableTier || "high",
-    disableSkill: d.disableSkill || "thievery",
-    disableProf: "auto",
-    disableNote: d.disableNote || "",
+    disableOptions: rawDisables.map((opt, idx) => ({
+      id: `dis-${idx + 1}`,
+      skill: opt.skill || "thievery",
+      tier: opt.tier || "high",
+      prof: opt.prof || "auto",
+      overrideDc: "",
+      note: opt.note || ""
+    })),
     acTier: d.acTier || "high",
     fortTier: d.fortTier || "high",
     refTier: d.refTier || "low",
@@ -336,7 +344,6 @@ function createHazardStateFromPreset(presetId, level = 1) {
     resetText: d.resetText || "",
     // Optional numeric overrides (blank = auto from GM Core tables)
     overrideStealthDc: "",
-    overrideDisableDc: "",
     overrideAc: "",
     overrideHardness: "",
     overrideHp: "",
@@ -429,8 +436,8 @@ function createMonsterStateFromRole(roleId, level = 1) {
 
 function computeEffectiveHazardStats(h) {
   const row = getHazardRow(h.level);
+  const autoProf = getRecommendedProficiency(h.level);
   const stealthDc = parseOptionalInt(h.overrideStealthDc) ?? row.dc[h.stealthTier] ?? row.dc.high;
-  const disableDc = parseOptionalInt(h.overrideDisableDc) ?? row.dc[h.disableTier] ?? row.dc.high;
   const ac = parseOptionalInt(h.overrideAc) ?? row.ac[h.acTier] ?? row.ac.high;
   const fort = parseOptionalInt(h.overrideFort) ?? row.save[h.fortTier] ?? row.save.high;
   const ref = parseOptionalInt(h.overrideRef) ?? row.save[h.refTier] ?? row.save.low;
@@ -444,18 +451,31 @@ function computeEffectiveHazardStats(h) {
   const saveDc = parseOptionalInt(h.overrideSaveDc) ?? row.saveDc[h.saveDcTier] ?? row.saveDc.high;
   const damageFormula = String(h.overrideDmg || "").trim() || dmgTable[h.dmgTier] || dmgTable.high;
 
-  const autoProf = getRecommendedProficiency(h.level);
   const stealthProf = h.stealthProf === "auto" ? autoProf : h.stealthProf;
-  const disableProf = h.disableProf === "auto" ? autoProf : h.disableProf;
+  const disableOptions = (Array.isArray(h.disableOptions) && h.disableOptions.length > 0
+    ? h.disableOptions
+    : [{ id: "dis-1", skill: "thievery", tier: "high", prof: "auto", overrideDc: "", note: "" }]
+  ).map((opt) => {
+    const dc = parseOptionalInt(opt.overrideDc) ?? row.dc[opt.tier] ?? row.dc.high;
+    const prof = opt.prof === "auto" ? autoProf : opt.prof;
+    return {
+      ...opt,
+      resolvedDc: dc,
+      resolvedProf: prof,
+      resolvedProfLabel: PROFICIENCY_LABELS[prof] || "Untrained"
+    };
+  });
+
+  const uniqueDisableDcs = [...new Set(disableOptions.map((d) => d.resolvedDc))];
+  const disableSummary = uniqueDisableDcs.map((dc) => `DC ${dc}`).join(" / ");
 
   return {
     stealthDc,
     stealthMod: stealthDc - 10,
     stealthProf,
     stealthProfLabel: PROFICIENCY_LABELS[stealthProf] || "Untrained",
-    disableDc,
-    disableProf,
-    disableProfLabel: PROFICIENCY_LABELS[disableProf] || "Untrained",
+    disableOptions,
+    disableSummary,
     ac,
     fort,
     ref,
@@ -529,7 +549,7 @@ export function cancelActivePlacement() {
 function startTokenCanvasPlacement(actor, { hidden = false } = {}) {
   cancelActivePlacement();
 
-  if (!canvas?.ready || !canvas.scene || !canvas.stage) {
+  if (!canvas?.ready || !canvas.scene) {
     ui.notifications?.warn("Open a scene canvas first to place tokens.");
     return;
   }
@@ -543,7 +563,7 @@ function startTokenCanvasPlacement(actor, { hidden = false } = {}) {
   document.body.appendChild(banner);
 
   const cleanup = () => {
-    canvas.stage?.off?.("pointerdown", onPointerDown);
+    window.removeEventListener("pointerdown", onPointerDown, true);
     window.removeEventListener("keydown", onKeyDown, true);
     window.removeEventListener("contextmenu", onContextMenu, true);
     banner.remove();
@@ -553,31 +573,58 @@ function startTokenCanvasPlacement(actor, { hidden = false } = {}) {
   const onKeyDown = (ev) => {
     if (ev.key === "Escape") {
       ev.preventDefault();
+      ev.stopPropagation();
       cleanup();
     }
   };
 
   const onContextMenu = (ev) => {
     ev.preventDefault();
+    ev.stopPropagation();
     cleanup();
   };
 
-  const onPointerDown = async (event) => {
-    const button = event?.button ?? event?.data?.button ?? 0;
-    if (button !== 0) {
+  const onPointerDown = async (ev) => {
+    if (ev.button === 2) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      window.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }, { capture: true, once: true });
       cleanup();
       return;
     }
+    if (ev.button !== 0) return;
 
-    const rawPos = typeof event.getLocalPosition === "function"
-      ? event.getLocalPosition(canvas.stage)
-      : event?.data?.getLocalPosition?.(canvas.stage);
+    // Ignore clicks on Foundry UI overlays (sidebar, windows, controls, hotbar)
+    if (ev.target?.closest?.("#interface, .application, .window-app, #sidebar, #controls, #navigation, #hotbar")) {
+      return;
+    }
+
+    ev.preventDefault();
+    ev.stopPropagation();
+
+    let rawPos = null;
+    if (typeof canvas.canvasCoordinatesFromClient === "function") {
+      rawPos = canvas.canvasCoordinatesFromClient({ x: ev.clientX, y: ev.clientY });
+    } else if (canvas.mousePosition) {
+      rawPos = { x: canvas.mousePosition.x, y: canvas.mousePosition.y };
+    }
     cleanup();
-    if (!rawPos) return;
+    if (!rawPos || !Number.isFinite(rawPos.x) || !Number.isFinite(rawPos.y)) return;
 
-    const snapped = canvas.grid?.getSnappedPoint
-      ? canvas.grid.getSnappedPoint({ x: rawPos.x, y: rawPos.y }, { mode: CONST.GRID_SNAPPING_MODES.TOP_LEFT })
-      : { x: Math.round(rawPos.x), y: Math.round(rawPos.y) };
+    const gridSize = canvas.grid?.size || 100;
+    let snapped = null;
+    if (typeof canvas.grid?.getTopLeftPoint === "function") {
+      snapped = canvas.grid.getTopLeftPoint({ x: rawPos.x, y: rawPos.y });
+    }
+    if (!snapped || !Number.isFinite(snapped.x) || !Number.isFinite(snapped.y)) {
+      snapped = {
+        x: Math.floor(rawPos.x / gridSize) * gridSize,
+        y: Math.floor(rawPos.y / gridSize) * gridSize
+      };
+    }
 
     try {
       const tokenDoc = await actor.getTokenDocument({
@@ -594,7 +641,7 @@ function startTokenCanvasPlacement(actor, { hidden = false } = {}) {
   };
 
   _activePlacementCleanup = cleanup;
-  canvas.stage.on("pointerdown", onPointerDown);
+  window.addEventListener("pointerdown", onPointerDown, true);
   window.addEventListener("keydown", onKeyDown, true);
   window.addEventListener("contextmenu", onContextMenu, true);
 }
@@ -623,6 +670,9 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       toggleHazardTrait: CreatureBuilderApp._onToggleHazardTrait,
       toggleHazardFlag: CreatureBuilderApp._onToggleHazardFlag,
       setHazardTier: CreatureBuilderApp._onSetHazardTier,
+      addHazardDisable: CreatureBuilderApp._onAddHazardDisable,
+      removeHazardDisable: CreatureBuilderApp._onRemoveHazardDisable,
+      setHazardDisableTier: CreatureBuilderApp._onSetHazardDisableTier,
       resetHazardOverrides: CreatureBuilderApp._onResetHazardOverrides,
       createHazard: CreatureBuilderApp._onCreateHazard,
       createHazardAndPlace: CreatureBuilderApp._onCreateHazardAndPlace,
@@ -696,7 +746,7 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     if (!root) return;
     const body = root.querySelector(".cb-scroll-body");
     if (body) this._savedScrollTop = body.scrollTop;
-    const abilityList = root.querySelector(".cb-ability-list");
+    const abilityList = root.querySelector(".cb-ability-scroll");
     if (abilityList) this._savedAbilityScrollTop = abilityList.scrollTop;
   }
 
@@ -705,7 +755,7 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     if (!root) return;
     const body = root.querySelector(".cb-scroll-body");
     if (body && this._savedScrollTop > 0) body.scrollTop = this._savedScrollTop;
-    const abilityList = root.querySelector(".cb-ability-list");
+    const abilityList = root.querySelector(".cb-ability-scroll");
     if (abilityList && this._savedAbilityScrollTop > 0) abilityList.scrollTop = this._savedAbilityScrollTop;
   }
 
@@ -732,11 +782,6 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       active: h.traits.includes(t)
     }));
 
-    const hazardDisableSkills = CORE_SKILLS.map((s) => ({
-      ...s,
-      selected: s.slug === h.disableSkill
-    }));
-
     const hazardProfOptions = (current) => {
       const autoLabel = `Auto (${PROFICIENCY_LABELS[getRecommendedProficiency(h.level)]})`;
       return [
@@ -749,9 +794,23 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       ];
     };
 
+    const hazardDisableRows = hStats.disableOptions.map((opt, idx) => ({
+      ...opt,
+      index: idx,
+      canRemove: hStats.disableOptions.length > 1,
+      skills: CORE_SKILLS.map((s) => ({ ...s, selected: s.slug === opt.skill })),
+      profs: hazardProfOptions(opt.prof),
+      tiers: [
+        { id: "low", label: "Low", active: opt.tier === "low" },
+        { id: "high", label: "High", active: opt.tier === "high" },
+        { id: "extreme", label: "Extreme", active: opt.tier === "extreme" }
+      ]
+    }));
+
     const hazardHasOverrides = Boolean(
-      h.overrideStealthDc || h.overrideDisableDc || h.overrideAc || h.overrideHardness ||
-      h.overrideHp || h.overrideFort || h.overrideRef || h.overrideAtk || h.overrideSaveDc || h.overrideDmg
+      h.overrideStealthDc || h.overrideAc || h.overrideHardness ||
+      h.overrideHp || h.overrideFort || h.overrideRef || h.overrideAtk || h.overrideSaveDc || h.overrideDmg ||
+      h.disableOptions.some((d) => String(d.overrideDc || "").trim())
     );
 
     // Monster context
@@ -919,11 +978,11 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       },
       hazardPresets,
       hazardTraitChips,
-      hazardDisableSkills,
+      hazardDisableRows,
+      hazardCanAddDisable: hStats.disableOptions.length < 4,
       hazardRarities: RARITY_OPTIONS.map((r) => ({ ...r, selected: r.id === h.rarity })),
       hazardDamageTypes: DAMAGE_TYPES.map((dt) => ({ ...dt, selected: dt.id === h.damageType })),
       hazardStealthProfs: hazardProfOptions(h.stealthProf),
-      hazardDisableProfs: hazardProfOptions(h.disableProf),
       hazardSaveTypes: [
         { id: "fortitude", label: "Fortitude", selected: h.saveType === "fortitude" },
         { id: "reflex", label: "Reflex", selected: h.saveType === "reflex" },
@@ -938,7 +997,6 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       hazardShowSave: h.offenseMode === "save" || h.offenseMode === "both",
       hazardHasOverrides,
       hStealthTiers: tierButtons3("stealthTier", h.stealthTier),
-      hDisableTiers: tierButtons3("disableTier", h.disableTier),
       hAcTiers: tierButtons3("acTier", h.acTier),
       hFortTiers: tierButtons3("fortTier", h.fortTier),
       hRefTiers: tierButtons3("refTier", h.refTier),
@@ -1038,6 +1096,28 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
         const key = ev.currentTarget.dataset.cbHazardText;
         this._hazard[key] = ev.currentTarget.value;
       });
+    });
+
+    // Hazard per-option Disable fields
+    root.querySelectorAll("[data-cb-disable-field]").forEach((el) => {
+      const idx = Number(el.dataset.cbDisableIdx);
+      const field = el.dataset.cbDisableField;
+      if (el.tagName === "INPUT") {
+        el.addEventListener("input", (ev) => {
+          const opt = this._hazard.disableOptions[idx];
+          if (opt) opt[field] = ev.currentTarget.value;
+        });
+        if (field === "overrideDc") {
+          el.addEventListener("change", () => this.render({ force: false }));
+        }
+      } else {
+        el.addEventListener("change", (ev) => {
+          const opt = this._hazard.disableOptions[idx];
+          if (!opt) return;
+          opt[field] = ev.currentTarget.value;
+          this.render({ force: false });
+        });
+      }
     });
 
     // Preserve <details> open states across re-renders
@@ -1202,10 +1282,42 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     }
   }
 
+  static _onAddHazardDisable() {
+    if (this._hazard.disableOptions.length >= 4) return;
+    const used = new Set(this._hazard.disableOptions.map((d) => d.skill));
+    const fallbackOrder = ["thievery", "athletics", "survival", "crafting", "arcana", "religion", "occultism", "medicine", "nature"];
+    const nextSkill = fallbackOrder.find((s) => !used.has(s)) || "thievery";
+    this._hazard.disableOptions.push({
+      id: `dis-${Date.now()}`,
+      skill: nextSkill,
+      tier: "high",
+      prof: "auto",
+      overrideDc: "",
+      note: "to disable or bypass the hazard"
+    });
+    this.render({ force: false });
+  }
+
+  static _onRemoveHazardDisable(_event, target) {
+    const idx = Number(target.dataset.disableIdx);
+    if (this._hazard.disableOptions.length <= 1 || !Number.isInteger(idx)) return;
+    this._hazard.disableOptions.splice(idx, 1);
+    this.render({ force: false });
+  }
+
+  static _onSetHazardDisableTier(_event, target) {
+    const idx = Number(target.dataset.disableIdx);
+    const tier = target.dataset.tier;
+    const opt = this._hazard.disableOptions[idx];
+    if (opt && tier) {
+      opt.tier = tier;
+      this.render({ force: false });
+    }
+  }
+
   static _onResetHazardOverrides() {
     Object.assign(this._hazard, {
       overrideStealthDc: "",
-      overrideDisableDc: "",
       overrideAc: "",
       overrideHardness: "",
       overrideHp: "",
@@ -1215,6 +1327,9 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       overrideSaveDc: "",
       overrideDmg: ""
     });
+    for (const opt of this._hazard.disableOptions) {
+      opt.overrideDc = "";
+    }
     this.render({ force: false });
   }
 
@@ -1453,8 +1568,13 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       condMap
     };
 
-    const disableProfTag = stats.disableProf !== "untrained" ? ` (${stats.disableProf})` : "";
-    const disableHtml = `<p>@Check[${h.disableSkill}|dc:${stats.disableDc}]${disableProfTag}${h.disableNote ? ` ${escapeHtml(h.disableNote.trim())}` : ""}</p>`;
+    const disableLines = stats.disableOptions.map((opt, idx) => {
+      const profTag = opt.resolvedProf !== "untrained" ? ` (${opt.resolvedProf})` : "";
+      const prefix = idx > 0 ? "<strong>or</strong> " : "";
+      const noteText = String(opt.note || "").trim();
+      return `<p>${prefix}@Check[${opt.skill}|dc:${opt.resolvedDc}]${profTag}${noteText ? ` ${escapeHtml(noteText)}` : ""}</p>`;
+    });
+    const disableHtml = disableLines.join("");
 
     const descriptionHtml = toParagraphHtml(expandHazardTokens(h.description, tokenCtx));
     const routineHtml = h.isComplex ? toParagraphHtml(expandHazardTokens(h.routineText, tokenCtx)) : "";

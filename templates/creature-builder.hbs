@@ -30,7 +30,7 @@
       <span>Stealth</span>
       <strong>{{#if hazard.autoDetected}}Obvious{{else}}DC {{hStats.stealthDc}} ({{hStats.stealthModSigned}}){{/if}}</strong>
     </div>
-    <div class="cb-stat-pill"><span>Disable</span><strong>DC {{hStats.disableDc}}</strong></div>
+    <div class="cb-stat-pill"><span>Disable</span><strong>{{hStats.disableSummary}}</strong></div>
     {{#if hazard.hasPhysicalBody}}
     <div class="cb-stat-pill"><span>AC / Hard / HP</span><strong>{{hStats.ac}} / {{hStats.hardness}} / {{hStats.hp}} (BT {{hStats.bt}})</strong></div>
     {{else}}
@@ -142,9 +142,14 @@
     <section class="cb-card">
       <div class="cb-card-head">
         <span>Detection, Disable &amp; Defenses (GM Core)</span>
-        {{#if hazardHasOverrides}}
-        <button type="button" class="cb-btn-link" data-action="resetHazardOverrides">Reset Overrides</button>
-        {{/if}}
+        <div class="cb-head-actions">
+          {{#if hazardHasOverrides}}
+          <button type="button" class="cb-btn-link" data-action="resetHazardOverrides">Reset Overrides</button>
+          {{/if}}
+          {{#if hazardCanAddDisable}}
+          <button type="button" class="cb-btn-subtle" data-action="addHazardDisable">+ Add Disable</button>
+          {{/if}}
+        </div>
       </div>
 
       <div class="cb-tier-list">
@@ -166,31 +171,34 @@
         </div>
         {{/unless}}
 
-        <div class="cb-tier-row">
-          <span class="cb-tier-name">Disable</span>
-          <div class="cb-tier-pills">
-            {{#each hDisableTiers}}
-            <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setHazardTier" data-field="{{this.field}}" data-tier="{{this.id}}">{{this.label}}</button>
-            {{/each}}
+        {{#each hazardDisableRows}}
+        <div class="cb-disable-card">
+          <div class="cb-disable-top">
+            <span class="cb-tier-name">Disable{{#if this.index}} (Alt){{/if}}</span>
+            <div class="cb-tier-pills">
+              {{#each this.tiers}}
+              <button type="button" class="cb-tier-btn {{#if this.active}}is-active{{/if}}" data-action="setHazardDisableTier" data-disable-idx="{{../index}}" data-tier="{{this.id}}">{{this.label}}</button>
+              {{/each}}
+            </div>
+            <span class="cb-tier-val">DC {{this.resolvedDc}}</span>
+            <select class="cb-select cb-select-compact" data-cb-disable-idx="{{this.index}}" data-cb-disable-field="skill">
+              {{#each this.skills}}
+              <option value="{{this.slug}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+              {{/each}}
+            </select>
+            <select class="cb-select cb-select-compact" data-cb-disable-idx="{{this.index}}" data-cb-disable-field="prof">
+              {{#each this.profs}}
+              <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+              {{/each}}
+            </select>
+            <input type="number" class="cb-input cb-override-input" value="{{this.overrideDc}}" data-cb-disable-idx="{{this.index}}" data-cb-disable-field="overrideDc" placeholder="DC" title="Optional custom Disable DC override" />
+            {{#if this.canRemove}}
+            <button type="button" class="cb-btn-x" data-action="removeHazardDisable" data-disable-idx="{{this.index}}" title="Remove Disable Option">&times;</button>
+            {{/if}}
           </div>
-          <span class="cb-tier-val">DC {{hStats.disableDc}}</span>
-          <select class="cb-select cb-select-compact" data-cb-hazard-change="disableSkill">
-            {{#each hazardDisableSkills}}
-            <option value="{{this.slug}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
-            {{/each}}
-          </select>
-          <select class="cb-select cb-select-compact" data-cb-hazard-change="disableProf">
-            {{#each hazardDisableProfs}}
-            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
-            {{/each}}
-          </select>
-          <input type="number" class="cb-input cb-override-input" value="{{hazard.overrideDisableDc}}" data-cb-hazard-change="overrideDisableDc" placeholder="DC" title="Optional custom Disable DC override" />
+          <input type="text" class="cb-input" value="{{this.note}}" data-cb-disable-idx="{{this.index}}" data-cb-disable-field="note" placeholder="e.g. to jam the mechanism, brace the beams, or calm the spirit" />
         </div>
-
-        <label class="cb-field">
-          <span>Disable Details</span>
-          <input type="text" class="cb-input" value="{{hazard.disableNote}}" data-cb-hazard-text="disableNote" placeholder="e.g. to jam the mechanism, brace the beams, or calm the spirit" />
-        </label>
+        {{/each}}
 
         {{#if hazard.hasPhysicalBody}}
         <div class="cb-divider"></div>
@@ -689,32 +697,34 @@
         <input type="text" class="cb-input cb-search-input" value="{{monster.abilitySearch}}" data-cb-ability-search placeholder="Filter abilities..." />
       </div>
 
-      <div class="cb-ability-list">
-        {{#if glossaryLoading}}
-        <div class="cb-empty-msg">Loading PF2e Bestiary Ability Glossary...</div>
-        {{else if displayedAbilities.length}}
-          {{#each displayedAbilities}}
-            {{#if this.isGlossary}}
-            <button type="button" class="cb-ability-item {{#if this.selected}}is-selected{{/if}}" data-action="toggleGlossaryAbility" data-uuid="{{this.uuid}}">
-              <div class="cb-ab-top">
-                <strong>{{this.name}}</strong>
-                <span class="cb-ab-cost">{{this.costLabel}}</span>
-              </div>
-              <div class="cb-ab-desc">{{this.summary}}</div>
-            </button>
-            {{else}}
-            <button type="button" class="cb-ability-item {{#if this.selected}}is-selected{{/if}}" data-action="toggleCuratedAbility" data-ability-id="{{this.id}}">
-              <div class="cb-ab-top">
-                <strong>{{this.name}}</strong>
-                <span class="cb-ab-cost">{{this.costLabel}}</span>
-              </div>
-              <div class="cb-ab-desc">{{this.summary}}</div>
-            </button>
-            {{/if}}
-          {{/each}}
-        {{else}}
-        <div class="cb-empty-msg">No matching abilities found. Try clearing the search filter or switching tabs.</div>
-        {{/if}}
+      <div class="cb-ability-scroll">
+        <div class="cb-ability-list">
+          {{#if glossaryLoading}}
+          <div class="cb-empty-msg">Loading PF2e Bestiary Ability Glossary...</div>
+          {{else if displayedAbilities.length}}
+            {{#each displayedAbilities}}
+              {{#if this.isGlossary}}
+              <button type="button" class="cb-ability-item {{#if this.selected}}is-selected{{/if}}" data-action="toggleGlossaryAbility" data-uuid="{{this.uuid}}">
+                <div class="cb-ab-top">
+                  <strong>{{this.name}}</strong>
+                  <span class="cb-ab-cost">{{this.costLabel}}</span>
+                </div>
+                <div class="cb-ab-desc">{{this.summary}}</div>
+              </button>
+              {{else}}
+              <button type="button" class="cb-ability-item {{#if this.selected}}is-selected{{/if}}" data-action="toggleCuratedAbility" data-ability-id="{{this.id}}">
+                <div class="cb-ab-top">
+                  <strong>{{this.name}}</strong>
+                  <span class="cb-ab-cost">{{this.costLabel}}</span>
+                </div>
+                <div class="cb-ab-desc">{{this.summary}}</div>
+              </button>
+              {{/if}}
+            {{/each}}
+          {{else}}
+          <div class="cb-empty-msg">No matching abilities found. Try clearing the search filter or switching tabs.</div>
+          {{/if}}
+        </div>
       </div>
 
       {{!-- Custom Ability Composer --}}

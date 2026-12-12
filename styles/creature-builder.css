@@ -151,6 +151,29 @@
   color: var(--pf2e-gm-text-muted);
 }
 
+.cb-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cb-disable-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  border-radius: 5px;
+}
+
+.cb-disable-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 /* Presets & Role Buttons */
 .cb-preset-grid {
   display: grid;
@@ -631,24 +654,34 @@
   height: 25px !important;
 }
 
+.cb-ability-scroll {
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
 .cb-ability-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  align-items: stretch;
   gap: 6px;
-  max-height: 215px;
-  overflow-y: auto;
-  padding-right: 3px;
 }
 
 .cb-ability-item {
   display: flex;
   flex-direction: column;
+  justify-content: flex-start;
   align-items: stretch;
   gap: 3px;
   text-align: left;
   height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  white-space: normal !important;
   padding: 7px 9px !important;
-  line-height: 1.25 !important;
+  line-height: 1.3 !important;
   background: var(--pf2e-gm-bg-inset);
   border: 1px solid var(--pf2e-gm-border-subtle);
   border-radius: 5px;
