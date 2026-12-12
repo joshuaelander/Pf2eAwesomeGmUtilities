@@ -1,5 +1,5 @@
 <div class="ploot-root">
-  {{!-- Top Setup Bar: Party PCs & Scan Options --}}
+  {{!-- Top Setup Bar: Shared Party PC Selector, Mode Tabs & Controls --}}
   <header class="ploot-setup">
     <div class="ploot-pc-section">
       <div class="ploot-pc-headbar">
@@ -58,183 +58,649 @@
       {{/if}}
     </div>
 
-    <div class="ploot-controls-row">
-      <label class="ploot-mini-field">
-        <span>Min Lvl</span>
-        <input type="number" min="0" max="20" value="{{minLvl}}" data-ploot-opt="minLvl" />
-      </label>
-      <label class="ploot-mini-field">
-        <span>Max Lvl</span>
-        <input type="number" min="0" max="20" value="{{maxLvl}}" data-ploot-opt="maxLvl" />
-      </label>
-      <label class="ploot-mini-field">
-        <span>Rarity</span>
-        <select data-ploot-opt="rarity">
-          {{#each rarities}}
-            <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
-          {{/each}}
-        </select>
-      </label>
-      <label class="ploot-mini-field" title="Permanent item suggestions per character">
-        <span>Perm / PC</span>
-        <input type="number" min="0" max="6" value="{{permPerPc}}" data-ploot-opt="permPerPc" />
-      </label>
-      <label class="ploot-mini-field" title="Consumable suggestions per character">
-        <span>Cons / PC</span>
-        <input type="number" min="0" max="6" value="{{consPerPc}}" data-ploot-opt="consPerPc" />
-      </label>
-
-      <button type="button" class="ploot-btn ploot-btn-cta" data-action="scanParty" {{#if isScanning}}disabled{{/if}}>
-        <i class="fa-solid fa-wand-magic-sparkles"></i>
-        {{#if isScanning}}Scanning PF2e Gear...{{else if hasResults}}Rescan Party{{else}}Scan Party &amp; Recommend{{/if}}
+    {{!-- Mode Switcher Tabs --}}
+    <nav class="ploot-tabs" role="tablist">
+      <button type="button" class="ploot-tab {{#if isGenerateTab}}is-active{{/if}}" data-action="switchTab" data-tab="generate" role="tab" aria-selected="{{#if isGenerateTab}}true{{else}}false{{/if}}">
+        <i class="fa-solid fa-gem"></i>
+        <span>Generate Hoard</span>
       </button>
-    </div>
+      <button type="button" class="ploot-tab {{#if isSwapTab}}is-active{{/if}}" data-action="switchTab" data-tab="swap" role="tab" aria-selected="{{#if isSwapTab}}true{{else}}false{{/if}}">
+        <i class="fa-solid fa-arrows-rotate"></i>
+        <span>Swap AP Loot</span>
+        {{#if hasSwapRows}}
+          <span class="ploot-tab-badge">{{swapTotalFound}}</span>
+        {{/if}}
+      </button>
+    </nav>
+
+    {{#if isGenerateTab}}
+      <div class="ploot-controls-row">
+        <label class="ploot-mini-field">
+          <span>Min Lvl</span>
+          <input type="number" min="0" max="20" value="{{minLvl}}" data-ploot-opt="minLvl" />
+        </label>
+        <label class="ploot-mini-field">
+          <span>Max Lvl</span>
+          <input type="number" min="0" max="20" value="{{maxLvl}}" data-ploot-opt="maxLvl" />
+        </label>
+        <label class="ploot-mini-field">
+          <span>Rarity</span>
+          <select data-ploot-opt="rarity">
+            {{#each rarities}}
+              <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="ploot-mini-field" title="Permanent item suggestions per character">
+          <span>Perm / PC</span>
+          <input type="number" min="0" max="6" value="{{permPerPc}}" data-ploot-opt="permPerPc" />
+        </label>
+        <label class="ploot-mini-field" title="Consumable suggestions per character">
+          <span>Cons / PC</span>
+          <input type="number" min="0" max="6" value="{{consPerPc}}" data-ploot-opt="consPerPc" />
+        </label>
+
+        <button type="button" class="ploot-btn ploot-btn-cta" data-action="scanParty" {{#if isScanning}}disabled{{/if}}>
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+          {{#if isScanning}}Scanning PF2e Gear...{{else if hasResults}}Rescan Party{{else}}Scan Party &amp; Recommend{{/if}}
+        </button>
+      </div>
+    {{/if}}
+
+    {{#if isSwapTab}}
+      <div class="ploot-controls-row ploot-swap-controls">
+        <div class="ploot-search-wrap">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" value="{{swapSearch}}" placeholder="Filter loot actors, scenes, NPC folders, or journals..." data-ploot-swap-search />
+        </div>
+
+        <label class="ploot-mini-field" title="Maximum rarity for suggested replacement items (Unique items are never suggested or swapped)">
+          <span>Max Rarity</span>
+          <select data-ploot-opt="swapRarity">
+            {{#each swapRarities}}
+              <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+
+        <button type="button" class="ploot-btn ploot-btn-cta" data-action="scanApLoot" {{#if isScanningSwaps}}disabled{{/if}}>
+          <i class="fa-solid fa-arrows-rotate"></i>
+          {{#if isScanningSwaps}}Scanning AP Loot...{{else}}Scan AP Loot ({{swapSelectedSourcesCount}}){{/if}}
+        </button>
+      </div>
+    {{/if}}
   </header>
 
   {{!-- Main Scrollable Results Area --}}
   <div class="ploot-scroll-body">
-    {{#if hasResults}}
-      {{!-- PF2e Table 10-9 Budget Bar & Quick Selection --}}
-      <section class="ploot-budget-card">
-        <div class="ploot-budget-top">
-          <div class="ploot-budget-left">
-            <span class="ploot-label"><i class="fa-solid fa-coins"></i> PF2e Treasure Budget (Lvl {{avgLvl}})</span>
-            <select class="ploot-select-sm" data-ploot-opt="budgetScope">
-              {{#each budgetScopes}}
-                <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
-              {{/each}}
-            </select>
+    {{!-- TAB 1: Generate Hoard --}}
+    {{#if isGenerateTab}}
+      {{#if hasResults}}
+        {{!-- PF2e Table 10-9 Budget Bar & Quick Selection --}}
+        <section class="ploot-budget-card">
+          <div class="ploot-budget-top">
+            <div class="ploot-budget-left">
+              <span class="ploot-label"><i class="fa-solid fa-coins"></i> PF2e Treasure Budget (Lvl {{avgLvl}})</span>
+              <select class="ploot-select-sm" data-ploot-opt="budgetScope">
+                {{#each budgetScopes}}
+                  <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+                {{/each}}
+              </select>
+            </div>
+
+            <div class="ploot-budget-actions">
+              <label class="ploot-mini-field">
+                <span>Bonus Coins (gp)</span>
+                <input type="number" min="0" max="999999" step="5" value="{{bonusCoinsGp}}" data-ploot-opt="bonusCoinsGp" />
+              </label>
+              <button type="button" class="ploot-btn ploot-btn-sm" data-action="autoFillCoins" title="Set Bonus Coins to match the remaining Table 10-9 target budget">
+                <i class="fa-solid fa-scale-balanced"></i> Fill to Budget
+              </button>
+              <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost" data-action="selectAllPicks">All</button>
+              <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost" data-action="selectNonePicks">None</button>
+            </div>
           </div>
 
-          <div class="ploot-budget-actions">
-            <label class="ploot-mini-field">
-              <span>Bonus Coins (gp)</span>
-              <input type="number" min="0" max="999999" step="5" value="{{bonusCoinsGp}}" data-ploot-opt="bonusCoinsGp" />
-            </label>
-            <button type="button" class="ploot-btn ploot-btn-sm" data-action="autoFillCoins" title="Set Bonus Coins to match the remaining Table 10-9 target budget">
-              <i class="fa-solid fa-scale-balanced"></i> Fill to Budget
-            </button>
-            <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost" data-action="selectAllPicks">All</button>
-            <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost" data-action="selectNonePicks">None</button>
+          <div class="ploot-budget-stats">
+            <span>Permanent: <strong>{{permCount}}</strong> ({{permValueText}})</span>
+            <span>Consumables: <strong>{{consCount}}</strong> ({{consValueText}})</span>
+            <span>Coins: <strong>{{bonusCoinsGp}} gp</strong></span>
+            <span class="ploot-budget-total {{#if isOverBudget}}is-over{{/if}}">
+              Selected: <strong>{{totalValueText}}</strong> / Target {{targetBudgetText}}
+            </span>
           </div>
-        </div>
 
-        <div class="ploot-budget-stats">
-          <span>Permanent: <strong>{{permCount}}</strong> ({{permValueText}})</span>
-          <span>Consumables: <strong>{{consCount}}</strong> ({{consValueText}})</span>
-          <span>Coins: <strong>{{bonusCoinsGp}} gp</strong></span>
-          <span class="ploot-budget-total {{#if isOverBudget}}is-over{{/if}}">
-            Selected: <strong>{{totalValueText}}</strong> / Target {{targetBudgetText}}
-          </span>
-        </div>
+          <div class="ploot-meter-track">
+            <div class="ploot-meter-fill {{#if isOverBudget}}is-over{{/if}}" style="width: {{budgetPct}}%;"></div>
+          </div>
+        </section>
 
-        <div class="ploot-meter-track">
-          <div class="ploot-meter-fill {{#if isOverBudget}}is-over{{/if}}" style="width: {{budgetPct}}%;"></div>
-        </div>
-      </section>
-
-      {{!-- Per-PC Tailored Recommendation Cards --}}
-      {{#each pcResults}}
-        <section class="ploot-pc-card">
-          <div class="ploot-pc-head">
-            <div class="ploot-pc-identity">
-              <img class="ploot-pc-avatar" src="{{this.pc.img}}" alt="{{this.pc.name}}" />
-              <div class="ploot-pc-meta">
-                <div class="ploot-pc-title">
-                  <strong>{{this.pc.name}}</strong>
-                  <span class="ploot-chip">Lvl {{this.pc.level}} {{this.pc.className}}</span>
-                </div>
-                <div class="ploot-pc-tags">
-                  {{#each this.pc.summaryTags}}
-                    <span class="ploot-tag">{{this}}</span>
-                  {{/each}}
+        {{!-- Per-PC Tailored Recommendation Cards --}}
+        {{#each pcResults}}
+          <section class="ploot-pc-card">
+            <div class="ploot-pc-head">
+              <div class="ploot-pc-identity">
+                <img class="ploot-pc-avatar" src="{{this.pc.img}}" alt="{{this.pc.name}}" />
+                <div class="ploot-pc-meta">
+                  <div class="ploot-pc-title">
+                    <strong>{{this.pc.name}}</strong>
+                    <span class="ploot-chip">Lvl {{this.pc.level}} {{this.pc.className}}</span>
+                  </div>
+                  <div class="ploot-pc-tags">
+                    {{#each this.pc.summaryTags}}
+                      <span class="ploot-tag">{{this}}</span>
+                    {{/each}}
+                  </div>
                 </div>
               </div>
+              <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost" data-action="rerollPc" data-pc-id="{{this.pc.id}}" title="Swap all recommendations for {{this.pc.name}}">
+                <i class="fa-solid fa-dice"></i> Reroll PC
+              </button>
             </div>
-            <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost" data-action="rerollPc" data-pc-id="{{this.pc.id}}" title="Swap all recommendations for {{this.pc.name}}">
-              <i class="fa-solid fa-dice"></i> Reroll PC
-            </button>
+
+            {{#if this.picks.length}}
+              <div class="ploot-pick-list">
+                {{#each this.picks}}
+                  <div class="ploot-pick-row {{#if this.selected}}is-checked{{/if}}">
+                    <button type="button" class="ploot-check-btn" data-action="togglePick" data-pick-id="{{this.pickId}}" title="Include or exclude this item">
+                      <i class="fa-solid {{#if this.selected}}fa-square-check{{else}}fa-square{{/if}}"></i>
+                    </button>
+
+                    <img class="ploot-item-img" src="{{this.img}}" alt="{{this.name}}" />
+
+                    <div class="ploot-item-main">
+                      <button type="button" class="ploot-item-name" data-action="inspectItem" data-uuid="{{this.uuid}}" title="Open PF2e item sheet">
+                        {{this.name}}
+                      </button>
+                      <div class="ploot-item-badges">
+                        <span class="ploot-chip">Lvl {{this.level}}</span>
+                        <span class="ploot-chip ploot-kind-{{this.kind}}">{{this.kind}}</span>
+                        {{#if this.isUncommon}}
+                          <span class="ploot-chip ploot-rarity-{{this.rarity}}">{{this.rarity}}</span>
+                        {{/if}}
+                        <span class="ploot-reason-pill">{{this.reason}}</span>
+                      </div>
+                    </div>
+
+                    <span class="ploot-price">{{this.priceText}}</span>
+
+                    <div class="ploot-row-actions">
+                      <input type="number" class="ploot-qty" min="1" max="20" value="{{this.qty}}" data-ploot-qty="{{this.pickId}}" aria-label="Quantity" title="Quantity" />
+                      <button type="button" class="ploot-icon-btn" data-action="rerollPick" data-pc-id="{{../pc.id}}" data-pick-id="{{this.pickId}}" title="Swap for next tailored suggestion">
+                        <i class="fa-solid fa-dice"></i>
+                      </button>
+                    </div>
+                  </div>
+                {{/each}}
+              </div>
+            {{else}}
+              <div class="ploot-empty-inline">No non-fundamental matches in this level band for {{this.pc.name}}. Try widening Min/Max Level or Rarity.</div>
+            {{/if}}
+          </section>
+        {{/each}}
+      {{else}}
+        <div class="ploot-hero-empty">
+          <i class="fa-solid fa-gem"></i>
+          <strong>Ready to Scan Your Party</strong>
+          <p>Select your party members and level/rarity range above, then click <strong>Scan Party &amp; Recommend</strong> to find tailored PF2e gear (skill bonuses, caster items, property runes, shields, talismans, and consumables—skipping fundamental runes) ready to drop into a Loot Chest or Merchant Shop.</p>
+        </div>
+      {{/if}}
+    {{/if}}
+
+    {{!-- TAB 2: Swap AP Loot --}}
+    {{#if isSwapTab}}
+      <div class="ploot-guardrail-note">
+        <i class="fa-solid fa-shield-halved"></i>
+        <span>Expand any AP source group below and click <strong>Scan AP Loot</strong>. <strong>Unique items</strong>, <strong>0-value story items</strong>, coins, and fundamental runes are automatically protected and never swapped.</span>
+      </div>
+
+      {{!-- Collapsible Source Accordions (Collapsed by Default, Grouped by Foundry Folder) --}}
+      <section class="ploot-src-accordions">
+        {{!-- 1. World Loot & Merchant Actors --}}
+        <details class="ploot-src-group" data-ploot-section="lootActors" {{#if swapOpenSections.lootActors}}open{{/if}}>
+          <summary class="ploot-src-summary">
+            <span class="ploot-src-title">
+              <i class="fa-solid fa-chevron-down ploot-src-caret"></i>
+              <i class="fa-solid fa-box-open ploot-src-icon"></i>
+              <strong>World Loot &amp; Merchant Actors</strong>
+              {{#if swapLootCount}}
+                <span class="ploot-src-count">{{swapLootCount}}</span>
+              {{/if}}
+            </span>
+            <span class="ploot-src-actions">
+              <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost" data-action="selectAllSwapSource" data-src-type="lootActor">All</button>
+              <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost" data-action="clearAllSwapSource" data-src-type="lootActor">None</button>
+            </span>
+          </summary>
+          <div class="ploot-src-body" data-ploot-scroll-key="lootActors">
+            {{#if hasSwapLootActors}}
+              {{#each swapSources.lootActorGroups}}
+                <div class="ploot-folder-block">
+                  <div class="ploot-folder-head">
+                    <button type="button" class="ploot-folder-toggle {{#if this.allSelected}}is-selected{{else if this.isPartial}}is-partial{{/if}}" data-action="toggleSwapFolder" data-src-type="lootActor" data-folder-id="{{this.folderId}}" data-folder-scope="root" title="Toggle all Loot actors in this folder">
+                      <i class="fa-solid {{#if this.allSelected}}fa-square-check{{else}}fa-folder{{/if}}"></i>
+                      <span>{{this.folderName}}</span>
+                      <span class="ploot-folder-count">({{this.selectedCount}}/{{this.totalCount}})</span>
+                    </button>
+                  </div>
+                  {{#if this.hasDirectItems}}
+                    <div class="ploot-src-grid">
+                      {{#each this.directItems}}
+                        <label class="ploot-src-item {{#if this.checked}}is-checked{{/if}}">
+                          <input type="checkbox" data-ploot-src-type="lootActor" data-ploot-src-id="{{this.id}}" {{#if this.checked}}checked{{/if}} />
+                          <span class="ploot-src-item-text">
+                            <strong title="{{this.name}}">{{this.name}}</strong>
+                            {{#if this.sub}}<small>{{this.sub}}</small>{{/if}}
+                          </span>
+                        </label>
+                      {{/each}}
+                    </div>
+                  {{/if}}
+                  {{#if this.hasSubfolders}}
+                    <div class="ploot-subfolder-list">
+                      {{#each this.subfolders}}
+                        <div class="ploot-subfolder-block">
+                          <div class="ploot-folder-head">
+                            <button type="button" class="ploot-folder-toggle ploot-subfolder-toggle {{#if this.allSelected}}is-selected{{else if this.isPartial}}is-partial{{/if}}" data-action="toggleSwapFolder" data-src-type="lootActor" data-folder-id="{{this.folderId}}" data-folder-scope="sub" title="Toggle all Loot actors in this subfolder">
+                              <i class="fa-solid {{#if this.allSelected}}fa-square-check{{else}}fa-folder-open{{/if}}"></i>
+                              <span>{{this.folderName}}</span>
+                              <span class="ploot-folder-count">({{this.selectedCount}}/{{this.totalCount}})</span>
+                            </button>
+                          </div>
+                          <div class="ploot-src-grid">
+                            {{#each this.items}}
+                              <label class="ploot-src-item {{#if this.checked}}is-checked{{/if}}">
+                                <input type="checkbox" data-ploot-src-type="lootActor" data-ploot-src-id="{{this.id}}" {{#if this.checked}}checked{{/if}} />
+                                <span class="ploot-src-item-text">
+                                  <strong title="{{this.name}}">{{this.name}}</strong>
+                                  {{#if this.sub}}<small>{{this.sub}}</small>{{/if}}
+                                </span>
+                              </label>
+                            {{/each}}
+                          </div>
+                        </div>
+                      {{/each}}
+                    </div>
+                  {{/if}}
+                </div>
+              {{/each}}
+            {{else}}
+              <div class="ploot-empty-inline">No matching Loot or Merchant actors found.</div>
+            {{/if}}
+          </div>
+        </details>
+
+        {{!-- 2. World Scenes (Placed Loot & NPC Tokens) --}}
+        <details class="ploot-src-group" data-ploot-section="scenes" {{#if swapOpenSections.scenes}}open{{/if}}>
+          <summary class="ploot-src-summary">
+            <span class="ploot-src-title">
+              <i class="fa-solid fa-chevron-down ploot-src-caret"></i>
+              <i class="fa-solid fa-map ploot-src-icon"></i>
+              <strong>World Scenes (Placed Loot &amp; NPC Tokens)</strong>
+              {{#if swapSceneCount}}
+                <span class="ploot-src-count">{{swapSceneCount}}</span>
+              {{/if}}
+            </span>
+            <span class="ploot-src-actions">
+              <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost" data-action="selectAllSwapSource" data-src-type="scene">All</button>
+              <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost" data-action="clearAllSwapSource" data-src-type="scene">None</button>
+            </span>
+          </summary>
+          <div class="ploot-src-body" data-ploot-scroll-key="scenes">
+            {{#if hasSwapScenes}}
+              {{#each swapSources.sceneGroups}}
+                <div class="ploot-folder-block">
+                  <div class="ploot-folder-head">
+                    <button type="button" class="ploot-folder-toggle {{#if this.allSelected}}is-selected{{else if this.isPartial}}is-partial{{/if}}" data-action="toggleSwapFolder" data-src-type="scene" data-folder-id="{{this.folderId}}" data-folder-scope="root" title="Toggle all Scenes in this folder">
+                      <i class="fa-solid {{#if this.allSelected}}fa-square-check{{else}}fa-folder{{/if}}"></i>
+                      <span>{{this.folderName}}</span>
+                      <span class="ploot-folder-count">({{this.selectedCount}}/{{this.totalCount}})</span>
+                    </button>
+                  </div>
+                  {{#if this.hasDirectItems}}
+                    <div class="ploot-src-grid">
+                      {{#each this.directItems}}
+                        <label class="ploot-src-item {{#if this.checked}}is-checked{{/if}}">
+                          <input type="checkbox" data-ploot-src-type="scene" data-ploot-src-id="{{this.id}}" {{#if this.checked}}checked{{/if}} />
+                          <span class="ploot-src-item-text">
+                            <strong title="{{this.name}}">{{this.name}}</strong>
+                          </span>
+                        </label>
+                      {{/each}}
+                    </div>
+                  {{/if}}
+                  {{#if this.hasSubfolders}}
+                    <div class="ploot-subfolder-list">
+                      {{#each this.subfolders}}
+                        <div class="ploot-subfolder-block">
+                          <div class="ploot-folder-head">
+                            <button type="button" class="ploot-folder-toggle ploot-subfolder-toggle {{#if this.allSelected}}is-selected{{else if this.isPartial}}is-partial{{/if}}" data-action="toggleSwapFolder" data-src-type="scene" data-folder-id="{{this.folderId}}" data-folder-scope="sub" title="Toggle all Scenes in this subfolder">
+                              <i class="fa-solid {{#if this.allSelected}}fa-square-check{{else}}fa-folder-open{{/if}}"></i>
+                              <span>{{this.folderName}}</span>
+                              <span class="ploot-folder-count">({{this.selectedCount}}/{{this.totalCount}})</span>
+                            </button>
+                          </div>
+                          <div class="ploot-src-grid">
+                            {{#each this.items}}
+                              <label class="ploot-src-item {{#if this.checked}}is-checked{{/if}}">
+                                <input type="checkbox" data-ploot-src-type="scene" data-ploot-src-id="{{this.id}}" {{#if this.checked}}checked{{/if}} />
+                                <span class="ploot-src-item-text">
+                                  <strong title="{{this.name}}">{{this.name}}</strong>
+                                </span>
+                              </label>
+                            {{/each}}
+                          </div>
+                        </div>
+                      {{/each}}
+                    </div>
+                  {{/if}}
+                </div>
+              {{/each}}
+            {{else}}
+              <div class="ploot-empty-inline">No matching World Scenes found.</div>
+            {{/if}}
+          </div>
+        </details>
+
+        {{!-- 3. NPC Actor Folders --}}
+        <details class="ploot-src-group" data-ploot-section="npcFolders" {{#if swapOpenSections.npcFolders}}open{{/if}}>
+          <summary class="ploot-src-summary">
+            <span class="ploot-src-title">
+              <i class="fa-solid fa-chevron-down ploot-src-caret"></i>
+              <i class="fa-solid fa-dragon ploot-src-icon"></i>
+              <strong>NPC Actor Folders</strong>
+              {{#if swapNpcFolderCount}}
+                <span class="ploot-src-count">{{swapNpcFolderCount}}</span>
+              {{/if}}
+            </span>
+            <span class="ploot-src-actions">
+              <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost" data-action="selectAllSwapSource" data-src-type="npcFolder">All</button>
+              <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost" data-action="clearAllSwapSource" data-src-type="npcFolder">None</button>
+            </span>
+          </summary>
+          <div class="ploot-src-body" data-ploot-scroll-key="npcFolders">
+            {{#if hasSwapNpcFolders}}
+              {{#each swapSources.npcFolderGroups}}
+                <div class="ploot-folder-block">
+                  <div class="ploot-folder-head">
+                    <button type="button" class="ploot-folder-toggle {{#if this.allSelected}}is-selected{{else if this.isPartial}}is-partial{{/if}}" data-action="toggleSwapFolder" data-src-type="npcFolder" data-folder-id="{{this.folderId}}" data-folder-scope="root" title="Toggle all NPC folders in this group">
+                      <i class="fa-solid {{#if this.allSelected}}fa-square-check{{else}}fa-folder{{/if}}"></i>
+                      <span>{{this.folderName}}</span>
+                      <span class="ploot-folder-count">({{this.selectedCount}}/{{this.totalCount}})</span>
+                    </button>
+                  </div>
+                  <div class="ploot-src-grid">
+                    {{#each this.directItems}}
+                      <label class="ploot-src-item {{#if this.checked}}is-checked{{/if}}">
+                        <input type="checkbox" data-ploot-src-type="npcFolder" data-ploot-src-id="{{this.id}}" {{#if this.checked}}checked{{/if}} />
+                        <span class="ploot-src-item-text">
+                          <strong title="{{this.name}}">{{this.name}}</strong>
+                          {{#if this.sub}}<small>{{this.sub}}</small>{{/if}}
+                        </span>
+                      </label>
+                    {{/each}}
+                  </div>
+                </div>
+              {{/each}}
+            {{else}}
+              <div class="ploot-empty-inline">No matching NPC Actor folders found.</div>
+            {{/if}}
+          </div>
+        </details>
+
+        {{!-- 4. World Journals (@UUID Item Links) --}}
+        <details class="ploot-src-group" data-ploot-section="journals" {{#if swapOpenSections.journals}}open{{/if}}>
+          <summary class="ploot-src-summary">
+            <span class="ploot-src-title">
+              <i class="fa-solid fa-chevron-down ploot-src-caret"></i>
+              <i class="fa-solid fa-book-open ploot-src-icon"></i>
+              <strong>World Journals (@UUID Item Links)</strong>
+              {{#if swapJournalCount}}
+                <span class="ploot-src-count">{{swapJournalCount}}</span>
+              {{/if}}
+            </span>
+            <span class="ploot-src-actions">
+              <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost" data-action="selectAllSwapSource" data-src-type="journal">All</button>
+              <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost" data-action="clearAllSwapSource" data-src-type="journal">None</button>
+            </span>
+          </summary>
+          <div class="ploot-src-body" data-ploot-scroll-key="journals">
+            {{#if hasSwapJournals}}
+              {{#each swapSources.journalGroups}}
+                <div class="ploot-folder-block">
+                  <div class="ploot-folder-head">
+                    <button type="button" class="ploot-folder-toggle {{#if this.allSelected}}is-selected{{else if this.isPartial}}is-partial{{/if}}" data-action="toggleSwapFolder" data-src-type="journal" data-folder-id="{{this.folderId}}" data-folder-scope="root" title="Toggle all Journals in this folder">
+                      <i class="fa-solid {{#if this.allSelected}}fa-square-check{{else}}fa-folder{{/if}}"></i>
+                      <span>{{this.folderName}}</span>
+                      <span class="ploot-folder-count">({{this.selectedCount}}/{{this.totalCount}})</span>
+                    </button>
+                  </div>
+                  {{#if this.hasDirectItems}}
+                    <div class="ploot-src-grid">
+                      {{#each this.directItems}}
+                        <label class="ploot-src-item {{#if this.checked}}is-checked{{/if}}">
+                          <input type="checkbox" data-ploot-src-type="journal" data-ploot-src-id="{{this.id}}" {{#if this.checked}}checked{{/if}} />
+                          <span class="ploot-src-item-text">
+                            <strong title="{{this.name}}">{{this.name}}</strong>
+                          </span>
+                        </label>
+                      {{/each}}
+                    </div>
+                  {{/if}}
+                  {{#if this.hasSubfolders}}
+                    <div class="ploot-subfolder-list">
+                      {{#each this.subfolders}}
+                        <div class="ploot-subfolder-block">
+                          <div class="ploot-folder-head">
+                            <button type="button" class="ploot-folder-toggle ploot-subfolder-toggle {{#if this.allSelected}}is-selected{{else if this.isPartial}}is-partial{{/if}}" data-action="toggleSwapFolder" data-src-type="journal" data-folder-id="{{this.folderId}}" data-folder-scope="sub" title="Toggle all Journals in this subfolder">
+                              <i class="fa-solid {{#if this.allSelected}}fa-square-check{{else}}fa-folder-open{{/if}}"></i>
+                              <span>{{this.folderName}}</span>
+                              <span class="ploot-folder-count">({{this.selectedCount}}/{{this.totalCount}})</span>
+                            </button>
+                          </div>
+                          <div class="ploot-src-grid">
+                            {{#each this.items}}
+                              <label class="ploot-src-item {{#if this.checked}}is-checked{{/if}}">
+                                <input type="checkbox" data-ploot-src-type="journal" data-ploot-src-id="{{this.id}}" {{#if this.checked}}checked{{/if}} />
+                                <span class="ploot-src-item-text">
+                                  <strong title="{{this.name}}">{{this.name}}</strong>
+                                </span>
+                              </label>
+                            {{/each}}
+                          </div>
+                        </div>
+                      {{/each}}
+                    </div>
+                  {{/if}}
+                </div>
+              {{/each}}
+            {{else}}
+              <div class="ploot-empty-inline">No matching World Journals found.</div>
+            {{/if}}
+          </div>
+        </details>
+      </section>
+
+      {{!-- Swap Scan Summary & Comparison Rows --}}
+      {{#if hasScannedSwaps}}
+        <section class="ploot-swap-summary">
+          <div class="ploot-swap-summary-top">
+            <div class="ploot-swap-stats">
+              <span>Found: <strong>{{swapTotalFound}}</strong></span>
+              <span>Selected: <strong>{{swapCheckedCount}}</strong></span>
+              <span>Value: <strong>{{swapOldValueText}}</strong> → <strong>{{swapNewValueText}}</strong></span>
+              <span class="ploot-delta-pill {{#if swapDeltaOver}}is-over{{/if}}">Delta {{swapDeltaText}}</span>
+            </div>
+
+            <div class="ploot-swap-summary-actions">
+              <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost {{#if swapOnlyPoorFit}}is-active-filter{{/if}}" data-action="toggleSwapFilter" title="Toggle between showing only poor-fit swap candidates or all found AP items">
+                <i class="fa-solid fa-filter"></i>
+                {{#if swapOnlyPoorFit}}Swap Candidates Only{{else}}All Found Items{{/if}}
+              </button>
+              <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost" data-action="selectAllSwaps">All</button>
+              <button type="button" class="ploot-btn ploot-btn-sm ploot-btn-ghost" data-action="selectNoneSwaps">None</button>
+            </div>
           </div>
 
-          {{#if this.picks.length}}
-            <div class="ploot-pick-list">
-              {{#each this.picks}}
-                <div class="ploot-pick-row {{#if this.selected}}is-checked{{/if}}">
-                  <button type="button" class="ploot-check-btn" data-action="togglePick" data-pick-id="{{this.pickId}}" title="Include or exclude this item">
+          {{#if hasProtectedSkipped}}
+            <div class="ploot-protected-strip">
+              <i class="fa-solid fa-shield-halved"></i>
+              <span>Protected &amp; untouched:
+                {{#if hasProtectedUnique}}<strong>{{swapProtectedStats.unique}} Unique</strong>{{/if}}{{#if hasProtectedUnique}}{{#if hasProtectedZero}} · {{/if}}{{/if}}{{#if hasProtectedZero}}<strong>{{swapProtectedStats.zeroValue}} zero-value / story</strong>{{/if}}
+                item(s).
+              </span>
+            </div>
+          {{/if}}
+        </section>
+
+        {{#if hasVisibleSwapRows}}
+          <div class="ploot-swap-list">
+            {{#each swapRows}}
+              <article class="ploot-swap-row {{#if this.selected}}is-checked{{/if}} {{#if this.applied}}is-applied{{/if}}">
+                <div class="ploot-swap-row-meta">
+                  <span class="ploot-swap-source">{{this.sourceLabel}}</span>
+                  <span class="ploot-chip">{{this.sourceKind}}</span>
+                  <span class="ploot-fit-pill {{#if this.fitsParty}}is-keep{{else}}is-swap{{/if}}">
+                    {{#if this.fitsParty}}Keep? · {{else}}Swap · {{/if}}{{this.fitLabel}}
+                  </span>
+                  {{#if this.applied}}
+                    <span class="ploot-applied-pill"><i class="fa-solid fa-check"></i> Swapped</span>
+                  {{/if}}
+                </div>
+
+                <div class="ploot-swap-compare">
+                  <button type="button" class="ploot-check-btn" data-action="toggleSwapRow" data-swap-id="{{this.swapId}}" title="Select or skip this swap" {{#unless this.canToggle}}disabled{{/unless}}>
                     <i class="fa-solid {{#if this.selected}}fa-square-check{{else}}fa-square{{/if}}"></i>
                   </button>
 
-                  <img class="ploot-item-img" src="{{this.img}}" alt="{{this.name}}" />
-
-                  <div class="ploot-item-main">
-                    <button type="button" class="ploot-item-name" data-action="inspectItem" data-uuid="{{this.uuid}}" title="Open PF2e item sheet">
-                      {{this.name}}
-                    </button>
-                    <div class="ploot-item-badges">
-                      <span class="ploot-chip">Lvl {{this.level}}</span>
-                      <span class="ploot-chip ploot-kind-{{this.kind}}">{{this.kind}}</span>
-                      {{#if this.isUncommon}}
-                        <span class="ploot-chip ploot-rarity-{{this.rarity}}">{{this.rarity}}</span>
-                      {{/if}}
-                      <span class="ploot-reason-pill">{{this.reason}}</span>
+                  {{!-- Left: AP Original Item --}}
+                  <div class="ploot-swap-side is-old">
+                    <img class="ploot-item-img" src="{{this.oldItem.img}}" alt="{{this.oldItem.name}}" />
+                    <div class="ploot-item-main">
+                      <button type="button" class="ploot-item-name" data-action="inspectItem" data-uuid="{{this.oldItem.uuid}}" title="Open AP item sheet">
+                        {{this.oldItem.name}}{{#if this.hasMultiple}} ×{{this.qty}}{{/if}}
+                      </button>
+                      <div class="ploot-item-badges">
+                        <span class="ploot-chip">Lvl {{this.oldItem.level}}</span>
+                        <span class="ploot-chip ploot-kind-{{this.oldItem.kind}}">{{this.oldItem.kind}}</span>
+                        {{#if this.oldIsUncommon}}
+                          <span class="ploot-chip ploot-rarity-{{this.oldItem.rarity}}">{{this.oldItem.rarity}}</span>
+                        {{/if}}
+                        <span class="ploot-inline-price">{{this.oldItem.priceText}}</span>
+                      </div>
                     </div>
                   </div>
 
-                  <span class="ploot-price">{{this.priceText}}</span>
+                  <span class="ploot-swap-arrow" aria-hidden="true"><i class="fa-solid fa-arrow-right"></i></span>
 
-                  <div class="ploot-row-actions">
-                    <input type="number" class="ploot-qty" min="1" max="20" value="{{this.qty}}" data-ploot-qty="{{this.pickId}}" aria-label="Quantity" title="Quantity" />
-                    <button type="button" class="ploot-icon-btn" data-action="rerollPick" data-pc-id="{{../pc.id}}" data-pick-id="{{this.pickId}}" title="Swap for next tailored suggestion">
+                  {{!-- Right: Suggested Party Replacement --}}
+                  <div class="ploot-swap-side is-new">
+                    {{#if this.replacement}}
+                      <img class="ploot-item-img" src="{{this.replacement.img}}" alt="{{this.replacement.name}}" />
+                      <div class="ploot-item-main">
+                        <button type="button" class="ploot-item-name" data-action="inspectItem" data-uuid="{{this.replacement.uuid}}" title="Open suggested replacement item sheet">
+                          {{this.replacement.name}}{{#if this.hasMultiple}} ×{{this.qty}}{{/if}}
+                        </button>
+                        <div class="ploot-item-badges">
+                          <span class="ploot-chip">Lvl {{this.replacement.level}}</span>
+                          {{#if this.newIsUncommon}}
+                            <span class="ploot-chip ploot-rarity-{{this.replacement.rarity}}">{{this.replacement.rarity}}</span>
+                          {{/if}}
+                          <span class="ploot-inline-price">{{this.replacement.priceText}}</span>
+                          <span class="ploot-mini-delta">{{this.deltaText}}</span>
+                          <span class="ploot-reason-pill">{{this.replacement.reason}}</span>
+                        </div>
+                      </div>
+                    {{else}}
+                      <div class="ploot-muted">No same-level match for this PC. Try another PC or wider Rarity.</div>
+                    {{/if}}
+                  </div>
+
+                  <div class="ploot-swap-row-ctrls">
+                    <select class="ploot-select-sm ploot-swap-pc-select" data-ploot-swap-pc="{{this.swapId}}" aria-label="Target PC" title="Tailor replacement for this PC" {{#if this.applied}}disabled{{/if}}>
+                      {{#each this.pcChoices}}
+                        <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.name}}</option>
+                      {{/each}}
+                    </select>
+                    <button type="button" class="ploot-icon-btn" data-action="rerollSwap" data-swap-id="{{this.swapId}}" title="Swap for next same-level tailored item" {{#if this.applied}}disabled{{/if}}>
                       <i class="fa-solid fa-dice"></i>
                     </button>
                   </div>
                 </div>
-              {{/each}}
-            </div>
-          {{else}}
-            <div class="ploot-empty-inline">No non-fundamental matches in this level band for {{this.pc.name}}. Try widening Min/Max Level or Rarity.</div>
-          {{/if}}
-        </section>
-      {{/each}}
-    {{else}}
-      <div class="ploot-hero-empty">
-        <i class="fa-solid fa-gem"></i>
-        <strong>Ready to Scan Your Party</strong>
-        <p>Select your party members and level/rarity range above, then click <strong>Scan Party &amp; Recommend</strong> to find tailored PF2e gear (skill bonuses, caster items, property runes, shields, talismans, and consumables—skipping fundamental runes) ready to drop into a Loot Chest or Merchant Shop.</p>
-      </div>
+              </article>
+            {{/each}}
+          </div>
+        {{else}}
+          <div class="ploot-empty-inline">
+            {{#if hasSwapRows}}
+              All found AP items already fit the party. Click <strong>Swap Candidates Only</strong> above to view every found item.
+            {{else}}
+              No swappable non-unique valued AP items were found in the selected sources.
+            {{/if}}
+          </div>
+        {{/if}}
+      {{/if}}
     {{/if}}
   </div>
 
-  {{!-- Sticky Bottom Export Bar --}}
-  {{#if hasResults}}
-    <footer class="ploot-footer">
-      <div class="ploot-dest-row">
-        <select class="ploot-select-sm" data-ploot-opt="destMode" aria-label="Loot Destination">
-          <option value="new-loot" {{#if isNewLootMode}}selected{{/if}}>Create New Loot Actor</option>
-          {{#if hasExistingLoot}}
-            <option value="existing" {{#if isExistingMode}}selected{{/if}}>Add to Existing Loot / Shop</option>
-          {{/if}}
-        </select>
-
-        {{#if isNewLootMode}}
-          <input type="text" class="ploot-name-input" value="{{newLootName}}" placeholder="Hoard / Chest Name..." data-ploot-opt="newLootName" />
-          <label class="ploot-share-check">
-            <input type="checkbox" data-ploot-opt="shareNewLoot" {{#if shareNewLoot}}checked{{/if}} />
-            <span>Share (Observer)</span>
-          </label>
-        {{else}}
-          <select class="ploot-target-select" data-ploot-opt="targetLootId">
-            {{#each existingLootActors}}
-              <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.name}}</option>
-            {{/each}}
+  {{!-- Sticky Bottom Export Bar (Tab 1: Generate Hoard) --}}
+  {{#if isGenerateTab}}
+    {{#if hasResults}}
+      <footer class="ploot-footer">
+        <div class="ploot-dest-row">
+          <select class="ploot-select-sm" data-ploot-opt="destMode" aria-label="Loot Destination">
+            <option value="new-loot" {{#if isNewLootMode}}selected{{/if}}>Create New Loot Actor</option>
+            {{#if hasExistingLoot}}
+              <option value="existing" {{#if isExistingMode}}selected{{/if}}>Add to Existing Loot / Shop</option>
+            {{/if}}
           </select>
-        {{/if}}
-      </div>
 
-      <button type="button" class="ploot-btn ploot-btn-cta" data-action="exportLoot" {{#unless canExport}}disabled{{/unless}}>
-        <i class="fa-solid fa-box-open"></i>
-        {{#if isNewLootMode}}Create Loot Actor{{else}}Add to Actor{{/if}} ({{totalItemsCount}} · {{totalValueText}})
-      </button>
-    </footer>
+          {{#if isNewLootMode}}
+            <input type="text" class="ploot-name-input" value="{{newLootName}}" placeholder="Hoard / Chest Name..." data-ploot-opt="newLootName" />
+            <label class="ploot-share-check">
+              <input type="checkbox" data-ploot-opt="shareNewLoot" {{#if shareNewLoot}}checked{{/if}} />
+              <span>Share (Observer)</span>
+            </label>
+          {{else}}
+            <select class="ploot-target-select" data-ploot-opt="targetLootId">
+              {{#each existingLootActors}}
+                <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.name}}</option>
+              {{/each}}
+            </select>
+          {{/if}}
+        </div>
+
+        <button type="button" class="ploot-btn ploot-btn-cta" data-action="exportLoot" {{#unless canExport}}disabled{{/unless}}>
+          <i class="fa-solid fa-box-open"></i>
+          {{#if isNewLootMode}}Create Loot Actor{{else}}Add to Actor{{/if}} ({{totalItemsCount}} · {{totalValueText}})
+        </button>
+      </footer>
+    {{/if}}
+  {{/if}}
+
+  {{!-- Sticky Bottom Action Bar (Tab 2: Swap AP Loot) --}}
+  {{#if isSwapTab}}
+    {{#if hasSwapRows}}
+      <footer class="ploot-footer ploot-swap-footer">
+        <div class="ploot-swap-footer-info">
+          <span><strong>{{swapCheckedCount}}</strong> swap(s) ready</span>
+          <span class="ploot-delta-pill {{#if swapDeltaOver}}is-over{{/if}}">Delta {{swapDeltaText}}</span>
+        </div>
+        <div class="ploot-swap-footer-actions">
+          <button type="button" class="ploot-btn ploot-btn-cta" data-action="applySwapsInPlace" {{#unless canApplySwapsInPlace}}disabled{{/unless}} title="Replace checked items directly on their Loot / NPC actors (with confirmation)">
+            <i class="fa-solid fa-arrows-rotate"></i>
+            Swap In-Place ({{swapInPlaceCount}})
+          </button>
+          <button type="button" class="ploot-btn" data-action="createSwapLootActor" {{#unless canExportSwaps}}disabled{{/unless}} title="Create a new PF2e Loot Chest containing all checked replacement items">
+            <i class="fa-solid fa-box-open"></i>
+            Replacement Chest
+          </button>
+          <button type="button" class="ploot-btn" data-action="createSwapJournal" {{#unless canExportSwaps}}disabled{{/unless}} title="Create a GM-only Swap Cheat Sheet journal mapping each AP item to its replacement">
+            <i class="fa-solid fa-book-open"></i>
+            GM Swap Sheet
+          </button>
+        </div>
+      </footer>
+    {{/if}}
   {{/if}}
 </div>

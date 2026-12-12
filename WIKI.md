@@ -22,7 +22,7 @@ All GM tools can be opened from the **Session GM Utilities** and **Planning GM U
 12. [Combat Tracker](#12-combat-tracker)
 13. [Quick Shapes & Area Effects (GM Only)](#13-quick-shapes--area-effects-gm-only)
 14. [Better PF2e Shop & Merchant UI](#14-better-pf2e-shop--merchant-ui)
-15. [Party-Tailored Loot Generator (GM Only)](#15-party-tailored-loot-generator-gm-only)
+15. [Party Loot Generator (GM Only)](#15-party-loot-generator-gm-only)
 16. [AP Player's Guide Generator (GM Only)](#16-ap-players-guide-generator-gm-only)
 17. [Custom Item & Rule Element Builder (GM Only)](#17-custom-item--rule-element-builder-gm-only)
 18. [Performance Profiler (GM Only)](#18-performance-profiler-gm-only)
@@ -218,14 +218,21 @@ Open from the **Session GM Utilities** menu (**Merchant Shop**) or the `PF2e Mer
 
 ---
 
-## 15. Party-Tailored Loot Generator (GM Only)
+## 15. Party Loot Generator (GM Only)
 
-Open from the **Planning GM Utilities** menu (**Party Loot Generator**) or the `PF2e Party Loot Generator` macro. Zero background hooks—only scans on demand when you click **Scan Party & Recommend**.
+Open from the **Planning GM Utilities** menu (**Party Loot Generator**) or the `PF2e Party Loot Generator` macro. Zero background hooks—only scans on demand. Includes two tabs sharing your active party selector:
 
+### Tab 1 — Generate Hoard
 - **Smart Per-PC Profiling:** Inspects each selected party PC's top skills (prioritizing skills that don't yet have an item bonus), spellcasting traditions (Arcane/Divine/Occult/Primal), weapon groups, armor/shield usage, crafting/alchemy, darkvision, and already-owned gear—automatically skipping fundamental runes so you get interesting loot.
 - **Curate & Reroll:** Every suggested item displays a short reason badge (e.g. `+1 Medicine (gap)`, `Arcane Staff`, `Weapon Property Rune`, `Shield Upgrade`, `Grants Darkvision`). Click any item name to inspect its sheet, uncheck items you don't want, adjust quantities, or click the dice button on any row (or **Reroll PC**) to swap in the next best match.
 - **PF2e Table 10-9 Treasure Budget Meter:** Compares your selected Permanent items, Consumables, and Bonus Coins against PF2e GM Core Table 10-9 (Encounter Hoard, Half-Level, or Full Level scaled to party size), with a 1-click **Fill to Budget** button for coins.
 - **Drop into Loot Chests or Merchant Shops:** Create a brand-new PF2e Loot actor (with optional Observer sharing) or append the selected loot directly into any existing Loot Chest or Merchant Shop actor.
+
+### Tab 2 — Swap AP Loot
+- **Scan AP Sources:** Select any combination of **World Loot & Merchant Actors**, **Scenes & NPC Actor Folders**, and **World Journals** (`@UUID[...]` item links) to find Adventure Path treasure.
+- **Automatic Story-Item Protection:** **Unique** items and **0-value** items (plot keys, clues, story tokens), as well as coins and fundamental runes, are automatically protected, skipped during scanning, and double-checked before any actor edit so they are never swapped.
+- **Side-by-Side Tailored Swaps:** Flags which AP items already fit the party (**Keep?**) vs. poor-fit gear (**Swap**) and recommends same-level (±1 fallback), same-kind (Permanent ↔ Permanent, Consumable ↔ Consumable), similar-price replacements tailored to your party. Switch the Target PC or click the dice icon to cycle alternates while watching the live **GP Delta**.
+- **Three Outputs:** **Swap In-Place** directly on Loot/NPC actors (with a full confirmation preview), create a **Replacement Chest** Loot actor, or generate a GM-only **GM Swap Sheet** journal mapping each original AP item to its tailored replacement.
 
 ---
 
