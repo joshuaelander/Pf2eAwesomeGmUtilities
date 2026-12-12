@@ -64,6 +64,37 @@
     {{!-- ================================================================= --}}
     {{#if isHazardTab}}
 
+    {{!-- 0. Load Existing Hazard (Drag & Drop, World Dropdown, or Selected Token) --}}
+    <section class="cb-card cb-load-drop" data-cb-hazard-drop>
+      {{#if isEditingLoadedHazard}}
+      <div class="cb-loaded-bar">
+        <img class="cb-loaded-thumb" src="{{loadedHazard.img}}" alt="" />
+        <div class="cb-loaded-info">
+          <span class="cb-loaded-kicker">Loaded Hazard · {{loadedHazard.sourceLabel}}</span>
+          <strong>{{loadedHazard.name}}</strong>
+        </div>
+        <select class="cb-select cb-select-compact cb-load-select" data-cb-load-hazard title="Load a different World Hazard">
+          {{#each worldHazardOptions}}
+          <option value="{{this.uuid}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+          {{/each}}
+        </select>
+        <button type="button" class="cb-btn-subtle" data-action="loadSelectedTokenHazard">From Token</button>
+        <button type="button" class="cb-btn-subtle" data-action="clearLoadedHazard">Clear</button>
+      </div>
+      {{else}}
+      <div class="cb-load-idle">
+        <span class="cb-load-label">Load Existing</span>
+        <select class="cb-select cb-select-compact cb-load-select" data-cb-load-hazard>
+          {{#each worldHazardOptions}}
+          <option value="{{this.uuid}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+          {{/each}}
+        </select>
+        <button type="button" class="cb-btn-subtle" data-action="loadSelectedTokenHazard">From Selected Token</button>
+        <span class="cb-head-hint">Or drag any World / Compendium Hazard here to customize</span>
+      </div>
+      {{/if}}
+    </section>
+
     {{!-- 1. Starter Presets --}}
     <section class="cb-card">
       <div class="cb-card-head">
@@ -919,10 +950,15 @@
     <div class="cb-footer-actions">
       {{#if isHazardTab}}
       <button type="button" class="cb-btn-secondary" data-action="createHazardAndPlace" {{#unless hasActiveScene}}disabled title="Open a Scene first"{{/unless}}>
-        Create &amp; Place on Map
+        {{#if isEditingLoadedHazard}}Clone &amp; Place{{else}}Create &amp; Place on Map{{/if}}
       </button>
+      {{#if loadedHazard.canSaveOver}}
+      <button type="button" class="cb-btn-saveover" data-action="saveOverHazard">
+        Save Over
+      </button>
+      {{/if}}
       <button type="button" class="cb-btn-primary" data-action="createHazard">
-        Create Hazard
+        {{#if isEditingLoadedHazard}}Create New Copy{{else}}Create Hazard{{/if}}
       </button>
       {{else}}
       <button type="button" class="cb-btn-secondary" data-action="createMonsterAndPlace" {{#unless hasActiveScene}}disabled title="Open a Scene first"{{/unless}}>

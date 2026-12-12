@@ -318,6 +318,304 @@ function getWorldNpcOptions(selectedUuid) {
   ];
 }
 
+function getWorldHazardOptions(selectedUuid) {
+  const hazards = Array.from(game.actors?.values?.() || [])
+    .filter((a) => a && a.type === "hazard")
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return [
+    { uuid: "", label: "— Load World Hazard —", selected: !selectedUuid },
+    ...hazards.map((a) => ({
+      uuid: a.uuid,
+      label: `${a.name} (Lv ${a.system?.details?.level?.value ?? 0})`,
+      selected: a.uuid === selectedUuid
+    }))
+  ];
+}
+
+function parseProficiencyFromText(text) {
+  const m = String(text || "").toLowerCase().match(/\b(trained|expert|master|legendary)\b/);
+  return m ? m[1] : "auto";
+}
+
+function parseCheckTag(text, allowedTypes = null) {
+  const re = /@Check\[([^\]]+)\]/gi;
+  let m;
+  while ((m = re.exec(String(text || ""))) !== null) {
+    const inner = m[1];
+    const parts = inner.split("|").map((p) => p.trim());
+    let type = "";
+    let dc = null;
+    for (const part of parts) {
+      if (part.includes(":")) {
+        const [k, v] = part.split(":").map((x) => x.trim().toLowerCase());
+        if (k === "type") type = v;
+        else if (k === "dc") dc = Number(v);
+      } else if (!type) {
+        type = part.toLowerCase();
+      }
+    }
+    if (type && (!allowedTypes || allowedTypes.includes(type))) {
+      return { type, dc: Number.isFinite(dc) ? dc : null };
+    }
+  }
+  return null;
+}
+
+function parseDamageTag(text) {
+  const m = String(text || "").match(/@Damage\[([^\[\]|]+)(?:\[([^\]]+)\])?/i);
+  if (!m) return null;
+  const rawFormula = String(m[1] || "").replace(/[()]/g, "").trim();
+  const rawTypes = String(m[2] || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const dmgType = rawTypes.find((t) => DAMAGE_TYPES.some((dt) => dt.id === t)) || "";
+  return { formula: rawFormula, dmgType };
+}
+
+function parseHazardDisableOptions(disableHtml, row) {
+  const validSkills = new Set(CORE_SKILLS.map((s) => s.slug));
+  const raw = String(disableHtml || "").trim();
+  if (!raw) {
+    return [{ id: "dis-1", skill: "thievery", tier: "high", prof: "auto", overrideDc: "", note: "" }];
+  }
+
+  // Split into individual disable clauses by paragraph, <br>, or "; or "
+  const chunks = raw
+    .replace(/<\/p>\s*<p[^>]*>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/;\s*or\s+/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .split(/\n+/)
+    .map((s) => s.replace(/^\s*(?:or\s+)?/i, "").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+
+  const parsed = [];
+  for (const chunk of chunks) {
+    if (parsed.length >= 4) break;
+    // Try @Check[...] first
+    const checkRe = /@Check\[([^\]]+)\](?:\{[^}]*\})?/i;
+    const cm = chunk.match(checkRe);
+    if (cm) {
+      const info = parseCheckTag(cm[0]);
+      const skill = info?.type && validSkills.has(info.type) ? info.type : "thievery";
+      const dc = info?.dc;
+      const tier = Number.isFinite(dc) ? findClosestTier(dc, row.dc, ["low", "high", "extreme"]) : "high";
+      let rest = chunk.replace(cm[0], "").trim();
+      const profMatch = rest.match(/^\(\s*(trained|expert|master|legendary)\s*\)\s*/i);
+      const prof = profMatch ? profMatch[1].toLowerCase() : "auto";
+      if (profMatch) rest = rest.slice(profMatch[0].length).trim();
+      parsed.push({
+        id: `dis-${parsed.length + 1}`,
+        skill,
+        tier,
+        prof,
+        overrideDc: Number.isFinite(dc) && dc !== row.dc[tier] ? String(dc) : "",
+        note: rest
+      });
+      continue;
+    }
+
+    // Fallback plain text: "DC 20 Thievery (trained) to ..."
+    const plain = chunk.match(/\bDC\s*(\d+)\s+([a-z]+)\b\s*(?:\(\s*(trained|expert|master|legendary)\s*\))?\s*(.*)$/i);
+    if (plain) {
+      const dc = Number(plain[1]);
+      const sk = plain[2].toLowerCase();
+      const skill = validSkills.has(sk) ? sk : "thievery";
+      const tier = Number.isFinite(dc) ? findClosestTier(dc, row.dc, ["low", "high", "extreme"]) : "high";
+      const prof = plain[3] ? plain[3].toLowerCase() : "auto";
+      parsed.push({
+        id: `dis-${parsed.length + 1}`,
+        skill,
+        tier,
+        prof,
+        overrideDc: Number.isFinite(dc) && dc !== row.dc[tier] ? String(dc) : "",
+        note: String(plain[4] || "").trim()
+      });
+    }
+  }
+
+  if (parsed.length > 0) return parsed;
+  return [{
+    id: "dis-1",
+    skill: "thievery",
+    tier: "high",
+    prof: "auto",
+    overrideDc: "",
+    note: stripSimpleHtmlToText(raw)
+  }];
+}
+
+function createHazardStateFromActor(actor) {
+  const src = actor?._source?.system ?? actor?.system ?? {};
+  const level = clampInt(src?.details?.level?.value, -1, 20, 1);
+  const row = getHazardRow(level);
+  const isComplex = Boolean(src?.details?.isComplex);
+
+  const chipSet = new Set(HAZARD_TRAIT_CHIPS);
+  const allTraits = Array.isArray(src?.traits?.value) ? src.traits.value.map((t) => String(t).toLowerCase()) : [];
+  const traits = allTraits.filter((t) => chipSet.has(t));
+  const extraTraits = allTraits.filter((t) => !chipSet.has(t)).join(", ");
+
+  const hpMax = Number(src?.attributes?.hp?.max ?? 0);
+  const hasPhysicalBody = hpMax > 0;
+  const acVal = Number(src?.attributes?.ac?.value ?? row.ac.high);
+  const hardnessVal = Number(src?.attributes?.hardness ?? row.hardness);
+  const fortVal = Number(src?.saves?.fortitude?.value ?? row.save.high);
+  const refVal = Number(src?.saves?.reflex?.value ?? row.save.low);
+
+  const acTier = findClosestTier(acVal, row.ac, ["low", "high", "extreme"]);
+  const fortTier = findClosestTier(fortVal, row.save, ["low", "high", "extreme"]);
+  const refTier = findClosestTier(refVal, row.save, ["low", "high", "extreme"]);
+
+  const stealthRaw = src?.attributes?.stealth?.value;
+  const autoDetected = stealthRaw === null || stealthRaw === undefined || stealthRaw === "";
+  const stealthDc = autoDetected ? row.dc.high : Number(stealthRaw) + 10;
+  const stealthTier = findClosestTier(stealthDc, row.dc, ["low", "high", "extreme"]);
+  const stealthProf = autoDetected ? "auto" : parseProficiencyFromText(src?.attributes?.stealth?.details);
+
+  const disableOptions = parseHazardDisableOptions(src?.details?.disable, row);
+
+  // Inspect primary Trigger reaction action item
+  const triggerItem = actor.items.find((i) => i.type === "action" && (i._source?.system ?? i.system)?.actionType?.value === "reaction")
+    || actor.items.find((i) => i.type === "action")
+    || null;
+  let triggerName = triggerItem?.name || "Trigger";
+  let triggerText = "";
+  let effectText = "";
+  const rawTrigDesc = String((triggerItem?._source?.system ?? triggerItem?.system)?.description?.value || "");
+  if (rawTrigDesc) {
+    const plainTrig = stripSimpleHtmlToText(rawTrigDesc);
+    const teMatch = plainTrig.match(/Trigger\s*:?\s*([\s\S]*?)(?:\bEffect\s*:?\s*([\s\S]*))$/i);
+    if (teMatch) {
+      triggerText = teMatch[1].replace(/[;\s]+$/, "").trim();
+      effectText = (teMatch[2] || "").trim();
+    } else {
+      effectText = plainTrig;
+    }
+  }
+
+  // Inspect primary Attack Strike (melee item)
+  const strikeItem = actor.items.find((i) => i.type === "melee") || null;
+  let attackName = "Hazard Strike";
+  let attackIsRanged = false;
+  let attackRangeFt = 60;
+  let overrideAtk = "";
+  let strikeDmgFormula = "";
+  let strikeDmgType = "";
+  if (strikeItem) {
+    const sSrc = strikeItem._source?.system ?? strikeItem.system ?? {};
+    attackName = strikeItem.name || "Hazard Strike";
+    const sTraits = Array.isArray(sSrc?.traits?.value) ? sSrc.traits.value : [];
+    const rTrait = sTraits.find((t) => /^range(?:-increment)?-\d+$/i.test(String(t)));
+    const rFromTrait = rTrait ? Number(String(rTrait).match(/(\d+)/)?.[1]) : 0;
+    const rFromObj = Number(sSrc?.range?.increment || sSrc?.range?.max || 0);
+    attackIsRanged = sSrc?.weaponType?.value === "ranged" || rFromObj > 0 || rFromTrait > 0;
+    attackRangeFt = rFromObj || rFromTrait || 60;
+    const atkBonus = Number(sSrc?.bonus?.value);
+    const atkTable = isComplex ? row.complexAtk : row.simpleAtk;
+    if (Number.isFinite(atkBonus)) {
+      const closestAtkTier = findClosestTier(atkBonus, atkTable, ["low", "high", "extreme"]);
+      if (atkBonus !== atkTable[closestAtkTier]) overrideAtk = String(atkBonus);
+    }
+    const firstRoll = Object.values(sSrc?.damageRolls || {})[0];
+    if (firstRoll?.damage) strikeDmgFormula = String(firstRoll.damage).trim();
+    if (firstRoll?.damageType) strikeDmgType = String(firstRoll.damageType).toLowerCase();
+  }
+
+  // Detect save & damage from Trigger Effect and Routine
+  const routineText = stripSimpleHtmlToText(src?.details?.routine || "");
+  const trigSave = parseCheckTag(effectText, ["fortitude", "reflex", "will"]);
+  const trigDmg = parseDamageTag(effectText);
+  const routSave = parseCheckTag(routineText, ["fortitude", "reflex", "will"]);
+  const routDmg = parseDamageTag(routineText);
+
+  const hasSaveInText = Boolean(trigSave || routSave);
+  const offenseMode = strikeItem
+    ? (hasSaveInText ? "both" : "attack")
+    : "save";
+
+  const saveType = trigSave?.type || routSave?.type || "reflex";
+  const saveDcVal = trigSave?.dc ?? routSave?.dc ?? row.saveDc.high;
+  const saveDcTier = findClosestTier(saveDcVal, row.saveDc, ["low", "high", "extreme"]);
+
+  const dmgTable = isComplex ? row.complexDmg : row.simpleDmg;
+  const primaryFormula = strikeDmgFormula || trigDmg?.formula || routDmg?.formula || "";
+  const dmgTier = primaryFormula ? findClosestDamageTier(primaryFormula, { ...dmgTable, moderate: dmgTable.high }) : "high";
+  const safeDmgTier = ["low", "high", "extreme"].includes(dmgTier) ? dmgTier : "high";
+  const damageType = DAMAGE_TYPES.some((dt) => dt.id === (strikeDmgType || trigDmg?.dmgType || routDmg?.dmgType))
+    ? (strikeDmgType || trigDmg?.dmgType || routDmg?.dmgType)
+    : "bludgeoning";
+
+  // Routine custom offense if Routine uses a different save or damage type/DC
+  const routineCustomOffense = Boolean(
+    isComplex && (
+      (routSave && trigSave && (routSave.type !== trigSave.type || (routSave.dc && trigSave.dc && routSave.dc !== trigSave.dc)))
+      || (routDmg && trigDmg && routDmg.dmgType && trigDmg.dmgType && routDmg.dmgType !== trigDmg.dmgType)
+    )
+  );
+  const routineSaveType = routSave?.type || saveType;
+  const routineSaveDcVal = routSave?.dc ?? saveDcVal;
+  const routineSaveDcTier = findClosestTier(routineSaveDcVal, row.saveDc, ["low", "high", "extreme"]);
+  const routineDamageType = DAMAGE_TYPES.some((dt) => dt.id === routDmg?.dmgType) ? routDmg.dmgType : damageType;
+  const routineDmgFormula = routDmg?.formula || "";
+  const routineDmgTierRaw = routineDmgFormula ? findClosestDamageTier(routineDmgFormula, { ...row.complexDmg, moderate: row.complexDmg.high }) : "high";
+  const routineDmgTier = ["low", "high", "extreme"].includes(routineDmgTierRaw) ? routineDmgTierRaw : "high";
+
+  const state = createHazardStateFromPreset("custom-hazard", level);
+  return Object.assign(state, {
+    presetId: "",
+    name: actor.name || "Custom Hazard",
+    level,
+    rarity: src?.traits?.rarity || "common",
+    isComplex,
+    traits,
+    extraTraits,
+    hasPhysicalBody,
+    autoDetected,
+    stealthTier,
+    stealthProf,
+    disableOptions,
+    acTier,
+    fortTier,
+    refTier,
+    offenseMode,
+    saveType,
+    saveDcTier,
+    dmgTier: safeDmgTier,
+    damageType,
+    attackName,
+    attackIsRanged,
+    attackRangeFt,
+    description: stripSimpleHtmlToText(src?.details?.description || ""),
+    triggerName,
+    triggerText,
+    effectText,
+    routineText,
+    routineCustomOffense,
+    routineSaveType,
+    routineSaveDcTier,
+    routineDmgTier,
+    routineDamageType,
+    resetText: stripSimpleHtmlToText(src?.details?.reset || ""),
+    overrideStealthDc: !autoDetected && stealthDc !== row.dc[stealthTier] ? String(stealthDc) : "",
+    overrideAc: hasPhysicalBody && acVal !== row.ac[acTier] ? String(acVal) : "",
+    overrideHardness: hasPhysicalBody && hardnessVal !== row.hardness ? String(hardnessVal) : "",
+    overrideHp: hasPhysicalBody && hpMax !== row.hp ? String(hpMax) : "",
+    overrideFort: hasPhysicalBody && fortVal !== row.save[fortTier] ? String(fortVal) : "",
+    overrideRef: hasPhysicalBody && refVal !== row.save[refTier] ? String(refVal) : "",
+    overrideAtk,
+    overrideSaveDc: Number.isFinite(saveDcVal) && saveDcVal !== row.saveDc[saveDcTier] ? String(saveDcVal) : "",
+    overrideDmg: primaryFormula && primaryFormula !== dmgTable[safeDmgTier] ? primaryFormula : "",
+    overrideRoutineSaveDc: routineCustomOffense && Number.isFinite(routineSaveDcVal) && routineSaveDcVal !== row.saveDc[routineSaveDcTier] ? String(routineSaveDcVal) : "",
+    overrideRoutineDmg: routineCustomOffense && routineDmgFormula && routineDmgFormula !== row.complexDmg[routineDmgTier] ? routineDmgFormula : "",
+    existingTriggerItemId: triggerItem?.id || null,
+    existingAttackItemId: strikeItem?.id || null,
+    preservedImmunities: foundry.utils.deepClone(Array.isArray(src?.attributes?.immunities) ? src.attributes.immunities : []),
+    preservedResistances: foundry.utils.deepClone(Array.isArray(src?.attributes?.resistances) ? src.attributes.resistances : []),
+    preservedWeaknesses: foundry.utils.deepClone(Array.isArray(src?.attributes?.weaknesses) ? src.attributes.weaknesses : []),
+    preservedEmitsSound: src?.attributes?.emitsSound ?? "encounter",
+    initialHasPhysicalBody: hasPhysicalBody
+  });
+}
+
 function findClosestTier(value, tierMap, keys) {
   const num = Number(value);
   if (!Number.isFinite(num) || !tierMap) return keys[Math.floor(keys.length / 2)] || "moderate";
@@ -1000,6 +1298,8 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     actions: {
       switchTab: CreatureBuilderApp._onSwitchTab,
       selectHazardPreset: CreatureBuilderApp._onSelectHazardPreset,
+      loadSelectedTokenHazard: CreatureBuilderApp._onLoadSelectedTokenHazard,
+      clearLoadedHazard: CreatureBuilderApp._onClearLoadedHazard,
       toggleHazardTrait: CreatureBuilderApp._onToggleHazardTrait,
       toggleHazardFlag: CreatureBuilderApp._onToggleHazardFlag,
       setHazardTier: CreatureBuilderApp._onSetHazardTier,
@@ -1007,6 +1307,7 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       removeHazardDisable: CreatureBuilderApp._onRemoveHazardDisable,
       setHazardDisableTier: CreatureBuilderApp._onSetHazardDisableTier,
       resetHazardOverrides: CreatureBuilderApp._onResetHazardOverrides,
+      saveOverHazard: CreatureBuilderApp._onSaveOverHazard,
       createHazard: CreatureBuilderApp._onCreateHazard,
       createHazardAndPlace: CreatureBuilderApp._onCreateHazardAndPlace,
 
@@ -1043,6 +1344,7 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     this._activeTab = "hazard";
     this._targetFolderId = "";
     this._hazard = createHazardStateFromPreset("falling-wood", 1);
+    this._loadedHazard = null;
     this._monster = createMonsterStateFromRole("brute", 1);
     this._loadedMonster = null;
     this._glossaryList = null;
@@ -1062,15 +1364,37 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       ui.notifications?.warn("Enable 'Monster & Hazard Builder' in Module Settings first.");
       return;
     }
-    if (!actor || actor.type !== "npc") {
-      ui.notifications?.warn("Select or drop a PF2e NPC / Monster actor.");
+    if (!actor || (actor.type !== "npc" && actor.type !== "hazard")) {
+      ui.notifications?.warn("Select or drop a PF2e Monster (NPC) or Hazard actor.");
       return;
     }
     await ensureCreatureBuilderStylesheet();
-    this._loadMonsterFromActor(actor);
-    this._activeTab = "monster";
+    if (actor.type === "hazard") {
+      this._loadHazardFromActor(actor);
+      this._activeTab = "hazard";
+    } else {
+      this._loadMonsterFromActor(actor);
+      this._activeTab = "monster";
+    }
     this._savedScrollTop = 0;
     this.render({ force: true });
+  }
+
+  _loadHazardFromActor(actor) {
+    if (!actor || actor.type !== "hazard") return;
+    this._hazard = createHazardStateFromActor(actor);
+    this._loadedHazard = {
+      uuid: actor.uuid,
+      id: actor.id,
+      name: actor.name,
+      img: actor.img || "systems/pf2e/icons/default-icons/hazard.svg",
+      isCompendium: Boolean(actor.pack),
+      isToken: Boolean(actor.isToken),
+      canSaveOver: !actor.pack,
+      sourceLabel: actor.pack
+        ? `Compendium (${actor.pack})`
+        : (actor.isToken ? "Scene Token Actor" : "World Actor")
+    };
   }
 
   _loadMonsterFromActor(actor) {
@@ -1353,6 +1677,9 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
 
       // Hazard tab data
       hazard: h,
+      loadedHazard: this._loadedHazard,
+      isEditingLoadedHazard: Boolean(this._loadedHazard),
+      worldHazardOptions: getWorldHazardOptions(this._loadedHazard?.uuid || ""),
       hStats: {
         ...hStats,
         stealthModSigned: fmtSigned(hStats.stealthMod),
@@ -1489,6 +1816,58 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     root.querySelector("[data-cb-folder]")?.addEventListener("change", (ev) => {
       this._targetFolderId = ev.currentTarget.value || "";
     });
+
+    // World Hazard quick-load dropdown & drag-and-drop loader
+    root.querySelector("[data-cb-load-hazard]")?.addEventListener("change", async (ev) => {
+      const uuid = ev.currentTarget.value;
+      if (!uuid) return;
+      try {
+        const doc = await fromUuid(uuid);
+        if (doc && doc.type === "hazard") {
+          this._loadHazardFromActor(doc);
+          this.render({ force: false });
+        }
+      } catch (err) {
+        console.warn("PF2e Awesome GM Utilities | Could not load selected Hazard:", err);
+      }
+    });
+
+    const hazardDropZone = root.querySelector("[data-cb-hazard-drop]");
+    if (hazardDropZone) {
+      hazardDropZone.addEventListener("dragover", (ev) => {
+        ev.preventDefault();
+        hazardDropZone.classList.add("is-dragover");
+      });
+      hazardDropZone.addEventListener("dragleave", () => {
+        hazardDropZone.classList.remove("is-dragover");
+      });
+      hazardDropZone.addEventListener("drop", async (ev) => {
+        ev.preventDefault();
+        hazardDropZone.classList.remove("is-dragover");
+        let data = null;
+        try {
+          const raw = ev.dataTransfer?.getData("text/plain");
+          if (raw) data = JSON.parse(raw);
+        } catch {
+          return;
+        }
+        if (!data?.uuid) return;
+        try {
+          const doc = await fromUuid(data.uuid);
+          const actor = doc?.actor ?? doc;
+          if (!actor || actor.type !== "hazard") {
+            ui.notifications?.warn("Drop a PF2e Hazard actor here to load it.");
+            return;
+          }
+          this._loadHazardFromActor(actor);
+          this.render({ force: false });
+          ui.notifications?.info(`Loaded ${actor.name} into Hazard Builder.`);
+        } catch (err) {
+          console.warn("PF2e Awesome GM Utilities | Failed to load dropped hazard:", err);
+          ui.notifications?.error("Could not load dropped hazard.");
+        }
+      });
+    }
 
     // Hazard text & textarea live bindings (no re-render while typing)
     root.querySelectorAll("[data-cb-hazard-text]").forEach((el) => {
@@ -1713,8 +2092,28 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     }
   }
 
+  static _onLoadSelectedTokenHazard() {
+    const controlled = canvas?.tokens?.controlled || [];
+    const hazardToken = controlled.find((t) => t?.actor?.type === "hazard");
+    if (!hazardToken?.actor) {
+      ui.notifications?.warn("Select a Hazard token on the map first.");
+      return;
+    }
+    this._loadHazardFromActor(hazardToken.actor);
+    this.render({ force: false });
+    ui.notifications?.info(`Loaded ${hazardToken.actor.name} into Hazard Builder.`);
+  }
+
+  static _onClearLoadedHazard() {
+    const level = this._hazard.level;
+    this._loadedHazard = null;
+    this._hazard = createHazardStateFromPreset("falling-wood", level);
+    this.render({ force: false });
+  }
+
   static _onSelectHazardPreset(_event, target) {
     const presetId = target.dataset.presetId;
+    this._loadedHazard = null;
     this._hazard = createHazardStateFromPreset(presetId, this._hazard.level);
     this.render({ force: false });
   }
@@ -1811,6 +2210,10 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       opt.overrideDc = "";
     }
     this.render({ force: false });
+  }
+
+  static async _onSaveOverHazard() {
+    await this._saveOverLoadedHazard();
   }
 
   static async _onCreateHazard() {
@@ -2120,7 +2523,7 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
   /* Native PF2e Actor Builders                                              */
   /* ----------------------------------------------------------------------- */
 
-  async _createHazardActor({ placeOnScene = false } = {}) {
+  async _buildHazardParts() {
     const h = this._hazard;
     const stats = computeEffectiveHazardStats(h);
     const condMap = await getConditionUuidMap();
@@ -2163,83 +2566,223 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       effectPart ? `<p><strong>Effect</strong> ${effectPart}</p>` : ""
     ].filter(Boolean).join("");
 
-    const items = [];
-
-    // Trigger Reaction item
-    if (h.triggerName || actionDescHtml) {
-      items.push({
-        name: String(h.triggerName || "Trigger").trim(),
-        type: "action",
-        system: {
-          actionType: { value: "reaction" },
-          actions: { value: null },
-          category: "offensive",
-          traits: { value: [] },
-          description: { value: actionDescHtml || "<p>Hazard activates.</p>" }
+    const triggerItem = (h.triggerName || actionDescHtml)
+      ? {
+          name: String(h.triggerName || "Trigger").trim(),
+          type: "action",
+          system: {
+            actionType: { value: "reaction" },
+            actions: { value: null },
+            category: "offensive",
+            traits: { value: [] },
+            description: { value: actionDescHtml || "<p>Hazard activates.</p>" }
+          }
         }
-      });
-    }
+      : null;
 
-    // Optional Attack Strike item
-    if (h.offenseMode === "attack" || h.offenseMode === "both") {
-      items.push(buildStrikeItem({
-        name: h.attackName || "Hazard Strike",
-        isRanged: Boolean(h.attackIsRanged),
-        rangeFt: h.attackRangeFt || 60,
-        bonus: stats.attackBonus,
-        damage: stats.damageFormula,
-        damageType: h.damageType,
-        traitsRaw: ""
-      }));
-    }
+    const strikeItem = (h.offenseMode === "attack" || h.offenseMode === "both")
+      ? buildStrikeItem({
+          name: h.attackName || "Hazard Strike",
+          isRanged: Boolean(h.attackIsRanged),
+          rangeFt: h.attackRangeFt || 60,
+          bonus: stats.attackBonus,
+          damage: stats.damageFormula,
+          damageType: h.damageType,
+          traitsRaw: ""
+        })
+      : null;
 
     const stealthDetails = h.autoDetected
       ? "<p>Obvious (auto-detected)</p>"
       : (stats.stealthProf !== "untrained" ? `<p>(${stats.stealthProf})</p>` : "");
 
-    const actorData = {
-      name,
-      type: "hazard",
-      folder: this._targetFolderId || null,
-      system: {
-        attributes: {
-          ac: { value: h.hasPhysicalBody ? stats.ac : 10 },
-          hp: h.hasPhysicalBody
-            ? { value: stats.hp, max: stats.hp, temp: 0, details: "" }
-            : { value: 0, max: 0, temp: 0, details: "" },
-          hardness: h.hasPhysicalBody ? stats.hardness : 0,
-          stealth: {
-            value: h.autoDetected ? null : stats.stealthMod,
-            details: stealthDetails
-          },
-          emitsSound: "encounter",
-          immunities: h.hasPhysicalBody
-            ? [{ type: "critical-hits" }, { type: "precision" }]
-            : [],
-          resistances: [],
-          weaknesses: []
+    // Preserve loaded defenses unless physical-body toggle changed
+    const keepPreservedImm = Boolean(this._loadedHazard && h.hasPhysicalBody === h.initialHasPhysicalBody);
+    const immunities = keepPreservedImm
+      ? foundry.utils.deepClone(h.preservedImmunities || [])
+      : (h.hasPhysicalBody ? [{ type: "critical-hits" }, { type: "precision" }] : []);
+    const resistances = this._loadedHazard ? foundry.utils.deepClone(h.preservedResistances || []) : [];
+    const weaknesses = this._loadedHazard ? foundry.utils.deepClone(h.preservedWeaknesses || []) : [];
+
+    const systemData = {
+      attributes: {
+        ac: { value: h.hasPhysicalBody ? stats.ac : 10 },
+        hp: h.hasPhysicalBody
+          ? { value: stats.hp, max: stats.hp, temp: 0, details: "" }
+          : { value: 0, max: 0, temp: 0, details: "" },
+        hardness: h.hasPhysicalBody ? stats.hardness : 0,
+        stealth: {
+          value: h.autoDetected ? null : stats.stealthMod,
+          details: stealthDetails
         },
-        details: {
-          isComplex: Boolean(h.isComplex),
-          level: { value: h.level },
-          description: descriptionHtml,
-          disable: disableHtml,
-          routine: routineHtml,
-          reset: resetHtml
-        },
-        saves: {
-          fortitude: { value: h.hasPhysicalBody ? stats.fort : 0 },
-          reflex: { value: h.hasPhysicalBody ? stats.ref : 0 },
-          will: { value: 0 }
-        },
-        traits: {
-          rarity: h.rarity || "common",
-          size: { value: "med" },
-          value: traits
-        }
+        emitsSound: h.preservedEmitsSound ?? "encounter",
+        immunities,
+        resistances,
+        weaknesses
       },
-      items
+      details: {
+        isComplex: Boolean(h.isComplex),
+        level: { value: h.level },
+        description: descriptionHtml,
+        disable: disableHtml,
+        routine: routineHtml,
+        reset: resetHtml
+      },
+      saves: {
+        fortitude: { value: h.hasPhysicalBody ? stats.fort : 0 },
+        reflex: { value: h.hasPhysicalBody ? stats.ref : 0 },
+        will: { value: 0 }
+      },
+      traits: {
+        rarity: h.rarity || "common",
+        size: { value: "med" },
+        value: traits
+      }
     };
+
+    return { name, stats, systemData, triggerItem, strikeItem };
+  }
+
+  async _saveOverLoadedHazard() {
+    if (!this._loadedHazard?.canSaveOver) {
+      ui.notifications?.warn("Compendium hazards cannot be overwritten directly. Use 'Create New Copy' instead.");
+      return;
+    }
+
+    const targetActor = await fromUuid(this._loadedHazard.uuid).catch(() => null);
+    if (!targetActor || targetActor.type !== "hazard") {
+      ui.notifications?.error("Could not find the original hazard actor to update.");
+      return;
+    }
+
+    const h = this._hazard;
+    const { name, stats, systemData, triggerItem, strikeItem } = await this._buildHazardParts();
+
+    try {
+      const targetMaxHp = h.hasPhysicalBody ? stats.hp : 0;
+      const prevMax = Number(targetActor.system?.attributes?.hp?.max ?? targetMaxHp);
+      const prevVal = Number(targetActor.system?.attributes?.hp?.value ?? prevMax);
+      const wasFullHp = prevVal >= prevMax;
+      const nextCurHp = h.hasPhysicalBody
+        ? (wasFullHp ? targetMaxHp : Math.max(0, Math.min(targetMaxHp, prevVal)))
+        : 0;
+
+      await targetActor.update({
+        name,
+        "system.attributes.ac.value": systemData.attributes.ac.value,
+        "system.attributes.hp.max": targetMaxHp,
+        "system.attributes.hp.value": Math.min(prevMax, nextCurHp),
+        "system.attributes.hardness": systemData.attributes.hardness,
+        "system.attributes.stealth": systemData.attributes.stealth,
+        "system.attributes.immunities": systemData.attributes.immunities,
+        "system.attributes.resistances": systemData.attributes.resistances,
+        "system.attributes.weaknesses": systemData.attributes.weaknesses,
+        "system.details": systemData.details,
+        "system.saves.fortitude.value": systemData.saves.fortitude.value,
+        "system.saves.reflex.value": systemData.saves.reflex.value,
+        "system.traits": systemData.traits
+      });
+
+      if (Number(targetActor.system?.attributes?.hp?.value) !== nextCurHp) {
+        await targetActor.update({ "system.attributes.hp.value": nextCurHp });
+      }
+
+      const updates = [];
+      const creates = [];
+      const deletes = [];
+
+      if (triggerItem) {
+        if (h.existingTriggerItemId && targetActor.items.has(h.existingTriggerItemId)) {
+          updates.push({
+            _id: h.existingTriggerItemId,
+            name: triggerItem.name,
+            "system.description.value": triggerItem.system.description.value
+          });
+        } else {
+          creates.push(triggerItem);
+        }
+      }
+
+      if (strikeItem) {
+        if (h.existingAttackItemId && targetActor.items.has(h.existingAttackItemId)) {
+          updates.push({
+            _id: h.existingAttackItemId,
+            name: strikeItem.name,
+            system: strikeItem.system
+          });
+        } else {
+          creates.push(strikeItem);
+        }
+      } else if (h.existingAttackItemId && targetActor.items.has(h.existingAttackItemId)) {
+        deletes.push(h.existingAttackItemId);
+      }
+
+      if (deletes.length > 0) await targetActor.deleteEmbeddedDocuments("Item", deletes);
+      if (updates.length > 0) await targetActor.updateEmbeddedDocuments("Item", updates);
+      if (creates.length > 0) await targetActor.createEmbeddedDocuments("Item", creates);
+
+      this._loadHazardFromActor(targetActor);
+      this.render({ force: false });
+
+      ui.notifications?.info(`Saved changes to ${targetActor.name} (Level ${h.level}).`);
+      targetActor.sheet?.render(true);
+    } catch (err) {
+      console.error("PF2e Awesome GM Utilities | Failed to update Hazard actor:", err);
+      ui.notifications?.error("Could not save changes to hazard. Check the console for details.");
+    }
+  }
+
+  async _createHazardActor({ placeOnScene = false } = {}) {
+    const h = this._hazard;
+    const { name, systemData, triggerItem, strikeItem } = await this._buildHazardParts();
+
+    let actorData = null;
+
+    if (this._loadedHazard?.uuid) {
+      const sourceActor = await fromUuid(this._loadedHazard.uuid).catch(() => null);
+      if (sourceActor && sourceActor.type === "hazard") {
+        const cloned = sourceActor.toObject();
+        delete cloned._id;
+        if (cloned._stats) delete cloned._stats.compendiumSource;
+        cloned.name = name;
+        cloned.folder = this._targetFolderId || null;
+        if (cloned.prototypeToken) {
+          cloned.prototypeToken.name = name;
+        }
+        cloned.system = foundry.utils.mergeObject(cloned.system || {}, systemData, { inplace: false, overwrite: true });
+        cloned.system.attributes.stealth = systemData.attributes.stealth;
+        cloned.system.attributes.immunities = systemData.attributes.immunities;
+        cloned.system.attributes.resistances = systemData.attributes.resistances;
+        cloned.system.attributes.weaknesses = systemData.attributes.weaknesses;
+        cloned.system.traits = systemData.traits;
+
+        // Keep any extra embedded items while replacing the edited primary trigger & strike
+        const preservedItems = (cloned.items || []).filter((it) => {
+          if (h.existingTriggerItemId && it._id === h.existingTriggerItemId) return false;
+          if (h.existingAttackItemId && it._id === h.existingAttackItemId) return false;
+          return true;
+        });
+        cloned.items = [
+          ...preservedItems,
+          ...(triggerItem ? [triggerItem] : []),
+          ...(strikeItem ? [strikeItem] : [])
+        ];
+        actorData = cloned;
+      }
+    }
+
+    if (!actorData) {
+      actorData = {
+        name,
+        type: "hazard",
+        folder: this._targetFolderId || null,
+        system: systemData,
+        items: [
+          ...(triggerItem ? [triggerItem] : []),
+          ...(strikeItem ? [strikeItem] : [])
+        ]
+      };
+    }
 
     try {
       const created = await Actor.create(actorData, { renderSheet: !placeOnScene });

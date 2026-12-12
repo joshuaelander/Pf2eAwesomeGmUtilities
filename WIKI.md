@@ -266,6 +266,7 @@ Open from the **Planning GM Utilities** menu (**Custom Item Builder**) or the `P
 Open from the **Planning GM Utilities** menu (**Monster & Hazard Builder**) or the `PF2e Monster & Hazard Builder` macro. Combines a **Hazard Builder** and a **Monster Builder** in one lightweight window backed by official PF2e Remaster GM Core tables.
 
 ### Hazard Builder Tab (Levels −1 to 20)
+- **Build New or Load Existing:** Build a custom hazard from scratch using starter presets **or** load any existing World, Scene Token, or Compendium Hazard (via dropdown, **From Selected Token**, or drag-and-drop) to customize its DCs, Disable options, Routine, and effects, then **Save Over** or **Create New Copy**.
 - **Starter Presets:** 1-click starting templates for **Falling Wood**, **Rushing Water**, **Smelly Corpses**, **Blade / Dart Trap**, **Hidden Pit**, **Restless Haunt**, **Arcane Rune**, or a **Blank Hazard**—each scales cleanly to whatever level you pick.
 - **Simple vs. Complex & Physical Body:** Toggle Simple (single trigger) vs. Complex (initiative + routine), mark obvious environmental hazards as auto-detected, and turn off **Has Physical Body** for intangible hazards (like carrion fumes, rushing water, or haunts).
 - **GM Core Tables & Overrides:** Pick Low / High / Extreme tiers for Stealth DC, Disable DC, AC, Saves, Save DC, Attack Bonus, and Simple/Complex Damage (with Hardness, HP, and Broken Threshold calculated automatically), or type a custom override into any field.
