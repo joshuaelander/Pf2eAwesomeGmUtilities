@@ -85,12 +85,16 @@ const _recentlyAddedKeys = new Set(); // `${actorId}:${uuid}`
 // so Svelte 5 rows without `data-*-uuid` DOM attributes resolve cleanly in <0.01ms.
 const _tabIndexLookupCache = new Map(); // tabName -> { ref, len, byNameLevel, byNameImg, byName }
 
-// Target actor & slot context captured from Character Sheets or top bar dropdowns
+// Target actor & slot context captured from Character Sheets / Spell Preparation or top bar dropdowns
 const _state = {
   selectedActorId: "",
+  userPickedActorInSession: false,
+  lastActiveSheetActorId: "",
+  lastActiveSpellEntryId: "",
   featSlotChoice: "auto", // "auto" | "bonus" | concrete slotId (e.g. "class-4")
   spellEntryId: "",
   clickedSpellRank: null, // number (0 = cantrip, 1..10 = rank) captured from clicked magnifying glass, or null
+  equipmentMode: "inventory", // "inventory" | "formula"
   userOverrodeChoice: false,
   sheetContext: null // { actorId, kind, featGroupId, featSlotId, featLevel, spellEntryId, spellRank, ts }
 };
@@ -112,6 +116,8 @@ export function setBrowserQuickAddContext(ctx = {}) {
     ts: Date.now()
   };
   _state.selectedActorId = ctx.actorId;
+  _state.lastActiveSheetActorId = ctx.actorId;
+  _state.userPickedActorInSession = false;
 
   const actor = game.actors?.get(ctx.actorId);
   if (ctx.featSlotId) {
@@ -127,12 +133,20 @@ export function setBrowserQuickAddContext(ctx = {}) {
     _state.featSlotChoice = "auto";
   }
 
-  if (ctx.spellEntryId) _state.spellEntryId = ctx.spellEntryId;
+  if (ctx.spellEntryId) {
+    _state.spellEntryId = ctx.spellEntryId;
+    _state.lastActiveSpellEntryId = ctx.spellEntryId;
+  } else if (ctx.kind === "spell") {
+    _state.spellEntryId = "";
+  }
   _state.clickedSpellRank = (ctx.spellRank != null && Number.isFinite(Number(ctx.spellRank)))
     ? Number(ctx.spellRank)
     : null;
-  _state.userOverrodeChoice = false;
 
+  if (ctx.kind === "formula") _state.equipmentMode = "formula";
+  else if (ctx.kind === "equipment") _state.equipmentMode = "inventory";
+
+  _state.userOverrodeChoice = false;
   _lastRenderedBarSig = "";
   if (_activeBrowserRoot) scheduleSync();
 }
@@ -160,37 +174,60 @@ function getEditableCharacters() {
   return [...partySorted, ...othersSorted];
 }
 
+function resolveSheetActor(app) {
+  if (!app) return null;
+  const direct = app.actor ?? app.document ?? app.object;
+  if (canEditActor(direct)) return direct;
+  // SpellPreparationSheet / Item sheets reference their owning actor via `document.actor` or `item.actor`
+  const owner = app.document?.actor ?? app.item?.actor ?? app.object?.actor;
+  if (canEditActor(owner)) return owner;
+  return null;
+}
+
 function getOpenCharacterSheets() {
   const sheets = [];
   const seen = new Set();
-  if (foundry.applications?.instances?.values) {
-    for (const app of foundry.applications.instances.values()) {
-      const a = app?.actor ?? app?.document;
-      if (canEditActor(a) && !seen.has(app)) {
-        seen.add(app);
-        sheets.push(app);
-      }
-    }
-  }
-  for (const app of Object.values(ui.windows || {})) {
-    const a = app?.actor ?? app?.document;
-    if (canEditActor(a) && !seen.has(app)) {
+  const visit = (app) => {
+    if (!app || seen.has(app)) return;
+    if (app.id === "compendium-browser" || app === _activeBrowserApp) return;
+    const a = resolveSheetActor(app);
+    if (a) {
       seen.add(app);
-      sheets.push(app);
+      sheets.push({ app, actor: a });
     }
+  };
+  if (foundry.applications?.instances?.values) {
+    for (const app of foundry.applications.instances.values()) visit(app);
   }
+  for (const app of Object.values(ui.windows || {})) visit(app);
   return sheets;
 }
 
 function getOpenEditableCharacterSheetActor() {
   const sheets = getOpenCharacterSheets();
   if (!sheets.length) return null;
-  sheets.sort((a, b) => Number(b.position?.zIndex ?? 0) - Number(a.position?.zIndex ?? 0));
-  return sheets[0]?.actor ?? sheets[0]?.document ?? null;
+  sheets.sort((a, b) => Number(b.app.position?.zIndex ?? 0) - Number(a.app.position?.zIndex ?? 0));
+  return sheets[0].actor;
+}
+
+function isActorCraftingTabActive(actor) {
+  if (!actor) return false;
+  for (const { app, actor: a } of getOpenCharacterSheets()) {
+    if (a.id !== actor.id) continue;
+    const el = app.element instanceof HTMLElement ? app.element : app.element?.[0];
+    if (el?.querySelector?.('.tab[data-tab="crafting"].active')) return true;
+  }
+  return false;
 }
 
 function resolveTargetActor() {
-  // 1. Recent sheet browse click (within 15s) takes top priority
+  // 1. Explicit dropdown pick inside the current open browser session
+  if (_state.userPickedActorInSession && _state.selectedActorId) {
+    const picked = game.actors?.get(_state.selectedActorId);
+    if (canEditActor(picked)) return picked;
+  }
+
+  // 2. Fresh browse click from a Character Sheet or Spell Preparation window (within 15s)
   const ctx = _state.sheetContext;
   if (ctx?.actorId && (Date.now() - ctx.ts) < 15000) {
     const ctxActor = game.actors?.get(ctx.actorId);
@@ -200,33 +237,42 @@ function resolveTargetActor() {
     }
   }
 
-  // 2. User's explicit selection if still valid
-  if (_state.selectedActorId) {
-    const picked = game.actors?.get(_state.selectedActorId);
-    if (canEditActor(picked)) return picked;
+  // 3. Most recently interacted open Character Sheet or Spell Preparation window
+  const openSheets = getOpenCharacterSheets();
+  if (_state.lastActiveSheetActorId && openSheets.some(s => s.actor.id === _state.lastActiveSheetActorId)) {
+    const active = game.actors?.get(_state.lastActiveSheetActorId);
+    if (canEditActor(active)) {
+      _state.selectedActorId = active.id;
+      return active;
+    }
   }
 
-  // 3. Topmost open owned Character Sheet
-  const openActor = getOpenEditableCharacterSheetActor();
-  if (openActor) {
-    _state.selectedActorId = openActor.id;
-    return openActor;
+  // 4. Topmost currently open Character Sheet or Spell Preparation window
+  if (openSheets.length > 0) {
+    openSheets.sort((a, b) => Number(b.app.position?.zIndex ?? 0) - Number(a.app.position?.zIndex ?? 0));
+    const topActor = openSheets[0].actor;
+    _state.selectedActorId = topActor.id;
+    return topActor;
   }
 
-  // 4. Controlled character token on canvas
+  // 5. Controlled character token on canvas
   const controlled = canvas?.tokens?.controlled?.find(t => canEditActor(t.actor))?.actor;
   if (controlled) {
     _state.selectedActorId = controlled.id;
     return controlled;
   }
 
-  // 5. Player's assigned character
+  // 6. Player's assigned character
   if (canEditActor(game.user?.character)) {
     _state.selectedActorId = game.user.character.id;
     return game.user.character;
   }
 
-  // 6. First editable character (active party first for GMs)
+  // 7. Previous valid selection or first editable character (active party first for GMs)
+  if (_state.selectedActorId) {
+    const prev = game.actors?.get(_state.selectedActorId);
+    if (canEditActor(prev)) return prev;
+  }
   const list = getEditableCharacters();
   if (list.length > 0) {
     _state.selectedActorId = list[0].id;
@@ -311,7 +357,8 @@ function findAutoFeatSlot(actor, featDoc) {
 }
 
 /**
- * Lists PF2e spellcasting entries on an actor for the Spells tab selector.
+ * Lists real PF2e spellcasting entries on an actor for the Spells tab selector
+ * (explicitly excludes PF2e's synthetic `Rituals` entry).
  */
 function collectSpellcastingEntries(actor) {
   const entries = [];
@@ -320,8 +367,12 @@ function collectSpellcastingEntries(actor) {
   for (const e of raw) {
     if (!e?.id) continue;
     const prepType = String(e.system?.prepared?.value || "").toLowerCase();
-    if (prepType === "ritual") continue;
+    const cat = String(e.category || "").toLowerCase();
     const trad = String(e.tradition || e.system?.tradition?.value || "").toLowerCase();
+    const nameLower = String(e.name || "").trim().toLowerCase();
+    if (e.isRitual || e.id === "rituals" || prepType === "ritual" || cat === "ritual" || (nameLower === "rituals" && !trad)) {
+      continue;
+    }
     entries.push({
       id: e.id,
       name: e.name || "Spellcasting",
@@ -332,6 +383,11 @@ function collectSpellcastingEntries(actor) {
     });
   }
   return entries;
+}
+
+function getKnownFormulaUuids(actor) {
+  const list = Array.isArray(actor?.system?.crafting?.formulas) ? actor.system.crafting.formulas : [];
+  return new Set(list.map(f => f?.uuid).filter(Boolean));
 }
 
 /* ------------------------------------------------------------------------- */
@@ -718,7 +774,22 @@ async function addItemToActor(actor, uuid, tabName) {
     return true;
   }
 
-  // 3. EQUIPMENT / INVENTORY INSERTION
+  // 3. EQUIPMENT: FORMULA BOOK MODE (when opened from Crafting / Known Formulas tab)
+  if (tabName === "equipment" && _state.equipmentMode === "formula") {
+    const existing = Array.isArray(actor.system?.crafting?.formulas)
+      ? foundry.utils.deepClone(actor.system.crafting.formulas)
+      : [];
+    if (existing.some(f => f?.uuid === uuid)) {
+      ui.notifications?.info(`"${doc.name}" formula is already in ${actor.name}'s Formula Book.`);
+      return false;
+    }
+    existing.push({ uuid });
+    await actor.update({ "system.crafting.formulas": existing });
+    ui.notifications?.info(`Added "${doc.name}" formula to ${actor.name}'s Formula Book.`);
+    return true;
+  }
+
+  // 4. EQUIPMENT / INVENTORY INSERTION
   if (doc.type === "kit" && typeof doc.dumpContents === "function") {
     await doc.dumpContents({ actor });
     ui.notifications?.info(`Added kit "${doc.name}" to ${actor.name}'s Inventory.`);
@@ -792,6 +863,7 @@ function ensureTopBar(root, tabName, actor, hideForNativeEquipment = false) {
     spellEntryId: _state.spellEntryId,
     spellEntryIds: spellEntries.map(e => e.id),
     clickedSpellRank: _state.clickedSpellRank,
+    equipmentMode: _state.equipmentMode,
     autoClose
   });
   if (sig === _lastRenderedBarSig && bar.childElementCount > 0) return;
@@ -840,7 +912,9 @@ function ensureTopBar(root, tabName, actor, hideForNativeEquipment = false) {
       contextHtml = `<span class="pf2e-cb-qa-warn">No Spellcasting Entry on ${escapeHtml(actor.name)}</span>`;
     }
   } else if (tabName === "equipment") {
-    contextHtml = `<span class="pf2e-cb-qa-chip">Inventory</span>`;
+    contextHtml = _state.equipmentMode === "formula"
+      ? `<span class="pf2e-cb-qa-chip">Formula Book</span>`
+      : `<span class="pf2e-cb-qa-chip">Inventory</span>`;
   }
 
   const closePillHtml = autoClose
@@ -860,6 +934,7 @@ function ensureTopBar(root, tabName, actor, hideForNativeEquipment = false) {
 
   bar.querySelector('[data-qa-control="actor"]')?.addEventListener("change", (ev) => {
     _state.selectedActorId = ev.currentTarget.value;
+    _state.userPickedActorInSession = true;
     _state.featSlotChoice = "auto";
     _state.spellEntryId = "";
     _state.clickedSpellRank = null;
@@ -898,6 +973,8 @@ function syncBrowserRows(root, app, tabName, actor) {
   const rows = findBrowserResultRows(root);
   const supported = Boolean(tabName && SUPPORTED_TABS.has(tabName) && actor);
   const indexLookup = supported ? getTabIndexLookup(app, tabName) : null;
+  const isFormulaMode = tabName === "equipment" && _state.equipmentMode === "formula";
+  const knownFormulas = isFormulaMode ? getKnownFormulaUuids(actor) : null;
 
   let nativeTakeBuyCount = 0;
   let injectedCount = 0;
@@ -910,8 +987,9 @@ function syncBrowserRows(root, app, tabName, actor) {
       continue;
     }
 
-    // Respect PF2e's native Take / Buy buttons on Equipment rows (zero duplicate clutter!)
-    if (tabName === "equipment" && rowHasNativeTakeOrBuy(row)) {
+    // Respect PF2e's native Take / Buy buttons on normal Equipment browsing,
+    // EXCEPT in Formula Book mode (where Take/Buy only add physical items, not formulas!)
+    if (tabName === "equipment" && !isFormulaMode && rowHasNativeTakeOrBuy(row)) {
       nativeTakeBuyCount++;
       if (existingBtn) existingBtn.remove();
       continue;
@@ -924,21 +1002,27 @@ function syncBrowserRows(root, app, tabName, actor) {
     }
 
     injectedCount++;
-    const addedKey = `${actor.id}:${uuid}`;
-    const wasAdded = _recentlyAddedKeys.has(addedKey);
+    const addedKey = `${actor.id}:${isFormulaMode ? "formula:" : ""}${uuid}`;
+    const alreadyKnownFormula = Boolean(isFormulaMode && knownFormulas?.has(uuid));
+    const wasAdded = alreadyKnownFormula || _recentlyAddedKeys.has(addedKey);
+    const defaultLabel = isFormulaMode ? "Add Formula" : "Add";
+    const doneLabel = isFormulaMode ? "Known" : "Added";
+    const tipText = isFormulaMode
+      ? (alreadyKnownFormula ? `Already in ${actor.name}'s Formula Book` : `Add formula to ${actor.name}'s Formula Book`)
+      : `Add directly to ${actor.name}`;
 
     if (existingBtn) {
       if (existingBtn.dataset.uuid !== uuid) {
         existingBtn.dataset.uuid = uuid;
-        existingBtn.disabled = false;
       }
-      existingBtn.title = `Add directly to ${actor.name}`;
-      if (wasAdded && !existingBtn.classList.contains("is-added")) {
+      existingBtn.disabled = alreadyKnownFormula;
+      existingBtn.title = tipText;
+      if (wasAdded) {
         existingBtn.classList.add("is-added");
-        existingBtn.textContent = "Added";
-      } else if (!wasAdded && existingBtn.classList.contains("is-added")) {
+        existingBtn.textContent = doneLabel;
+      } else {
         existingBtn.classList.remove("is-added");
-        existingBtn.textContent = "Add";
+        existingBtn.textContent = defaultLabel;
       }
       continue;
     }
@@ -948,8 +1032,9 @@ function syncBrowserRows(root, app, tabName, actor) {
     btn.className = `pf2e-cb-qa-btn${wasAdded ? " is-added" : ""}`;
     btn.dataset.pf2eCbQa = "add";
     btn.dataset.uuid = uuid;
-    btn.title = `Add directly to ${actor.name}`;
-    btn.textContent = wasAdded ? "Added" : "Add";
+    btn.disabled = alreadyKnownFormula;
+    btn.title = tipText;
+    btn.textContent = wasAdded ? doneLabel : defaultLabel;
 
     // Append cleanly without disturbing Svelte's existing child order
     const controls = row.querySelector(".controls");
@@ -969,9 +1054,15 @@ function syncBrowserDom() {
     if (!freshSheetClick) {
       inferContextFromBrowserFilter(_activeBrowserApp, tabName, actor);
     }
+    if (tabName === "equipment" && (!freshSheetClick || _state.sheetContext?.kind !== "equipment")) {
+      if (isActorCraftingTabActive(actor)) {
+        _state.equipmentMode = "formula";
+      }
+    }
   }
   const rowStats = syncBrowserRows(_activeBrowserRoot, _activeBrowserApp, tabName, actor);
   const hideForNativeEquipment = tabName === "equipment"
+    && _state.equipmentMode !== "formula"
     && rowStats.nativeTakeBuyCount > 0
     && rowStats.injectedCount === 0;
   ensureTopBar(_activeBrowserRoot, tabName, actor, hideForNativeEquipment);
@@ -1011,8 +1102,10 @@ function detachFromBrowser({ removeUi = false, resetSelection = false } = {}) {
   _lastRenderedBarSig = "";
   _recentlyAddedKeys.clear();
   if (resetSelection) {
+    _state.userPickedActorInSession = false;
     _state.featSlotChoice = "auto";
     _state.clickedSpellRank = null;
+    _state.equipmentMode = "inventory";
     _state.userOverrodeChoice = false;
   }
 }
@@ -1111,29 +1204,32 @@ function attachToBrowser(app, html) {
     const actor = resolveTargetActor();
     if (!uuid || !actor || !tabName) return;
 
+    const isFormulaMode = tabName === "equipment" && _state.equipmentMode === "formula";
     btn.disabled = true;
     btn.textContent = "...";
     try {
       const ok = await addItemToActor(actor, uuid, tabName);
       if (ok) {
-        _recentlyAddedKeys.add(`${actor.id}:${uuid}`);
+        _recentlyAddedKeys.add(`${actor.id}:${isFormulaMode ? "formula:" : ""}${uuid}`);
         if (shouldAutoCloseBrowser(tabName)) {
           _activeBrowserApp?.close?.();
           return;
         }
         btn.classList.add("is-added");
-        btn.textContent = "Added";
+        btn.textContent = isFormulaMode ? "Known" : "Added";
         _lastRenderedBarSig = "";
         scheduleSync();
       } else {
-        btn.textContent = "Add";
+        btn.textContent = isFormulaMode ? "Add Formula" : "Add";
       }
     } catch (err) {
       console.error("PF2e Awesome GM Utilities | Compendium Browser Quick-Add failed:", err);
       ui.notifications?.error("Failed to add item to character sheet. Check console for details.");
-      btn.textContent = "Add";
+      btn.textContent = isFormulaMode ? "Add Formula" : "Add";
     } finally {
-      if (btn.isConnected) btn.disabled = false;
+      if (btn.isConnected && !(isFormulaMode && getKnownFormulaUuids(actor).has(uuid))) {
+        btn.disabled = false;
+      }
     }
   };
   root.addEventListener("click", _delegatedClickHandler, true);
@@ -1166,28 +1262,112 @@ function attachToBrowser(app, html) {
 }
 
 /* ------------------------------------------------------------------------- */
-/* Character Sheet Browse-Click Context Capture                              */
+/* Character Sheet & Spell Preparation Browse-Click Context Capture          */
 /* ------------------------------------------------------------------------- */
+
+function parseClickedSpellRank(trigger) {
+  const rankRowEl = trigger.closest("[data-group-id], [data-cast-rank], [data-slot-level], [data-rank], .spell-level-header, li");
+  const rawRank = trigger.dataset?.level
+    ?? trigger.dataset?.rank
+    ?? trigger.dataset?.maxRank
+    ?? rankRowEl?.dataset?.castRank
+    ?? rankRowEl?.dataset?.slotLevel
+    ?? rankRowEl?.dataset?.groupId
+    ?? rankRowEl?.dataset?.rank;
+  if (rawRank !== undefined && rawRank !== null && /^\d+$/.test(String(rawRank))) {
+    return Number(rawRank);
+  }
+  if (rankRowEl) {
+    const rowTxt = String(rankRowEl.textContent || "").toLowerCase();
+    if (rowTxt.includes("cantrip")) return 0;
+    const rm = /(\d+)(?:st|nd|rd|th)\s*rank/i.exec(rowTxt);
+    if (rm) return Number(rm[1]);
+  }
+  return null;
+}
+
+function attachSpellPrepCapture(sheet, html) {
+  if (!isBrowserQuickAddEnabled()) return;
+  const actor = resolveSheetActor(sheet);
+  if (!actor) return;
+
+  const entryId = String(sheet?.item?.id || sheet?.document?.id || sheet?.entry?.id || "").trim();
+  _state.lastActiveSheetActorId = actor.id;
+  if (entryId) _state.lastActiveSpellEntryId = entryId;
+
+  const root = html instanceof HTMLElement ? html : (html?.[0] ?? sheet?.element);
+  if (!root || root.dataset.pf2eCbQaSpellPrep === "1") return;
+  root.dataset.pf2eCbQaSpellPrep = "1";
+
+  // Any interaction inside the Spell Preparation window locks onto this actor & spellcasting entry
+  root.addEventListener("pointerdown", () => {
+    _state.lastActiveSheetActorId = actor.id;
+    if (entryId) _state.lastActiveSpellEntryId = entryId;
+  }, { capture: true, passive: true });
+
+  root.addEventListener("click", (ev) => {
+    const trigger = ev.target?.closest?.("button, a, [data-action]");
+    if (!trigger) return;
+    const action = String(trigger.dataset?.action || "").toLowerCase();
+    const txt = String(trigger.textContent || "").toLowerCase();
+    const isSpellSearch = action.includes("browse")
+      || action.includes("spell")
+      || action.includes("compendium")
+      || txt.includes("search spells")
+      || Boolean(trigger.querySelector(".fa-magnifying-glass, .fa-search"));
+    if (!isSpellSearch) return;
+
+    const spellRank = parseClickedSpellRank(trigger);
+    setBrowserQuickAddContext({
+      actorId: actor.id,
+      kind: "spell",
+      spellEntryId: entryId,
+      spellRank
+    });
+  }, { capture: true, passive: true });
+}
 
 function attachSheetBrowseCapture(sheet, html) {
   if (!isBrowserQuickAddEnabled()) return;
-  const actor = sheet?.actor ?? sheet?.document;
-  if (!canEditActor(actor)) return;
+  const actor = resolveSheetActor(sheet);
+  if (!actor) return;
 
   const root = html instanceof HTMLElement ? html : (html?.[0] ?? sheet?.element);
   if (!root || root.dataset.pf2eCbQaSheet === "1") return;
   root.dataset.pf2eCbQaSheet = "1";
 
-  // Passive capture listener: records which feat slot / spellcasting entry opened the browser
+  // Keep track of which Character Sheet the user most recently interacted with
+  root.addEventListener("pointerdown", () => {
+    _state.lastActiveSheetActorId = actor.id;
+  }, { capture: true, passive: true });
+
+  // Passive capture listener: records which feat slot / spellcasting entry / crafting tab opened the browser
   root.addEventListener("click", (ev) => {
+    // Also detect clicking "Spell Preparation" so the upcoming Spell Preparation window's actor & entry are known immediately
+    const prepBtn = ev.target?.closest?.('[data-action*="spell-prep"], [data-action*="prepare"], button.open-spell-preparation, button, a');
+    if (prepBtn) {
+      const pAct = String(prepBtn.dataset?.action || "").toLowerCase();
+      const pTxt = String(prepBtn.textContent || "").trim().toLowerCase();
+      if (pAct.includes("prepare") || pAct.includes("spellbook") || pTxt === "spell preparation") {
+        const entryEl = prepBtn.closest(".spellcasting-entry[data-item-id], [data-entry-id], [data-item-id]");
+        const entryId = String(entryEl?.dataset?.entryId || entryEl?.dataset?.itemId || "").trim();
+        _state.lastActiveSheetActorId = actor.id;
+        if (entryId) {
+          _state.lastActiveSpellEntryId = entryId;
+          _state.spellEntryId = entryId;
+        }
+      }
+    }
+
     const trigger = ev.target?.closest?.(
-      '[data-action*="browse"], [data-action*="compendium"], a.browse-feats, button.browse-feats, a.browse-spells, button.browse-spells, .item-control'
+      '[data-action*="browse"], [data-action*="compendium"], [data-action*="formula"], a.browse-feats, button.browse-feats, a.browse-spells, button.browse-spells, .item-control, button, a'
     );
     if (!trigger) return;
 
     const action = String(trigger.dataset?.action || "").toLowerCase();
     const inFeatsTab = Boolean(trigger.closest('.tab[data-tab="feats"], .feats-pane'));
     const inSpellsTab = Boolean(trigger.closest('.tab[data-tab="spellcasting"], .spellcasting-pane'));
+    const inCraftingTab = Boolean(trigger.closest('.tab[data-tab="crafting"], .crafting-pane'));
     const inInvTab = Boolean(trigger.closest('.tab[data-tab="inventory"], .inventory-pane'));
     const isBrowseBtn = action.includes("browse")
       || action.includes("compendium")
@@ -1216,7 +1396,6 @@ function attachSheetBrowseCapture(sheet, html) {
         const lvlText = String(slotEl.querySelector(".feat-slot-title, .slot-level, .level")?.textContent || "").trim();
         if (/^\d+$/.test(lvlText)) featLevel = Number(lvlText);
       }
-      // Fallback: infer featGroupId from section heading text if PF2e omitted data-group-id
       if (!featGroupId && groupEl) {
         const hdr = String(groupEl.querySelector("header, h3, h4")?.textContent || "").toLowerCase();
         if (hdr.includes("ancestry paragon")) featGroupId = "ancestryparagon";
@@ -1231,25 +1410,9 @@ function attachSheetBrowseCapture(sheet, html) {
       kind = "spell";
       const entryEl = trigger.closest(".spellcasting-entry[data-item-id], [data-entry-id], [data-item-id]");
       spellEntryId = String(entryEl?.dataset?.entryId || entryEl?.dataset?.itemId || "").trim();
-      // Read the exact spell rank row whose magnifying glass was clicked (Cantrips = 0, 1st Rank = 1, 2nd Rank = 2, ...)
-      const rankRowEl = trigger.closest("[data-group-id], [data-cast-rank], [data-slot-level], [data-rank], .spell-level-header, li");
-      const rawRank = trigger.dataset?.level
-        ?? trigger.dataset?.rank
-        ?? trigger.dataset?.maxRank
-        ?? rankRowEl?.dataset?.castRank
-        ?? rankRowEl?.dataset?.slotLevel
-        ?? rankRowEl?.dataset?.groupId
-        ?? rankRowEl?.dataset?.rank;
-      if (rawRank !== undefined && rawRank !== null && /^\d+$/.test(String(rawRank))) {
-        spellRank = Number(rawRank);
-      } else if (rankRowEl) {
-        const rowTxt = String(rankRowEl.textContent || "").toLowerCase();
-        if (rowTxt.includes("cantrip")) spellRank = 0;
-        else {
-          const rm = /(\d+)(?:st|nd|rd|th)\s*rank/i.exec(rowTxt);
-          if (rm) spellRank = Number(rm[1]);
-        }
-      }
+      spellRank = parseClickedSpellRank(trigger);
+    } else if (inCraftingTab || action.includes("formula")) {
+      kind = "formula";
     } else if (action.includes("equip") || action.includes("compendium") || inInvTab) {
       kind = "equipment";
     }
@@ -1277,15 +1440,22 @@ export function setBrowserQuickAddEnabled(enabled) {
       const h1 = Hooks.on("renderCompendiumBrowser", (app, html) => attachToBrowser(app, html));
       const h2 = Hooks.on("closeCompendiumBrowser", () => detachFromBrowser({ resetSelection: true }));
       const h3 = Hooks.on("renderCharacterSheetPF2e", (sheet, html) => attachSheetBrowseCapture(sheet, html));
+      const h4 = Hooks.on("renderSpellPreparationSheet", (sheet, html) => attachSpellPrepCapture(sheet, html));
       _hookIds = [
         ["renderCompendiumBrowser", h1],
         ["closeCompendiumBrowser", h2],
-        ["renderCharacterSheetPF2e", h3]
+        ["renderCharacterSheetPF2e", h3],
+        ["renderSpellPreparationSheet", h4]
       ];
     }
-    // Attach browse-click capture to any character sheets that are already open
-    for (const sheet of getOpenCharacterSheets()) {
-      attachSheetBrowseCapture(sheet, sheet.element);
+    // Attach browse-click capture to any character / spell-prep sheets already open
+    for (const { app } of getOpenCharacterSheets()) {
+      const ctorName = String(app?.constructor?.name || "");
+      if (ctorName.toLowerCase().includes("spellprep") || ctorName.toLowerCase().includes("spellbook")) {
+        attachSpellPrepCapture(app, app.element);
+      } else {
+        attachSheetBrowseCapture(app, app.element);
+      }
     }
     // If Compendium Browser is already open when toggled ON, attach immediately
     const liveBrowser = game.pf2e?.compendiumBrowser;
@@ -1300,7 +1470,7 @@ export function setBrowserQuickAddEnabled(enabled) {
       _hookIds = [];
       _hooksActive = false;
     }
-    detachFromBrowser({ removeUi: true });
+    detachFromBrowser({ removeUi: true, resetSelection: true });
   }
 }
 

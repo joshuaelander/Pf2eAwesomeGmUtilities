@@ -158,3 +158,8 @@
   opacity: 0.55 !important;
   cursor: wait;
 }
+
+.pf2e-cb-qa-btn.is-added:disabled {
+  opacity: 0.85 !important;
+  cursor: default;
+}

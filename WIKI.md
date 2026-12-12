@@ -134,7 +134,7 @@ Open from the **GM Utilities** menu, the macro, or the checklist button on a cha
 - **Whisper Checklist:** Send a clean summary of missing items directly to the owning player with one click.
 - **Character Sheet Guides:** Shows compact progress reminders on the Character, Skills, Spellcasting, Feats, and Crafting tabs (can be toggled off in settings).
 - **Auto-Create & Sync Spellcasting:** Detects spellcasting from primary class, dual class, and archetype dedications (plus Focus spell features) and lets you create or sync missing spellcasting entries and slot counts without wiping prepared spells.
-- **Compendium Browser Quick-Add:** Adds a lightweight **+ Add** button and target-character bar inside PF2e's native Compendium Browser (**Feats**, **Spells**, and **Equipment** rows that don't already show Take/Buy) for both GMs and Players. Automatically slots Feats into the clicked or matching empty slot, adds Spells into the chosen Spellcasting Entry, stacks Consumables cleanly in Inventory, and supports auto-closing after adding Feats (ON by default) or Spells & Equipment (OFF by default).
+- **Compendium Browser Quick-Add:** Adds a lightweight **Add** button and target-character bar inside PF2e's native Compendium Browser (**Feats**, **Spells** including Spell Preparation, **Crafting Formulas**, and **Equipment** rows without Take/Buy) for both GMs and Players. Automatically slots Feats into the clicked or matching empty slot, adds Spells into the chosen Spellcasting Entry, adds Formulas straight to Known Formulas when opened from the Crafting tab, and supports auto-closing after adding Feats (ON by default) or Spells & Equipment (OFF by default).
 
 ---
 
