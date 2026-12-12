@@ -185,18 +185,38 @@
     box-shadow: var(--pf2e-gm-cta-shadow-hover) !important;
 }
 
-/* Module Game Settings Section Headers (Plain Text, No Icons) */
+/* Module Game Settings Top-Level Group Banners (Plain Text, No Icons) */
+.pf2e-gm-settings-group {
+    margin: 22px 0 8px 0;
+    padding: 6px 10px;
+    background: var(--pf2e-gm-crimson-btn-bg);
+    border: 1px solid rgba(var(--pf2e-gm-yellow-rgb), 0.55);
+    border-radius: 5px;
+    font-size: 1.02em;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--pf2e-gm-text-header);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+}
+
+.pf2e-gm-settings-group:first-of-type,
+.pf2e-gm-settings-group.pf2e-gm-settings-group-first {
+    margin-top: 8px;
+}
+
+/* Module Game Settings Utility Sub-Headers (Plain Text, No Icons) */
 .pf2e-gm-settings-header {
     margin: 14px 0 6px 0;
     padding: 4px 0 3px 0;
     border-bottom: 1px solid var(--pf2e-gm-border-red-strong);
-    font-size: 0.95em;
+    font-size: 0.92em;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--color-text-emphatic, var(--pf2e-gm-text-cream));
 }
 
-.pf2e-gm-settings-header:first-of-type {
-    margin-top: 4px;
+.pf2e-gm-settings-group + .pf2e-gm-settings-header {
+    margin-top: 8px;
 }

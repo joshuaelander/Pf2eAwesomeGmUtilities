@@ -508,6 +508,14 @@
       "EnableCreatureBuilder": {
         "Name": "Enable Monster & Hazard Builder",
         "Hint": "Enables the GM-only Monster & Hazard Builder in Planning GM Utilities for creating custom PF2e Hazards and Monsters using official GM Core tables, presets, role roadmaps, and mix-and-match abilities. Turn OFF to hide its toolbar button and skip creating its macro."
+      },
+      "QolCompactSheetHeaders": {
+        "Name": "Icon-Only Sheet Header Buttons",
+        "Hint": "Hides text labels on crowded Actor, Item, and Journal sheet window headers so only crisp icons remain, with full hover tooltips for every button. Buttons without icons keep their text automatically. Per-user setting (GM & Players)."
+      },
+      "QolQuickMoveToFolder": {
+        "Name": "Right-Click Move to Folder & Bulk Move",
+        "Hint": "Adds 'Move to Folder...' to the right-click menu of World Actors, Items, Scenes, Journals, Macros, RollTables, Playlists, and Cards, plus 'Bulk Move Items Here...' when right-clicking any sidebar folder so you can organize items without dragging (GM-only)."
       }
     }
   }

@@ -292,61 +292,72 @@ Enabled by default and strictly GM-only (can be turned off in Module Settings). 
 
 ---
 
-## 20. Module Settings
+## 20. QoL Improvements
 
-Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities** (GM-only). Every utility has its own **Enable** toggle so you can disable anything your table doesn't use:
+Toggleable quality-of-life enhancements under **Module Settings → QoL Improvements** with zero idle overhead when disabled:
 
-| Section | Setting | Default | What It Does |
-| :--- | :--- | :--- | :--- |
-| **Sound Pad** | Enable Sound Pad | On | Enables Sound Pad, its Playlists button, `Shift + M`, and macros. |
-| **Sound Pad** | Auto-Stop Other Music Tracks | On | Fades out currently playing background music when starting a new music track. |
-| **Sound Pad** | Default Fade Duration | `1.5s` | Crossfade length in seconds between music tracks. |
-| **Sound Pad** | Sound Pad Default Volume | `40%` | Starting volume for newly mapped slots. |
-| **Sound Pad** | Use Existing Track Volume on Drop | On | Keeps a Foundry playlist sound's existing volume when dragged onto a slot. |
-| **Sound Pad** | Sound Pad Opacity | `100%` | Adjusts Sound Pad window transparency. |
-| **Scene Switcher** | Enable Scene Switcher | On | Enables Scene Switcher, its Scenes button, `Shift + S`, and history tracking. |
-| **Scene Switcher** | Scene Switcher Opacity | `100%` | Adjusts Scene Switcher window transparency. |
-| **Resource Tracker & Trackers HUD** | Enable Resource Tracker & Trackers HUD | On | Enables Resource Tracker and the floating Trackers HUD (`Shift + R` / `Shift + H`). |
-| **Resource Tracker & Trackers HUD** | Resource Tracker Opacity | `100%` | Adjusts Resource Tracker window transparency. |
-| **Place Party** | Enable Place Party | On | Enables the Place Party toolbar button and macro. |
-| **Scene Links & Map Pins** | Enable Scene Links & Map Pins | On | Enables map pin scene transitions, drag-to-pin, and journal scene link menus. |
-| **Scene Links & Map Pins** | Scene Link Default Action | Prompt Dialog | Action when clicking a scene pin (Prompt, View Privately, or Activate). |
-| **Scene Links & Map Pins** | Default Map Pin Icon | Castle | Default icon used when dragging a scene onto the canvas. |
-| **Scene Links & Map Pins** | Single-Click Map Pin Transition | Off | Opens scene link pins on single-click instead of double-click. |
-| **PF2e GM Screen** | Enable PF2e GM Screen | On | Enables PF2e GM Screen (`Shift + G`), toolbar button, and macro. |
-| **AP Journal Editor** | Enable AP Journal Editor | On | Enables AP Journal Editor and the journal toolbar feather icon. |
-| **Quick File Browser** | Enable Quick File Browser | On | Enables Quick File Browser (`Shift + F`), toolbar button, and macro. |
-| **GM Sticky Note** | Enable GM Sticky Note | On | Enables floating GM Sticky Notes (`Shift + N`), toolbar button, and macro. |
-| **GM Sticky Note** | Keep Sticky Notes Open After Sending to Journal | Off | Keeps sticky notes open on screen after archiving instead of removing them. |
-| **Quick Shapes** | Enable Quick Shapes | On | Enables Quick Shapes; turn off to hide toolbar buttons and unregister all hooks. |
-| **Merchant Shop** | Enable Merchant Shop | On | Enables Merchant Shop and player storefronts; turn off to unregister all socket listeners. |
-| **Party Loot Generator** | Enable Party Loot Generator | On | Enables Party Loot Generator in Planning GM Utilities and its macro. |
-| **Player's Guide Generator** | Enable Player's Guide Generator | On | Enables Player's Guide Generator in Planning GM Utilities and its macro. |
-| **Custom Item Builder** | Enable Custom Item Builder | On | Enables Custom Item Builder in Planning GM Utilities and its macro. |
-| **Monster & Hazard Builder** | Enable Monster & Hazard Builder | On | Enables Monster & Hazard Builder in Planning GM Utilities and its macro. |
-| **PF2e Character Checker** | Enable PF2e Character Checker | On | Enables PF2e Character Checker and inline character sheet guides. |
-| **PF2e Character Checker** | Show Character Sheet Completeness Guides | On | Shows inline build progress reminders on PF2e character sheets. |
-| **PF2e Character Checker** | Allow Players to Auto-Add & Sync Spellcasting | On | Lets players use the auto-create/sync spellcasting buttons on their own sheets. |
-| **PF2e Character Checker** | Compendium Browser: Quick-Add Button | On | Adds a lightweight `+ Add` button to PF2e Compendium Browser (Feats, Spells, and Equipment without Take/Buy) for GMs and Players. |
-| **PF2e Character Checker** | Compendium Browser: Auto-Close After Adding Feats | On | Automatically closes the Compendium Browser after quick-adding a Feat. |
-| **PF2e Character Checker** | Compendium Browser: Auto-Close After Adding Spells & Equipment | Off | Automatically closes the Compendium Browser after quick-adding a Spell or Equipment item. |
-| **PF2e Level Planner** | Enable PF2e Level Planner | On | Enables PF2e Level Planner and the guided level-up assistant. |
-| **Combat Tracker** | Enable Combat Tracker | On | Turns on the top-center Combat Tracker during active combat. |
-| **Combat Tracker** | Near-Death Crimson Tint | On | Adds a subtle red tint to living combatants at 25% HP or below. |
-| **Combat Tracker** | Active Turn Highlight Size | Extra Large | Size of the active combatant's card (Subtle, Prominent, Extra Large). |
-| **Combat Tracker** | Active Turn Position | Centered | Place the active turn on the left or centered in the carousel. |
-| **Combat Tracker** | Yellow Border on Active Turn | Off | Adds a yellow outline and glow around the active turn card. |
-| **Combat Tracker** | Card Image Source | Use Portrait | Choose between Actor Portraits, Token images, or Portraits for PCs Only. |
-| **Combat Tracker** | Background Opacity (%) | `0%` | Adjust backdrop transparency (`0%` = floating cards and buttons over the map). |
-| **Combat Tracker** | Show Initiative Numbers on Cards | Off | Show or hide rolled initiative badges on cards. |
-| **Combat Tracker** | Turn Slide Animation | On | Adds a short slide transition when changing turns. |
-| **Performance Profiler** | Enable Performance Profiler | On | Enables Performance Profiler in Planning GM Utilities (`Shift + P`). |
-| **Performance Profiler** | Stutter / Frame Spike Threshold (ms) | `100ms` | Minimum freeze duration before a frame spike is logged. |
-| **Macros & General** | Auto-Sync GM Utilities Macros | On | Automatically creates and updates macros in the `PF2e Awesome GM Utilities` folder for enabled utilities. |
+- **Icon-Only Sheet Header Buttons (GM & Players, Client Setting):** Collapses text labels on crowded Actor, Item, and Journal sheet header bars (such as Tokenizer, Gallery, Animations, Prototype Token, Configure, Scale, and Close) down to clean icons while automatically preserving hover tooltips (`data-tooltip` / `aria-label`). Any module button that lacks an icon keeps its text label automatically so nothing becomes invisible.
+- **Right-Click Move to Folder & Bulk Move (GM Only):** Right-click any World Actor, Item, Scene, Journal Entry, Macro, RollTable, Playlist, or Card Stack in the sidebar and choose **Move to Folder...** to send it to any nested folder (or back to the Root Directory) without dragging across long directories. Expand **Bulk Move Additional ...** inside the dialog—or right-click any sidebar folder and choose **Bulk Move Items Here...**—to filter (Root Only, Same Folder, All, or specific folder + search) and move multiple documents in a single batch.
 
 ---
 
-## 21. Default Keybindings
+## 21. Module Settings
+
+Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities**. Settings are organized into top-level sections matching the sidebar menus (**Session GM Utilities**, **Planning GM Utilities**, **QoL Improvements**, and **Macros & General**), and every feature has its own **Enable** toggle:
+
+| Group | Section | Setting | Default | What It Does |
+| :--- | :--- | :--- | :--- | :--- |
+| **Session GM Utilities** | PF2e GM Screen | Enable PF2e GM Screen | On | Enables PF2e GM Screen (`Shift + G`), toolbar button, and macro. |
+| **Session GM Utilities** | Sound Pad | Enable Sound Pad | On | Enables Sound Pad, its Playlists button, `Shift + M`, and macros. |
+| **Session GM Utilities** | Sound Pad | Auto-Stop Other Music Tracks | On | Fades out currently playing background music when starting a new music track. |
+| **Session GM Utilities** | Sound Pad | Default Fade Duration | `1.5s` | Crossfade length in seconds between music tracks. |
+| **Session GM Utilities** | Sound Pad | Sound Pad Default Volume | `40%` | Starting volume for newly mapped slots. |
+| **Session GM Utilities** | Sound Pad | Use Existing Track Volume on Drop | On | Keeps a Foundry playlist sound's existing volume when dragged onto a slot. |
+| **Session GM Utilities** | Sound Pad | Sound Pad Opacity | `100%` | Adjusts Sound Pad window transparency. |
+| **Session GM Utilities** | Scene Switcher | Enable Scene Switcher | On | Enables Scene Switcher, its Scenes button, `Shift + S`, and history tracking. |
+| **Session GM Utilities** | Scene Switcher | Scene Switcher Opacity | `100%` | Adjusts Scene Switcher window transparency. |
+| **Session GM Utilities** | Place Party | Enable Place Party | On | Enables the Place Party toolbar button and macro. |
+| **Session GM Utilities** | Quick Shapes | Enable Quick Shapes | On | Enables Quick Shapes; turn off to hide toolbar buttons and unregister all hooks. |
+| **Session GM Utilities** | Merchant Shop | Enable Merchant Shop | On | Enables Merchant Shop and player storefronts; turn off to unregister all socket listeners. |
+| **Session GM Utilities** | GM Sticky Note | Enable GM Sticky Note | On | Enables floating GM Sticky Notes (`Shift + N`), toolbar button, and macro. |
+| **Session GM Utilities** | GM Sticky Note | Keep Sticky Notes Open After Sending to Journal | Off | Keeps sticky notes open on screen after archiving instead of removing them. |
+| **Session GM Utilities** | Resource Tracker & Trackers HUD | Enable Resource Tracker & Trackers HUD | On | Enables Resource Tracker and the floating Trackers HUD (`Shift + R` / `Shift + H`). |
+| **Session GM Utilities** | Resource Tracker & Trackers HUD | Resource Tracker Opacity | `100%` | Adjusts Resource Tracker window transparency. |
+| **Session GM Utilities** | Combat Tracker | Enable Combat Tracker | On | Turns on the top-center Combat Tracker during active combat. |
+| **Session GM Utilities** | Combat Tracker | Near-Death Crimson Tint | On | Adds a subtle red tint to living combatants at 25% HP or below. |
+| **Session GM Utilities** | Combat Tracker | Active Turn Highlight Size | Extra Large | Size of the active combatant's card (Subtle, Prominent, Extra Large). |
+| **Session GM Utilities** | Combat Tracker | Active Turn Position | Centered | Place the active turn on the left or centered in the carousel. |
+| **Session GM Utilities** | Combat Tracker | Yellow Border on Active Turn | Off | Adds a yellow outline and glow around the active turn card. |
+| **Session GM Utilities** | Combat Tracker | Card Image Source | Use Portrait | Choose between Actor Portraits, Token images, or Portraits for PCs Only. |
+| **Session GM Utilities** | Combat Tracker | Background Opacity (%) | `0%` | Adjust backdrop transparency (`0%` = floating cards and buttons over the map). |
+| **Session GM Utilities** | Combat Tracker | Show Initiative Numbers on Cards | Off | Show or hide rolled initiative badges on cards. |
+| **Session GM Utilities** | Combat Tracker | Turn Slide Animation | On | Adds a short slide transition when changing turns. |
+| **Planning GM Utilities** | Monster & Hazard Builder | Enable Monster & Hazard Builder | On | Enables Monster & Hazard Builder in Planning GM Utilities and its macro. |
+| **Planning GM Utilities** | Party Loot Generator | Enable Party Loot Generator | On | Enables Party Loot Generator in Planning GM Utilities and its macro. |
+| **Planning GM Utilities** | Custom Item Builder | Enable Custom Item Builder | On | Enables Custom Item Builder in Planning GM Utilities and its macro. |
+| **Planning GM Utilities** | Player's Guide Generator | Enable Player's Guide Generator | On | Enables Player's Guide Generator in Planning GM Utilities and its macro. |
+| **Planning GM Utilities** | Scene Links & Map Pins | Enable Scene Links & Map Pins | On | Enables map pin scene transitions, drag-to-pin, and journal scene link menus. |
+| **Planning GM Utilities** | Scene Links & Map Pins | Scene Link Default Action | Prompt Dialog | Action when clicking a scene pin (Prompt, View Privately, or Activate). |
+| **Planning GM Utilities** | Scene Links & Map Pins | Default Map Pin Icon | Castle | Default icon used when dragging a scene onto the canvas. |
+| **Planning GM Utilities** | Scene Links & Map Pins | Single-Click Map Pin Transition | Off | Opens scene link pins on single-click instead of double-click. |
+| **Planning GM Utilities** | AP Journal Editor | Enable AP Journal Editor | On | Enables AP Journal Editor and the journal toolbar feather icon. |
+| **Planning GM Utilities** | Quick File Browser | Enable Quick File Browser | On | Enables Quick File Browser (`Shift + F`), toolbar button, and macro. |
+| **Planning GM Utilities** | PF2e Character Checker | Enable PF2e Character Checker | On | Enables PF2e Character Checker and inline character sheet guides. |
+| **Planning GM Utilities** | PF2e Character Checker | Show Character Sheet Completeness Guides | On | Shows inline build progress reminders on PF2e character sheets. |
+| **Planning GM Utilities** | PF2e Character Checker | Allow Players to Auto-Add & Sync Spellcasting | On | Lets players use the auto-create/sync spellcasting buttons on their own sheets. |
+| **Planning GM Utilities** | PF2e Character Checker | Compendium Browser: Quick-Add Button | On | Adds a lightweight `+ Add` button to PF2e Compendium Browser (Feats, Spells, and Equipment without Take/Buy) for GMs and Players. |
+| **Planning GM Utilities** | PF2e Character Checker | Compendium Browser: Auto-Close After Adding Feats | On | Automatically closes the Compendium Browser after quick-adding a Feat. |
+| **Planning GM Utilities** | PF2e Character Checker | Compendium Browser: Auto-Close After Adding Spells & Equipment | Off | Automatically closes the Compendium Browser after quick-adding a Spell or Equipment item. |
+| **Planning GM Utilities** | PF2e Level Planner | Enable PF2e Level Planner | On | Enables PF2e Level Planner and the guided level-up assistant. |
+| **Planning GM Utilities** | Performance Profiler | Enable Performance Profiler | On | Enables Performance Profiler in Planning GM Utilities (`Shift + P`). |
+| **Planning GM Utilities** | Performance Profiler | Stutter / Frame Spike Threshold (ms) | `100ms` | Minimum freeze duration before a frame spike is logged. |
+| **QoL Improvements** | QoL Improvements | Icon-Only Sheet Header Buttons | On | Collapses Actor, Item, and Journal sheet header buttons to icons with hover tooltips (per-user setting for GM & Players). |
+| **QoL Improvements** | QoL Improvements | Right-Click Move to Folder & Bulk Move | On | Adds right-click `Move to Folder...` on World sidebar entries and `Bulk Move Items Here...` on folders (GM-only). |
+| **Macros & General** | Macros & General | Auto-Sync GM Utilities Macros | On | Automatically creates and updates macros in the `PF2e Awesome GM Utilities` folder for enabled utilities. |
+
+---
+
+## 22. Default Keybindings
 
 All shortcuts can be changed under **Configure Controls → PF2e Awesome GM Utilities**:
 

@@ -25,6 +25,7 @@ See [WIKI.md](WIKI.md) for usage guides, tips, and settings.
 - **GM Sticky Notes (GM Only):** Pop up quick floating notes mid-session, stamp them with the time or combat round, and archive them to a dated journal page when done.
 - **Combat Tracker:** Lightweight top-center combat portrait carousel with pinned turn controls, Delay/Rejoin support, portraits or tokens, and transparent floating mode.
 - **Performance Profiler (GM Only):** Check FPS, memory usage, stutters, heavy scenes/actors, and module impact when troubleshooting lag.
+- **QoL Improvements:** Toggleable Foundry VTT quality-of-life fixes including **Icon-Only Sheet Header Buttons** (declutters crowded actor/item/journal title bars while keeping hover tooltips; per-user for GM & Players) and **Right-Click Move to Folder & Bulk Move** (move one or many Actors, Items, Scenes, Journals, Macros, RollTables, Playlists, or Cards into any nested folder without dragging; GM-only).
 
 ## Default Keybindings
 
