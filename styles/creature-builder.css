@@ -174,6 +174,74 @@
   gap: 6px;
 }
 
+/* Load Existing Monster Drop Bar */
+.cb-load-drop {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cb-load-drop.is-dragover {
+  border-color: var(--pf2e-gm-yellow-bright) !important;
+  box-shadow: 0 0 0 2px rgba(var(--pf2e-gm-yellow-rgb), 0.35);
+}
+
+.cb-load-idle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cb-load-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--pf2e-gm-text-cream);
+}
+
+.cb-load-select {
+  max-width: 210px;
+}
+
+.cb-loaded-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cb-loaded-thumb {
+  width: 34px;
+  height: 34px;
+  border-radius: 5px;
+  border: 1px solid var(--pf2e-gm-border-red);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.cb-loaded-info {
+  flex: 1 1 160px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.cb-loaded-kicker {
+  font-size: 0.67rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--pf2e-gm-yellow-bright);
+}
+
+.cb-loaded-info strong {
+  font-size: 0.82rem;
+  color: var(--pf2e-gm-text-white);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Presets & Role Buttons */
 .cb-preset-grid {
   display: grid;
@@ -595,6 +663,12 @@
   cursor: pointer;
 }
 
+.cb-selected-chip.is-existing {
+  background: var(--pf2e-gm-bg-elevated);
+  border-color: var(--pf2e-gm-border-btn);
+  color: var(--pf2e-gm-text-cream);
+}
+
 .cb-selected-chip.is-glossary {
   background: rgba(var(--pf2e-gm-cyan-rgb), 0.2);
   border-color: var(--pf2e-gm-cyan);
@@ -875,6 +949,24 @@
 .cb-btn-secondary:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.cb-btn-saveover {
+  height: 31px !important;
+  padding: 0 14px !important;
+  background: var(--pf2e-gm-crimson-btn-bg);
+  border: 1px solid rgba(var(--pf2e-gm-yellow-rgb), 0.72);
+  border-radius: 5px;
+  color: var(--pf2e-gm-text-white);
+  font-size: 0.77rem;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1 !important;
+}
+
+.cb-btn-saveover:hover {
+  border-color: var(--pf2e-gm-yellow-bright);
+  box-shadow: 0 0 8px rgba(var(--pf2e-gm-red-rgb), 0.55);
 }
 
 .cb-btn-primary {

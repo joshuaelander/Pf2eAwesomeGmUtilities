@@ -2261,6 +2261,7 @@ Hooks.once("ready", async () => {
       get app() { return getCreatureBuilder(); },
       isEnabled: () => isCreatureBuilderEnabled(),
       toggle: (tab) => getCreatureBuilder().toggle(tab),
+      openForActor: (actor) => getCreatureBuilder().openForActor(actor),
       render: (options = { force: true }) => getCreatureBuilder().render(options)
     };
 

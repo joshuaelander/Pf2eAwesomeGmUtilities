@@ -365,6 +365,37 @@
     {{!-- ================================================================= --}}
     {{else}}
 
+    {{!-- 0. Load Existing Monster (Drag & Drop, World Dropdown, or Selected Token) --}}
+    <section class="cb-card cb-load-drop" data-cb-monster-drop>
+      {{#if isEditingLoadedMonster}}
+      <div class="cb-loaded-bar">
+        <img class="cb-loaded-thumb" src="{{loadedMonster.img}}" alt="" />
+        <div class="cb-loaded-info">
+          <span class="cb-loaded-kicker">Loaded Monster · {{loadedMonster.sourceLabel}}</span>
+          <strong>{{loadedMonster.name}}</strong>
+        </div>
+        <select class="cb-select cb-select-compact cb-load-select" data-cb-load-npc title="Load a different World Monster">
+          {{#each worldNpcOptions}}
+          <option value="{{this.uuid}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+          {{/each}}
+        </select>
+        <button type="button" class="cb-btn-subtle" data-action="loadSelectedTokenMonster">From Token</button>
+        <button type="button" class="cb-btn-subtle" data-action="clearLoadedMonster">New Blank</button>
+      </div>
+      {{else}}
+      <div class="cb-load-idle">
+        <span class="cb-load-label">Load Existing</span>
+        <select class="cb-select cb-select-compact cb-load-select" data-cb-load-npc>
+          {{#each worldNpcOptions}}
+          <option value="{{this.uuid}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+          {{/each}}
+        </select>
+        <button type="button" class="cb-btn-subtle" data-action="loadSelectedTokenMonster">From Selected Token</button>
+        <span class="cb-head-hint">Or drag any World / Compendium Monster here to customize</span>
+      </div>
+      {{/if}}
+    </section>
+
     {{!-- 1. Role Roadmap --}}
     <section class="cb-card">
       <div class="cb-card-head">
@@ -667,9 +698,13 @@
 
       {{#if selectedAbilityCount}}
       <div class="cb-selected-bar">
-        <span class="cb-selected-label">Selected ({{selectedAbilityCount}}):</span>
+        <span class="cb-selected-label">Abilities ({{selectedAbilityCount}}):</span>
         {{#each selectedAbilitiesChips}}
-          {{#if this.isCurated}}
+          {{#if this.isExisting}}
+          <button type="button" class="cb-selected-chip is-existing" data-action="removeExistingAbility" data-ability-id="{{this.id}}" title="Existing ability on loaded monster (click to remove)">
+            {{this.label}} <span>&times;</span>
+          </button>
+          {{else if this.isCurated}}
           <button type="button" class="cb-selected-chip" data-action="toggleCuratedAbility" data-ability-id="{{this.id}}" title="Click to remove">
             {{this.label}} <span>&times;</span>
           </button>
@@ -788,10 +823,12 @@
       <div class="cb-inline-bar">
         <label class="cb-check-inline cb-check-strong">
           <input type="checkbox" {{#if monster.enableSpellcasting}}checked{{/if}} data-cb-monster-change="enableSpellcasting" />
-          <span>Include Spellcasting Entry</span>
+          <span>{{#if monster.hasExistingSpellcasting}}Add Another Spellcasting Entry{{else}}Include Spellcasting Entry{{/if}}</span>
         </label>
         {{#if monster.enableSpellcasting}}
         <span class="cb-head-hint">Spell DC {{mStats.dc}} · Spell Attack {{mStats.spellAtkSigned}} · Up to Rank {{mStats.maxSpellRank}}</span>
+        {{else if monster.hasExistingSpellcasting}}
+        <span class="cb-head-hint">Existing spellcasting &amp; spells will be preserved</span>
         {{/if}}
       </div>
 
@@ -837,10 +874,15 @@
       </button>
       {{else}}
       <button type="button" class="cb-btn-secondary" data-action="createMonsterAndPlace" {{#unless hasActiveScene}}disabled title="Open a Scene first"{{/unless}}>
-        Create &amp; Place on Map
+        {{#if isEditingLoadedMonster}}Clone &amp; Place{{else}}Create &amp; Place on Map{{/if}}
       </button>
+      {{#if loadedMonster.canSaveOver}}
+      <button type="button" class="cb-btn-saveover" data-action="saveOverMonster">
+        Save Over
+      </button>
+      {{/if}}
       <button type="button" class="cb-btn-primary" data-action="createMonster">
-        Create Monster
+        {{#if isEditingLoadedMonster}}Create New Copy{{else}}Create Monster{{/if}}
       </button>
       {{/if}}
     </div>

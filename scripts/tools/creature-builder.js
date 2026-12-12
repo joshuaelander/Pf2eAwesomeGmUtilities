@@ -304,6 +304,87 @@ function getActorFolderOptions(selectedId) {
   ];
 }
 
+function getWorldNpcOptions(selectedUuid) {
+  const npcs = Array.from(game.actors?.values?.() || [])
+    .filter((a) => a && a.type === "npc")
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return [
+    { uuid: "", label: "— Load World Monster —", selected: !selectedUuid },
+    ...npcs.map((a) => ({
+      uuid: a.uuid,
+      label: `${a.name} (Lv ${a.system?.details?.level?.value ?? 0})`,
+      selected: a.uuid === selectedUuid
+    }))
+  ];
+}
+
+function findClosestTier(value, tierMap, keys) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || !tierMap) return keys[Math.floor(keys.length / 2)] || "moderate";
+  let bestKey = keys[0];
+  let bestDiff = Infinity;
+  for (const k of keys) {
+    const v = Number(tierMap[k]);
+    if (!Number.isFinite(v)) continue;
+    const diff = Math.abs(num - v);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestKey = k;
+    }
+  }
+  return bestKey;
+}
+
+function estimateDiceAverage(formula) {
+  const m = String(formula || "").trim().match(/^(\d+)d(\d+)(?:\s*([+-])\s*(\d+))?$/i);
+  if (!m) {
+    const n = Number(formula);
+    return Number.isFinite(n) ? n : 0;
+  }
+  const dice = Number(m[1]);
+  const faces = Number(m[2]);
+  const sign = m[3] === "-" ? -1 : 1;
+  const flat = m[4] ? sign * Number(m[4]) : 0;
+  return dice * ((faces + 1) / 2) + flat;
+}
+
+function findClosestDamageTier(formula, dmgMap) {
+  const avg = estimateDiceAverage(formula);
+  let bestKey = "moderate";
+  let bestDiff = Infinity;
+  for (const k of ["low", "moderate", "high", "extreme"]) {
+    const diff = Math.abs(avg - estimateDiceAverage(dmgMap[k]));
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestKey = k;
+    }
+  }
+  return bestKey;
+}
+
+function stripSimpleHtmlToText(html) {
+  if (!html) return "";
+  return String(html)
+    .replace(/<\/p>\s*<p[^>]*>/gi, "\n\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .trim();
+}
+
+function formatActionCostLabel(actionItem) {
+  const src = actionItem?._source?.system ?? actionItem?.system ?? {};
+  const t = src?.actionType?.value || "passive";
+  const n = src?.actions?.value ?? null;
+  if (t === "action" && n) return `${n}A`;
+  if (t === "reaction") return "Reaction";
+  if (t === "free") return "Free";
+  return "Passive";
+}
+
 /* ------------------------------------------------------------------------- */
 /* Default Builder State Factories                                           */
 /* ------------------------------------------------------------------------- */
@@ -392,8 +473,9 @@ function createMonsterStateFromRole(roleId, level = 1) {
     refTier: role.tiers.ref,
     willTier: role.tiers.will,
     dcTier: role.tiers.dc,
-    // Ability modifier tiers
+    // Ability modifier tiers & optional exact loaded overrides
     abiTiers: { ...role.abilities },
+    exactAbilities: null,
     // Optional overrides
     overrideAc: "",
     overrideHp: "",
@@ -406,19 +488,30 @@ function createMonsterStateFromRole(roleId, level = 1) {
     immunities: "",
     resistances: "",
     weaknesses: "",
+    existingDefenseMap: null,
     // Skills (array of slugs)
     skills: [...(role.skills || [])],
     skillTier: "high",
+    existingSkillMods: null,
+    // Preserved non-vision senses & existing abilities (when editing a loaded monster)
+    preservedSenses: [],
+    existingAbilities: [],
+    removedExistingAbilityIds: [],
+    hasExistingSpellcasting: false,
     // Strikes
     strikes: (role.defaultStrikes || []).map((s, idx) => ({
       id: `s-${idx + 1}`,
+      existingItemId: null,
       name: s.name,
       isRanged: Boolean(s.isRanged),
       rangeFt: s.range || 60,
       dmgType: s.dmgType || "bludgeoning",
       traits: s.traits || "",
       atkTier: s.atkTier || "moderate",
-      dmgTier: s.dmgTier || "moderate"
+      dmgTier: s.dmgTier || "moderate",
+      overrideAtk: null,
+      overrideDmg: null,
+      attackEffects: []
     })),
     // Selected Abilities
     selectedCuratedIds: [],
@@ -500,6 +593,210 @@ function computeEffectiveHazardStats(h) {
   };
 }
 
+function createMonsterStateFromActor(actor) {
+  const src = actor?._source?.system ?? actor?.system ?? {};
+  const level = clampInt(src?.details?.level?.value, -1, 24, 1);
+  const row = getCreatureRow(level);
+
+  const acVal = Number(src?.attributes?.ac?.value ?? row.ac.moderate);
+  const hpVal = Number(src?.attributes?.hp?.max ?? row.hp.moderate);
+  const percVal = Number(src?.perception?.mod ?? src?.attributes?.perception?.value ?? row.saves.moderate);
+  const fortVal = Number(src?.saves?.fortitude?.value ?? row.saves.moderate);
+  const refVal = Number(src?.saves?.reflex?.value ?? row.saves.moderate);
+  const willVal = Number(src?.saves?.will?.value ?? row.saves.moderate);
+
+  const spellEntries = actor.items.filter((i) => i.type === "spellcastingEntry");
+  const existingSpellDc = spellEntries
+    .map((e) => Number((e._source?.system ?? e.system)?.spelldc?.dc))
+    .find((n) => Number.isFinite(n) && n > 0);
+  const dcVal = existingSpellDc ?? row.dc.moderate;
+
+  const acTier = findClosestTier(acVal, row.ac, ["low", "moderate", "high", "extreme"]);
+  const hpTier = findClosestTier(hpVal, row.hp, ["low", "moderate", "high", "extreme"]);
+  const percTier = findClosestTier(percVal, row.saves, ["terrible", "low", "moderate", "high", "extreme"]);
+  const fortTier = findClosestTier(fortVal, row.saves, ["terrible", "low", "moderate", "high", "extreme"]);
+  const refTier = findClosestTier(refVal, row.saves, ["terrible", "low", "moderate", "high", "extreme"]);
+  const willTier = findClosestTier(willVal, row.saves, ["terrible", "low", "moderate", "high", "extreme"]);
+  const dcTier = findClosestTier(dcVal, row.dc, ["low", "moderate", "high", "extreme"]);
+
+  const abiTiers = {};
+  const exactAbilities = {};
+  for (const key of ["str", "dex", "con", "int", "wis", "cha"]) {
+    const mod = Number(src?.abilities?.[key]?.mod ?? 0);
+    abiTiers[key] = findClosestTier(mod, row.ability, ["terrible", "low", "moderate", "high", "extreme"]);
+    exactAbilities[key] = mod;
+  }
+
+  // Traits split into chip traits vs extraTraits
+  const chipSet = new Set(CREATURE_TRAIT_CHIPS);
+  const allTraits = Array.isArray(src?.traits?.value) ? src.traits.value.map((t) => String(t).toLowerCase()) : [];
+  const traits = allTraits.filter((t) => chipSet.has(t));
+  const extraTraits = allTraits.filter((t) => !chipSet.has(t)).join(", ");
+
+  // Vision & preserved extra senses
+  const rawSenses = Array.isArray(src?.perception?.senses) ? src.perception.senses : [];
+  let vision = "normal";
+  const preservedSenses = [];
+  for (const s of rawSenses) {
+    const st = String(s?.type || "").toLowerCase();
+    if (st === "greater-darkvision") vision = "greater-darkvision";
+    else if (st === "darkvision" && vision !== "greater-darkvision") vision = "darkvision";
+    else if (st === "low-light-vision" && vision === "normal") vision = "low-light-vision";
+    else if (st) preservedSenses.push(foundry.utils.deepClone(s));
+  }
+
+  // Speeds
+  const speed = clampInt(src?.attributes?.speed?.value, 0, 120, 25);
+  const otherSpeeds = Array.isArray(src?.attributes?.speed?.otherSpeeds) ? src.attributes.speed.otherSpeeds : [];
+  const getOtherSpeed = (type) => {
+    const found = otherSpeeds.find((s) => String(s?.type || "").toLowerCase() === type);
+    return found?.value ? String(found.value) : "";
+  };
+
+  // Languages
+  const langArr = Array.isArray(src?.details?.languages?.value) ? src.details.languages.value : [];
+  const languages = langArr.join(", ");
+
+  // Defenses (preserve exact existing objects by type so untouched entries keep values & exceptions)
+  const rawImm = Array.isArray(src?.attributes?.immunities) ? src.attributes.immunities : [];
+  const rawRes = Array.isArray(src?.attributes?.resistances) ? src.attributes.resistances : [];
+  const rawWeak = Array.isArray(src?.attributes?.weaknesses) ? src.attributes.weaknesses : [];
+
+  const existingDefenseMap = {
+    immunities: new Map(rawImm.filter((x) => x?.type).map((x) => [String(x.type).toLowerCase(), foundry.utils.deepClone(x)])),
+    resistances: new Map(rawRes.filter((x) => x?.type).map((x) => [String(x.type).toLowerCase(), foundry.utils.deepClone(x)])),
+    weaknesses: new Map(rawWeak.filter((x) => x?.type).map((x) => [String(x.type).toLowerCase(), foundry.utils.deepClone(x)]))
+  };
+
+  // Skills
+  const existingSkillMods = {};
+  const skills = [];
+  const rawSkills = src?.skills || {};
+  const validSkillSlugs = new Set(CORE_SKILLS.map((s) => s.slug));
+  for (const [slug, sData] of Object.entries(rawSkills)) {
+    const base = Number(sData?.base);
+    if (validSkillSlugs.has(slug) && Number.isFinite(base) && base !== 0) {
+      skills.push(slug);
+      existingSkillMods[slug] = base;
+    }
+  }
+  const avgSkill = skills.length
+    ? Math.round(skills.reduce((sum, sl) => sum + existingSkillMods[sl], 0) / skills.length)
+    : row.skill.high;
+  const skillTier = findClosestTier(avgSkill, row.skill, ["low", "moderate", "high", "extreme"]);
+
+  // Strikes
+  const meleeItems = actor.items.filter((i) => i.type === "melee");
+  const strikes = meleeItems.length > 0
+    ? meleeItems.slice(0, 4).map((item, idx) => {
+        const isrc = item._source?.system ?? item.system ?? {};
+        const itemTraits = Array.isArray(isrc?.traits?.value) ? isrc.traits.value : [];
+        const rangeTrait = itemTraits.find((t) => /^range(?:-increment)?-\d+$/i.test(String(t)));
+        const rangeFromTrait = rangeTrait ? Number(String(rangeTrait).match(/(\d+)/)?.[1]) : 0;
+        const rangeFromObj = Number(isrc?.range?.increment || isrc?.range?.max || 0);
+        const isRanged = isrc?.weaponType?.value === "ranged" || rangeFromObj > 0 || rangeFromTrait > 0;
+        const rangeFt = rangeFromObj || rangeFromTrait || 60;
+
+        const atkBonus = Number(isrc?.bonus?.value ?? row.atk.moderate);
+        const atkTier = findClosestTier(atkBonus, row.atk, ["low", "moderate", "high", "extreme"]);
+
+        const dmgEntries = Object.values(isrc?.damageRolls || {});
+        const firstRoll = dmgEntries[0] || { damage: row.dmg.moderate, damageType: "bludgeoning" };
+        const dmgFormula = String(firstRoll.damage || row.dmg.moderate).trim();
+        const dmgType = String(firstRoll.damageType || "bludgeoning").toLowerCase();
+        const dmgTier = findClosestDamageTier(dmgFormula, row.dmg);
+
+        const cleanTraits = itemTraits.filter((t) => !/^range-increment-\d+$/i.test(String(t)));
+
+        return {
+          id: `s-ex-${idx + 1}`,
+          existingItemId: item.id,
+          name: item.name || "Strike",
+          isRanged,
+          rangeFt,
+          dmgType: DAMAGE_TYPES.some((dt) => dt.id === dmgType) ? dmgType : "bludgeoning",
+          traits: cleanTraits.join(", "),
+          atkTier,
+          dmgTier,
+          overrideAtk: atkBonus !== row.atk[atkTier] ? atkBonus : null,
+          overrideDmg: dmgFormula !== row.dmg[dmgTier] ? dmgFormula : null,
+          attackEffects: Array.isArray(isrc?.attackEffects?.value) ? [...isrc.attackEffects.value] : []
+        };
+      })
+    : [{
+        id: "s-1",
+        existingItemId: null,
+        name: "Strike",
+        isRanged: false,
+        rangeFt: 60,
+        dmgType: "bludgeoning",
+        traits: "",
+        atkTier: "moderate",
+        dmgTier: "moderate",
+        overrideAtk: null,
+        overrideDmg: null,
+        attackEffects: []
+      }];
+
+  // Existing action items (shown as removable chips in Abilities & Traits Kit)
+  const existingAbilities = actor.items
+    .filter((i) => i.type === "action")
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      costLabel: formatActionCostLabel(item)
+    }));
+
+  const state = createMonsterStateFromRole("custom", level);
+  return Object.assign(state, {
+    roleId: "custom",
+    name: actor.name || "Custom Monster",
+    level,
+    rarity: src?.traits?.rarity || "common",
+    size: src?.traits?.size?.value || "med",
+    traits,
+    extraTraits,
+    languages,
+    vision,
+    speed,
+    flySpeed: getOtherSpeed("fly"),
+    swimSpeed: getOtherSpeed("swim"),
+    climbSpeed: getOtherSpeed("climb"),
+    burrowSpeed: getOtherSpeed("burrow"),
+    blurb: String(src?.details?.blurb || ""),
+    publicNotes: stripSimpleHtmlToText(src?.details?.publicNotes || ""),
+    acTier,
+    hpTier,
+    percTier,
+    fortTier,
+    refTier,
+    willTier,
+    dcTier,
+    abiTiers,
+    exactAbilities,
+    overrideAc: acVal !== row.ac[acTier] ? String(acVal) : "",
+    overrideHp: hpVal !== row.hp[hpTier] ? String(hpVal) : "",
+    overridePerc: percVal !== row.saves[percTier] ? String(percVal) : "",
+    overrideFort: fortVal !== row.saves[fortTier] ? String(fortVal) : "",
+    overrideRef: refVal !== row.saves[refTier] ? String(refVal) : "",
+    overrideWill: willVal !== row.saves[willTier] ? String(willVal) : "",
+    overrideDc: existingSpellDc && dcVal !== row.dc[dcTier] ? String(dcVal) : "",
+    immunities: rawImm.map((x) => x?.type).filter(Boolean).join(", "),
+    resistances: rawRes.map((x) => x?.type).filter(Boolean).join(", "),
+    weaknesses: rawWeak.map((x) => x?.type).filter(Boolean).join(", "),
+    existingDefenseMap,
+    skills,
+    skillTier,
+    existingSkillMods,
+    preservedSenses,
+    existingAbilities,
+    removedExistingAbilityIds: [],
+    hasExistingSpellcasting: spellEntries.length > 0,
+    strikes,
+    enableSpellcasting: false
+  });
+}
+
 function computeEffectiveMonsterStats(m) {
   const row = getCreatureRow(m.level);
   const ac = parseOptionalInt(m.overrideAc) ?? row.ac[m.acTier] ?? row.ac.moderate;
@@ -513,14 +810,18 @@ function computeEffectiveMonsterStats(m) {
 
   const abilities = {};
   for (const key of ["str", "dex", "con", "int", "wis", "cha"]) {
-    const tier = m.abiTiers?.[key] || "moderate";
-    abilities[key] = row.ability[tier] ?? 0;
+    if (m.exactAbilities && Number.isFinite(m.exactAbilities[key])) {
+      abilities[key] = m.exactAbilities[key];
+    } else {
+      const tier = m.abiTiers?.[key] || "moderate";
+      abilities[key] = row.ability[tier] ?? 0;
+    }
   }
 
   const strikes = (m.strikes || []).map((s) => ({
     ...s,
-    resolvedAtk: row.atk[s.atkTier] ?? row.atk.moderate,
-    resolvedDmg: row.dmg[s.dmgTier] ?? row.dmg.moderate
+    resolvedAtk: Number.isFinite(s.overrideAtk) ? s.overrideAtk : (row.atk[s.atkTier] ?? row.atk.moderate),
+    resolvedDmg: s.overrideDmg ? s.overrideDmg : (row.dmg[s.dmgTier] ?? row.dmg.moderate)
   }));
 
   return {
@@ -690,6 +991,9 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       createHazardAndPlace: CreatureBuilderApp._onCreateHazardAndPlace,
 
       selectMonsterRole: CreatureBuilderApp._onSelectMonsterRole,
+      loadSelectedTokenMonster: CreatureBuilderApp._onLoadSelectedTokenMonster,
+      clearLoadedMonster: CreatureBuilderApp._onClearLoadedMonster,
+      removeExistingAbility: CreatureBuilderApp._onRemoveExistingAbility,
       toggleMonsterTrait: CreatureBuilderApp._onToggleMonsterTrait,
       toggleMonsterSkill: CreatureBuilderApp._onToggleMonsterSkill,
       setMonsterTier: CreatureBuilderApp._onSetMonsterTier,
@@ -702,6 +1006,7 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       insertAbilityTag: CreatureBuilderApp._onInsertAbilityTag,
       removeCustomAbility: CreatureBuilderApp._onRemoveCustomAbility,
       resetMonsterOverrides: CreatureBuilderApp._onResetMonsterOverrides,
+      saveOverMonster: CreatureBuilderApp._onSaveOverMonster,
       createMonster: CreatureBuilderApp._onCreateMonster,
       createMonsterAndPlace: CreatureBuilderApp._onCreateMonsterAndPlace
     }
@@ -719,12 +1024,50 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     this._targetFolderId = "";
     this._hazard = createHazardStateFromPreset("falling-wood", 1);
     this._monster = createMonsterStateFromRole("brute", 1);
+    this._loadedMonster = null;
     this._glossaryList = null;
     this._glossaryLoading = false;
     this._savedScrollTop = 0;
     this._savedAbilityScrollTop = 0;
     this._skillsDetailsOpen = false;
     this._customAbilityDetailsOpen = false;
+  }
+
+  async openForActor(actor) {
+    if (!game.user?.isGM) {
+      ui.notifications?.warn("Monster & Hazard Builder is GM-only.");
+      return;
+    }
+    if (!isCreatureBuilderEnabled()) {
+      ui.notifications?.warn("Enable 'Monster & Hazard Builder' in Module Settings first.");
+      return;
+    }
+    if (!actor || actor.type !== "npc") {
+      ui.notifications?.warn("Select or drop a PF2e NPC / Monster actor.");
+      return;
+    }
+    await ensureCreatureBuilderStylesheet();
+    this._loadMonsterFromActor(actor);
+    this._activeTab = "monster";
+    this._savedScrollTop = 0;
+    this.render({ force: true });
+  }
+
+  _loadMonsterFromActor(actor) {
+    if (!actor || actor.type !== "npc") return;
+    this._monster = createMonsterStateFromActor(actor);
+    this._loadedMonster = {
+      uuid: actor.uuid,
+      id: actor.id,
+      name: actor.name,
+      img: actor.img || "icons/svg/mystery-man.svg",
+      isCompendium: Boolean(actor.pack),
+      isToken: Boolean(actor.isToken),
+      canSaveOver: !actor.pack,
+      sourceLabel: actor.pack
+        ? `Compendium (${actor.pack})`
+        : (actor.isToken ? "Scene Token Actor" : "World Actor")
+    };
   }
 
   render(options = {}, _legacyOptions = {}) {
@@ -910,7 +1253,14 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       }));
     }
 
+    const existingAbilityChips = (m.existingAbilities || []).map((ea) => ({
+      isExisting: true,
+      id: ea.id,
+      label: `${ea.name} (${ea.costLabel})`
+    }));
+
     const selectedAbilitiesChips = [
+      ...existingAbilityChips,
       ...m.selectedCuratedIds
         .map((id) => CURATED_MONSTER_ABILITIES.find((a) => a.id === id))
         .filter(Boolean)
@@ -929,7 +1279,8 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
 
     const monsterHasOverrides = Boolean(
       m.overrideAc || m.overrideHp || m.overridePerc || m.overrideFort ||
-      m.overrideRef || m.overrideWill || m.overrideDc
+      m.overrideRef || m.overrideWill || m.overrideDc || m.exactAbilities ||
+      m.existingSkillMods || m.strikes.some((s) => Number.isFinite(s.overrideAtk) || Boolean(s.overrideDmg))
     );
 
     const strikeRows = mStats.strikes.map((s, idx) => ({
@@ -1017,6 +1368,9 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
 
       // Monster tab data
       monster: m,
+      loadedMonster: this._loadedMonster,
+      isEditingLoadedMonster: Boolean(this._loadedMonster),
+      worldNpcOptions: getWorldNpcOptions(this._loadedMonster?.uuid || ""),
       activeRoleSummary: activeRole.summary,
       mStats: {
         ...mStats,
@@ -1191,6 +1545,9 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
           this._monster.speed = clampInt(ev.currentTarget.value, 0, 120, 25);
         } else if (ev.currentTarget.type === "checkbox") {
           this._monster[key] = Boolean(ev.currentTarget.checked);
+        } else if (key === "skillTier") {
+          this._monster.skillTier = ev.currentTarget.value;
+          this._monster.existingSkillMods = null;
         } else {
           this._monster[key] = ev.currentTarget.value;
         }
@@ -1198,11 +1555,66 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       });
     });
 
+    // World NPC quick-load dropdown & drag-and-drop loader
+    root.querySelector("[data-cb-load-npc]")?.addEventListener("change", async (ev) => {
+      const uuid = ev.currentTarget.value;
+      if (!uuid) return;
+      try {
+        const doc = await fromUuid(uuid);
+        if (doc && doc.type === "npc") {
+          this._loadMonsterFromActor(doc);
+          this.render({ force: false });
+        }
+      } catch (err) {
+        console.warn("PF2e Awesome GM Utilities | Could not load selected NPC:", err);
+      }
+    });
+
+    const dropZone = root.querySelector("[data-cb-monster-drop]");
+    if (dropZone) {
+      dropZone.addEventListener("dragover", (ev) => {
+        ev.preventDefault();
+        dropZone.classList.add("is-dragover");
+      });
+      dropZone.addEventListener("dragleave", () => {
+        dropZone.classList.remove("is-dragover");
+      });
+      dropZone.addEventListener("drop", async (ev) => {
+        ev.preventDefault();
+        dropZone.classList.remove("is-dragover");
+        let data = null;
+        try {
+          const raw = ev.dataTransfer?.getData("text/plain");
+          if (raw) data = JSON.parse(raw);
+        } catch {
+          return;
+        }
+        if (!data?.uuid) return;
+        try {
+          const doc = await fromUuid(data.uuid);
+          const actor = doc?.actor ?? doc;
+          if (!actor || actor.type !== "npc") {
+            ui.notifications?.warn("Drop a PF2e NPC / Monster actor here to load it.");
+            return;
+          }
+          this._loadMonsterFromActor(actor);
+          this.render({ force: false });
+          ui.notifications?.info(`Loaded ${actor.name} into Monster Builder.`);
+        } catch (err) {
+          console.warn("PF2e Awesome GM Utilities | Failed to load dropped actor:", err);
+          ui.notifications?.error("Could not load dropped monster.");
+        }
+      });
+    }
+
     // Monster ability modifier tier selects
     root.querySelectorAll("[data-cb-abi-tier]").forEach((el) => {
       el.addEventListener("change", (ev) => {
         const abiKey = ev.currentTarget.dataset.cbAbiTier;
         this._monster.abiTiers[abiKey] = ev.currentTarget.value;
+        if (this._monster.exactAbilities) {
+          delete this._monster.exactAbilities[abiKey];
+        }
         this.render({ force: false });
       });
     });
@@ -1219,8 +1631,16 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
           this.render({ force: false });
         } else if (field === "rangeFt") {
           strike.rangeFt = clampInt(ev.currentTarget.value, 10, 500, 60);
-        } else if (field === "atkTier" || field === "dmgTier" || field === "dmgType") {
-          strike[field] = ev.currentTarget.value;
+        } else if (field === "atkTier") {
+          strike.atkTier = ev.currentTarget.value;
+          strike.overrideAtk = null;
+          this.render({ force: false });
+        } else if (field === "dmgTier") {
+          strike.dmgTier = ev.currentTarget.value;
+          strike.overrideDmg = null;
+          this.render({ force: false });
+        } else if (field === "dmgType") {
+          strike.dmgType = ev.currentTarget.value;
           this.render({ force: false });
         } else {
           strike[field] = ev.currentTarget.value;
@@ -1295,6 +1715,15 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     const tier = target.dataset.tier;
     if (field && tier) {
       this._hazard[field] = tier;
+      const overrideMap = {
+        stealthTier: "overrideStealthDc",
+        acTier: "overrideAc",
+        fortTier: "overrideFort",
+        refTier: "overrideRef",
+        saveDcTier: "overrideSaveDc",
+        dmgTier: "overrideDmg"
+      };
+      if (overrideMap[field]) this._hazard[overrideMap[field]] = "";
       this.render({ force: false });
     }
   }
@@ -1328,6 +1757,7 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     const opt = this._hazard.disableOptions[idx];
     if (opt && tier) {
       opt.tier = tier;
+      opt.overrideDc = "";
       this.render({ force: false });
     }
   }
@@ -1358,8 +1788,65 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     await this._createHazardActor({ placeOnScene: true });
   }
 
+  static _onLoadSelectedTokenMonster() {
+    const controlled = canvas?.tokens?.controlled || [];
+    const npcToken = controlled.find((t) => t?.actor?.type === "npc");
+    if (!npcToken?.actor) {
+      ui.notifications?.warn("Select an NPC / Monster token on the map first.");
+      return;
+    }
+    this._loadMonsterFromActor(npcToken.actor);
+    this.render({ force: false });
+    ui.notifications?.info(`Loaded ${npcToken.actor.name} into Monster Builder.`);
+  }
+
+  static _onClearLoadedMonster() {
+    const level = this._monster.level;
+    this._loadedMonster = null;
+    this._monster = createMonsterStateFromRole("brute", level);
+    this.render({ force: false });
+  }
+
+  static _onRemoveExistingAbility(_event, target) {
+    const id = target.dataset.abilityId;
+    if (!id) return;
+    this._monster.existingAbilities = (this._monster.existingAbilities || []).filter((a) => a.id !== id);
+    if (!this._monster.removedExistingAbilityIds.includes(id)) {
+      this._monster.removedExistingAbilityIds.push(id);
+    }
+    this.render({ force: false });
+  }
+
   static _onSelectMonsterRole(_event, target) {
     const roleId = target.dataset.roleId;
+    const role = MONSTER_ROLES.find((r) => r.id === roleId);
+    if (!role) return;
+
+    if (this._loadedMonster) {
+      // Applying a role roadmap to a loaded monster adjusts its stat tiers cleanly without wiping its identity/existing abilities
+      Object.assign(this._monster, {
+        roleId: role.id,
+        acTier: role.tiers.ac,
+        hpTier: role.tiers.hp,
+        percTier: role.tiers.perc,
+        fortTier: role.tiers.fort,
+        refTier: role.tiers.ref,
+        willTier: role.tiers.will,
+        dcTier: role.tiers.dc,
+        abiTiers: { ...role.abilities },
+        exactAbilities: null,
+        overrideAc: "",
+        overrideHp: "",
+        overridePerc: "",
+        overrideFort: "",
+        overrideRef: "",
+        overrideWill: "",
+        overrideDc: ""
+      });
+      this.render({ force: false });
+      return;
+    }
+
     const prevName = this._monster.name;
     const prevWasDefault = MONSTER_ROLES.some((r) => `Custom ${r.label}` === prevName);
     const prevTraits = [...this._monster.traits];
@@ -1401,6 +1888,16 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     const tier = target.dataset.tier;
     if (field && tier) {
       this._monster[field] = tier;
+      const overrideMap = {
+        acTier: "overrideAc",
+        hpTier: "overrideHp",
+        percTier: "overridePerc",
+        fortTier: "overrideFort",
+        refTier: "overrideRef",
+        willTier: "overrideWill",
+        dcTier: "overrideDc"
+      };
+      if (overrideMap[field]) this._monster[overrideMap[field]] = "";
       this.render({ force: false });
     }
   }
@@ -1456,13 +1953,17 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     }
     this._monster.strikes.push({
       id: `s-${Date.now()}`,
+      existingItemId: null,
       name: "Secondary Attack",
       isRanged: false,
       rangeFt: 60,
       dmgType: "bludgeoning",
       traits: "agile",
       atkTier: "moderate",
-      dmgTier: "low"
+      dmgTier: "low",
+      overrideAtk: null,
+      overrideDmg: null,
+      attackEffects: []
     });
     this.render({ force: false });
   }
@@ -1559,9 +2060,19 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       overrideFort: "",
       overrideRef: "",
       overrideWill: "",
-      overrideDc: ""
+      overrideDc: "",
+      exactAbilities: null,
+      existingSkillMods: null
     });
+    for (const s of this._monster.strikes) {
+      s.overrideAtk = null;
+      s.overrideDmg = null;
+    }
     this.render({ force: false });
+  }
+
+  static async _onSaveOverMonster() {
+    await this._saveOverLoadedMonster();
   }
 
   static async _onCreateMonster() {
@@ -1703,7 +2214,7 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     }
   }
 
-  async _createMonsterActor({ placeOnScene = false } = {}) {
+  async _buildMonsterParts() {
     const m = this._monster;
     const stats = computeEffectiveMonsterStats(m);
     const condMap = await getConditionUuidMap();
@@ -1713,10 +2224,16 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     const traits = [...new Set([...m.traits, ...parseCsvSlugs(m.extraTraits)])];
     const languages = parseCsvSlugs(m.languages);
 
-    // Senses (vision + any selected sense abilities)
+    // Senses (vision + preserved non-vision senses + any selected sense abilities)
     const senses = [];
     if (m.vision && m.vision !== "normal") {
       senses.push({ type: m.vision });
+    }
+    for (const ps of m.preservedSenses || []) {
+      const st = String(ps?.type || "").toLowerCase();
+      if (st && !senses.some((s) => s.type === st)) {
+        senses.push(foundry.utils.deepClone(ps));
+      }
     }
 
     const selectedCurated = m.selectedCuratedIds
@@ -1743,45 +2260,56 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       if (spd && spd > 0) otherSpeeds.push({ type, value: spd });
     }
 
-    // Defenses (Immunities, Resistances, Weaknesses)
-    const immunities = parseCsvSlugs(m.immunities).map((type) => ({ type }));
-    const resistances = parseCsvSlugs(m.resistances).map((type) => ({
-      type,
-      value: stats.resLow,
-      exceptions: []
-    }));
-    const weaknesses = parseCsvSlugs(m.weaknesses).map((type) => ({
-      type,
-      value: stats.resLow
-    }));
+    // Defenses (preserve exact values & exceptions for existing loaded entries)
+    const defMap = m.existingDefenseMap;
+    const immunities = parseCsvSlugs(m.immunities).map((type) =>
+      defMap?.immunities?.has(type) ? foundry.utils.deepClone(defMap.immunities.get(type)) : { type }
+    );
+    const resistances = parseCsvSlugs(m.resistances).map((type) =>
+      defMap?.resistances?.has(type)
+        ? foundry.utils.deepClone(defMap.resistances.get(type))
+        : { type, value: stats.resLow, exceptions: [] }
+    );
+    const weaknesses = parseCsvSlugs(m.weaknesses).map((type) =>
+      defMap?.weaknesses?.has(type)
+        ? foundry.utils.deepClone(defMap.weaknesses.get(type))
+        : { type, value: stats.resLow }
+    );
 
-    // Skills
+    // Skills (preserve original mod for untouched loaded skills, use GM Core tier for new skills)
     const skillsObj = {};
     for (const slug of m.skills) {
-      skillsObj[slug] = { base: stats.skillMod };
+      const preserved = m.existingSkillMods?.[slug];
+      skillsObj[slug] = { base: Number.isFinite(preserved) ? preserved : stats.skillMod };
     }
 
-    // Embedded Items
-    const items = [];
-
-    // 1. Strikes (attach Grab/Knockdown/Push riders to primary melee strike)
+    // 1. Strikes (attach Grab/Knockdown/Push riders to primary melee strike + preserve existing riders)
     let attachedRider = false;
+    const strikeItems = [];
     for (const s of stats.strikes) {
       const attachNow = !attachedRider && !s.isRanged && strikeEffects.length > 0;
       if (attachNow) attachedRider = true;
-      items.push(buildStrikeItem({
-        name: s.name,
-        isRanged: Boolean(s.isRanged),
-        rangeFt: s.rangeFt,
-        bonus: s.resolvedAtk,
-        damage: s.resolvedDmg,
-        damageType: s.dmgType,
-        traitsRaw: s.traits,
-        attackEffects: attachNow ? strikeEffects : []
-      }));
+      const mergedEffects = [
+        ...(Array.isArray(s.attackEffects) ? s.attackEffects : []),
+        ...(attachNow ? strikeEffects : [])
+      ];
+      strikeItems.push({
+        existingItemId: s.existingItemId || null,
+        item: buildStrikeItem({
+          name: s.name,
+          isRanged: Boolean(s.isRanged),
+          rangeFt: s.rangeFt,
+          bonus: s.resolvedAtk,
+          damage: s.resolvedDmg,
+          damageType: s.dmgType,
+          traitsRaw: s.traits,
+          attackEffects: mergedEffects
+        })
+      });
     }
 
-    // 2. Curated Abilities (auto-scaled DCs, damage, condition UUIDs)
+    // 2. Newly added abilities (Curated + PF2e Glossary + Custom)
+    const newAbilityItems = [];
     const abCtx = {
       dc: stats.dc,
       lowDmg: stats.row.dmg.low,
@@ -1796,7 +2324,7 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     };
 
     for (const ab of selectedCurated) {
-      items.push({
+      newAbilityItems.push({
         name: ab.name,
         type: "action",
         system: {
@@ -1809,7 +2337,6 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       });
     }
 
-    // 3. Official PF2e Bestiary Glossary Abilities
     if (m.selectedGlossaryUuids.length > 0) {
       const pack = game.packs?.get("pf2e.bestiary-ability-glossary-srd");
       if (pack) {
@@ -1819,7 +2346,7 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
             if (!doc) continue;
             const obj = doc.toObject();
             delete obj._id;
-            items.push(obj);
+            newAbilityItems.push(obj);
           } catch (err) {
             console.warn("PF2e Awesome GM Utilities | Failed to load glossary ability:", entry.name, err);
           }
@@ -1827,9 +2354,8 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
       }
     }
 
-    // 4. Custom User Abilities
     for (const ca of m.customAbilities) {
-      items.push({
+      newAbilityItems.push({
         name: ca.name,
         type: "action",
         system: {
@@ -1843,52 +2369,219 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     }
 
     const roleObj = MONSTER_ROLES.find((r) => r.id === m.roleId);
-    const actorData = {
-      name,
-      type: "npc",
-      folder: this._targetFolderId || null,
-      system: {
-        abilities: {
-          str: { mod: stats.abilities.str },
-          dex: { mod: stats.abilities.dex },
-          con: { mod: stats.abilities.con },
-          int: { mod: stats.abilities.int },
-          wis: { mod: stats.abilities.wis },
-          cha: { mod: stats.abilities.cha }
-        },
-        attributes: {
-          ac: { value: stats.ac, details: "" },
-          hp: { value: stats.hp, max: stats.hp, temp: 0, details: "" },
-          speed: { value: clampInt(m.speed, 0, 120, 25), otherSpeeds, details: "" },
-          immunities,
-          resistances,
-          weaknesses
-        },
-        details: {
-          level: { value: m.level },
-          blurb: String(m.blurb || "").trim() || (roleObj && roleObj.id !== "custom" ? `Custom ${roleObj.label}` : ""),
-          publicNotes: toParagraphHtml(m.publicNotes),
-          languages: { value: languages, details: "" }
-        },
-        perception: {
-          mod: stats.perc,
-          senses,
-          details: ""
-        },
-        saves: {
-          fortitude: { value: stats.fort, saveDetail: "" },
-          reflex: { value: stats.ref, saveDetail: "" },
-          will: { value: stats.will, saveDetail: "" }
-        },
-        skills: skillsObj,
-        traits: {
-          rarity: m.rarity || "common",
-          size: { value: m.size || "med" },
-          value: traits
-        }
+    const systemData = {
+      abilities: {
+        str: { mod: stats.abilities.str },
+        dex: { mod: stats.abilities.dex },
+        con: { mod: stats.abilities.con },
+        int: { mod: stats.abilities.int },
+        wis: { mod: stats.abilities.wis },
+        cha: { mod: stats.abilities.cha }
       },
-      items
+      attributes: {
+        ac: { value: stats.ac, details: "" },
+        hp: { value: stats.hp, max: stats.hp, temp: 0, details: "" },
+        speed: { value: clampInt(m.speed, 0, 120, 25), otherSpeeds, details: "" },
+        immunities,
+        resistances,
+        weaknesses
+      },
+      details: {
+        level: { value: m.level },
+        blurb: String(m.blurb || "").trim() || (roleObj && roleObj.id !== "custom" ? `Custom ${roleObj.label}` : ""),
+        publicNotes: toParagraphHtml(m.publicNotes),
+        languages: { value: languages, details: "" }
+      },
+      perception: {
+        mod: stats.perc,
+        senses,
+        details: ""
+      },
+      saves: {
+        fortitude: { value: stats.fort, saveDetail: "" },
+        reflex: { value: stats.ref, saveDetail: "" },
+        will: { value: stats.will, saveDetail: "" }
+      },
+      skills: skillsObj,
+      traits: {
+        rarity: m.rarity || "common",
+        size: { value: m.size || "med" },
+        value: traits
+      }
     };
+
+    return { name, stats, systemData, strikeItems, newAbilityItems };
+  }
+
+  async _saveOverLoadedMonster() {
+    if (!this._loadedMonster?.canSaveOver) {
+      ui.notifications?.warn("Compendium monsters cannot be overwritten directly. Use 'Create New Copy' instead.");
+      return;
+    }
+
+    const targetActor = await fromUuid(this._loadedMonster.uuid).catch(() => null);
+    if (!targetActor || targetActor.type !== "npc") {
+      ui.notifications?.error("Could not find the original monster actor to update.");
+      return;
+    }
+
+    const m = this._monster;
+    const { name, stats, systemData, strikeItems, newAbilityItems } = await this._buildMonsterParts();
+
+    try {
+      const prevMax = Number(targetActor.system?.attributes?.hp?.max ?? stats.hp);
+      const prevVal = Number(targetActor.system?.attributes?.hp?.value ?? prevMax);
+      const wasFullHp = prevVal >= prevMax;
+      const nextCurHp = wasFullHp ? stats.hp : Math.max(0, Math.min(stats.hp, prevVal));
+
+      const updateData = {
+        name,
+        "system.abilities": systemData.abilities,
+        "system.attributes.ac.value": systemData.attributes.ac.value,
+        "system.attributes.hp.max": stats.hp,
+        "system.attributes.hp.value": Math.min(prevMax, nextCurHp),
+        "system.attributes.speed": systemData.attributes.speed,
+        "system.attributes.immunities": systemData.attributes.immunities,
+        "system.attributes.resistances": systemData.attributes.resistances,
+        "system.attributes.weaknesses": systemData.attributes.weaknesses,
+        "system.details.level.value": systemData.details.level.value,
+        "system.details.blurb": systemData.details.blurb,
+        "system.details.publicNotes": systemData.details.publicNotes,
+        "system.details.languages.value": systemData.details.languages.value,
+        "system.perception.mod": systemData.perception.mod,
+        "system.perception.senses": systemData.perception.senses,
+        "system.saves.fortitude.value": systemData.saves.fortitude.value,
+        "system.saves.reflex.value": systemData.saves.reflex.value,
+        "system.saves.will.value": systemData.saves.will.value,
+        "system.traits": systemData.traits
+      };
+
+      // Update & remove unchecked skills cleanly
+      const oldSkills = Object.keys(targetActor._source?.system?.skills || {});
+      for (const slug of oldSkills) {
+        if (!systemData.skills[slug]) {
+          updateData[`system.skills.-=${slug}`] = null;
+        }
+      }
+      for (const [slug, skData] of Object.entries(systemData.skills)) {
+        updateData[`system.skills.${slug}.base`] = skData.base;
+      }
+
+      await targetActor.update(updateData);
+
+      // PF2e clamps hp.value against pre-update max HP during _preUpdate
+      if (Number(targetActor.system?.attributes?.hp?.value) !== nextCurHp) {
+        await targetActor.update({ "system.attributes.hp.value": nextCurHp });
+      }
+
+      // Sync Strikes: delete removed, update existing, create new
+      const keptStrikeIds = new Set(strikeItems.map((s) => s.existingItemId).filter(Boolean));
+      const deleteIds = [];
+      for (const item of targetActor.items) {
+        if (item.type === "melee" && !keptStrikeIds.has(item.id)) {
+          deleteIds.push(item.id);
+        } else if (item.type === "action" && m.removedExistingAbilityIds.includes(item.id)) {
+          deleteIds.push(item.id);
+        }
+      }
+      if (deleteIds.length > 0) {
+        await targetActor.deleteEmbeddedDocuments("Item", deleteIds);
+      }
+
+      const strikeUpdates = [];
+      const itemsToCreate = [];
+      for (const sEntry of strikeItems) {
+        if (sEntry.existingItemId && targetActor.items.has(sEntry.existingItemId)) {
+          strikeUpdates.push({
+            _id: sEntry.existingItemId,
+            name: sEntry.item.name,
+            system: sEntry.item.system
+          });
+        } else {
+          itemsToCreate.push(sEntry.item);
+        }
+      }
+
+      if (strikeUpdates.length > 0) {
+        await targetActor.updateEmbeddedDocuments("Item", strikeUpdates);
+      }
+      if (newAbilityItems.length > 0) {
+        itemsToCreate.push(...newAbilityItems);
+      }
+      if (itemsToCreate.length > 0) {
+        await targetActor.createEmbeddedDocuments("Item", itemsToCreate);
+      }
+
+      if (m.enableSpellcasting) {
+        await this._attachSpellcastingEntry(targetActor, m, stats);
+      }
+
+      // Refresh builder state from updated actor so added abilities become existing ones (prevents duplicate adds on re-save)
+      this._loadMonsterFromActor(targetActor);
+      this.render({ force: false });
+
+      ui.notifications?.info(`Saved changes to ${targetActor.name} (Level ${m.level}).`);
+      targetActor.sheet?.render(true);
+    } catch (err) {
+      console.error("PF2e Awesome GM Utilities | Failed to update Monster actor:", err);
+      ui.notifications?.error("Could not save changes to monster. Check the console for details.");
+    }
+  }
+
+  async _createMonsterActor({ placeOnScene = false } = {}) {
+    const m = this._monster;
+    const { name, stats, systemData, strikeItems, newAbilityItems } = await this._buildMonsterParts();
+
+    let actorData = null;
+
+    if (this._loadedMonster?.uuid) {
+      const sourceActor = await fromUuid(this._loadedMonster.uuid).catch(() => null);
+      if (sourceActor && sourceActor.type === "npc") {
+        const cloned = sourceActor.toObject();
+        delete cloned._id;
+        if (cloned._stats) delete cloned._stats.compendiumSource;
+        cloned.name = name;
+        cloned.folder = this._targetFolderId || null;
+        if (cloned.prototypeToken) {
+          cloned.prototypeToken.name = name;
+        }
+        cloned.system = foundry.utils.mergeObject(cloned.system || {}, systemData, { inplace: false, overwrite: true });
+        cloned.system.skills = systemData.skills;
+        cloned.system.attributes.immunities = systemData.attributes.immunities;
+        cloned.system.attributes.resistances = systemData.attributes.resistances;
+        cloned.system.attributes.weaknesses = systemData.attributes.weaknesses;
+        cloned.system.attributes.speed = systemData.attributes.speed;
+        cloned.system.perception.senses = systemData.perception.senses;
+        cloned.system.traits = systemData.traits;
+
+        // Keep untouched gear, lore, spellcasting entries, and non-removed action items; replace melee strikes + append new abilities
+        const removedSet = new Set(m.removedExistingAbilityIds || []);
+        const preservedItems = (cloned.items || []).filter((it) => {
+          if (it.type === "melee") return false;
+          if (it.type === "action" && removedSet.has(it._id)) return false;
+          return true;
+        });
+        cloned.items = [
+          ...preservedItems,
+          ...strikeItems.map((s) => s.item),
+          ...newAbilityItems
+        ];
+        actorData = cloned;
+      }
+    }
+
+    if (!actorData) {
+      actorData = {
+        name,
+        type: "npc",
+        folder: this._targetFolderId || null,
+        system: systemData,
+        items: [
+          ...strikeItems.map((s) => s.item),
+          ...newAbilityItems
+        ]
+      };
+    }
 
     try {
       const created = await Actor.create(actorData, { renderSheet: false });
