@@ -23,7 +23,7 @@ export const RESOURCE_WIDGET_MACRO_ICON = "icons/svg/eye.svg";
 export const PLACE_PARTY_MACRO_NAME = "Place Party on Scene";
 export const PLACE_PARTY_MACRO_ICON = "icons/svg/target.svg";
 
-export const PLACE_SCENE_LINK_MACRO_NAME = "Place Scene Link Pin";
+export const PLACE_SCENE_LINK_MACRO_NAME = "Place Scene Link";
 export const PLACE_SCENE_LINK_MACRO_ICON = "icons/svg/direction.svg";
 
 export const CHARACTER_CHECKER_MACRO_NAME = "PF2e Character Checker";
@@ -558,7 +558,7 @@ export const DEFAULT_BANKS = [
   },
   {
     id: "bank-tavern",
-    name: "Around Town",
+    name: "Town",
     icon: "fa-solid fa-beer-mug-empty",
     slots: [
       {
@@ -723,6 +723,91 @@ export const DEFAULT_BANKS = [
         mode: "oneshot",
         volume: 0.25,
         fadeDuration: 0.0
+      }
+    ]
+  },
+  {
+    id: "bank-dungeon",
+    name: "Dungeon",
+    icon: "fa-solid fa-dungeon",
+    slots: [
+      {
+        id: "slot-d1",
+        name: "Dungeon Exploration",
+        type: "playlist-sound",
+        playlistId: "",
+        soundId: "",
+        src: "",
+        color: "shadow",
+        icon: "fa-solid fa-dungeon",
+        mode: "loop",
+        volume: 0.25,
+        fadeDuration: 1.5
+      },
+      {
+        id: "slot-d2",
+        name: "Creepy Catacombs",
+        type: "playlist-sound",
+        playlistId: "",
+        soundId: "",
+        src: "",
+        color: "arcane",
+        icon: "fa-solid fa-skull",
+        mode: "loop",
+        volume: 0.25,
+        fadeDuration: 1.5
+      },
+      {
+        id: "slot-d3",
+        name: "Cavern Echoes",
+        type: "playlist-sound",
+        playlistId: "",
+        soundId: "",
+        src: "",
+        color: "ocean",
+        icon: "fa-solid fa-water",
+        mode: "loop",
+        volume: 0.25,
+        fadeDuration: 1.5
+      },
+      {
+        id: "slot-d4",
+        name: "Ancient Ruins",
+        type: "playlist-sound",
+        playlistId: "",
+        soundId: "",
+        src: "",
+        color: "amber",
+        icon: "fa-solid fa-landmark",
+        mode: "loop",
+        volume: 0.25,
+        fadeDuration: 1.5
+      },
+      {
+        id: "slot-d5",
+        name: "Hidden Passage",
+        type: "playlist-sound",
+        playlistId: "",
+        soundId: "",
+        src: "",
+        color: "gold",
+        icon: "fa-solid fa-key",
+        mode: "loop",
+        volume: 0.25,
+        fadeDuration: 1.5
+      },
+      {
+        id: "slot-d6",
+        name: "Boss Antechamber",
+        type: "playlist-sound",
+        playlistId: "",
+        soundId: "",
+        src: "",
+        color: "crimson",
+        icon: "fa-solid fa-fire",
+        mode: "loop",
+        volume: 0.25,
+        fadeDuration: 1.5
       }
     ]
   }

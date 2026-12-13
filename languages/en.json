@@ -187,7 +187,7 @@
       "NoPlayerTrackers": "No shared trackers."
     },
     "SceneLinks": {
-      "TransitionDialogTitle": "Scene Transition",
+      "TransitionDialogTitle": "Scene Link",
       "ActionViewTitle": "View Scene (Private)",
       "ActionViewDesc": "Switch your canvas view to this scene privately without moving players.",
       "ActionActivateTitle": "Activate Scene (Global)",
@@ -201,24 +201,24 @@
       "ShortcutHint": "Hold <kbd>Shift</kbd> to quick-activate, <kbd>Ctrl</kbd> to quick-view, or <kbd>Alt</kbd> for Scene Config.",
       "TargetScene": "Target Scene",
       "FilterScenesPlaceholder": "Search scenes by name...",
-      "PinAppearance": "Pin Appearance & Label",
-      "PinLabel": "Pin Label on Map",
-      "PinIcon": "Pin Icon Preset",
+      "PinAppearance": "Link Appearance & Label",
+      "PinLabel": "Link Label",
+      "PinIcon": "Link Icon",
       "CustomIcon": "Custom Icon Path",
-      "PinSize": "Pin Size",
+      "PinSize": "Link Size",
       "DefaultAction": "Default Double-Click Action",
-      "ActionPrompt": "Show Transition Options Menu",
+      "ActionPrompt": "Show Scene Link Menu",
       "ActionDirectView": "Directly View Scene (Private)",
       "ActionDirectActivate": "Directly Activate Scene (Global)",
       "VisibleToPlayers": "Visible to Players",
-      "VisibleToPlayersHint": "When enabled, players can see this map pin on their screen.",
-      "PickerTitle": "Place Scene Link on Map",
-      "PlaceOnMapBtn": "Place Pin on Canvas",
+      "VisibleToPlayersHint": "Show this scene link to players.",
+      "PickerTitle": "Place Scene Link",
+      "PlaceOnMapBtn": "Place Scene Link",
       "Cancel": "Cancel",
       "SelectSceneWarn": "Please select a scene to link.",
       "PlacementBanner": "Click anywhere on the map to place link to \"{name}\"",
-      "PlacementCanceled": "Scene link pin placement canceled.",
-      "NotificationPlaced": "Placed map pin for \"{name}\". Double-click it to transition.",
+      "PlacementCanceled": "Scene link placement canceled.",
+      "NotificationPlaced": "Placed scene link for \"{name}\". Double-click to open.",
       "NotificationViewing": "Now viewing scene: {name} (GM Only)",
       "NotificationActivated": "Activated scene: {name}",
       "SceneNotFound": "Linked scene could not be found.",
@@ -226,7 +226,7 @@
       "ConfigLegend": "PF2e GM Utilities: Scene Link",
       "LinkToScene": "Link to Scene",
       "NoLinkedScene": "-- None (Normal Journal Pin) --",
-      "LinkHint": "If linked, double-clicking this map pin will open the Scene Transition menu to navigate or activate that scene."
+      "LinkHint": "Double-clicking opens the Scene Link menu for that scene."
     },
     "PerformanceMonitor": {
       "Title": "Performance Profiler"
@@ -338,8 +338,8 @@
         "Hint": "Place Party canvas formation tool and macro."
       },
       "EnableSceneLinks": {
-        "Name": "Enable Scene Links & Map Pins",
-        "Hint": "Draggable scene map pins and journal scene transition menus."
+        "Name": "Enable Scene Links",
+        "Hint": "Draggable scene links and map transition menus."
       },
       "EnableGmScreen": {
         "Name": "Enable PF2e GM Screen",
@@ -398,12 +398,12 @@
         "Hint": "Default action when clicking a scene link without modifier keys."
       },
       "SceneLinkDefaultIcon": {
-        "Name": "Default Map Pin Icon",
-        "Hint": "Default icon used when dragging a scene onto the map."
+        "Name": "Default Scene Link Icon",
+        "Hint": "Default icon used when placing a scene link on the map."
       },
       "SceneLinkSingleClick": {
-        "Name": "Single-Click Map Pin Transition",
-        "Hint": "Trigger scene map pins on single-click instead of double-click."
+        "Name": "Single-Click Scene Link",
+        "Hint": "Open scene links on single-click instead of double-click."
       },
       "EnablePerformanceMonitor": {
         "Name": "Enable Performance Profiler",

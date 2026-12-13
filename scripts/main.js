@@ -1255,7 +1255,7 @@ function injectSettingsSectionHeaders(html) {
         },
         {
           id: "pf2e-gm-hdr-scenelinks",
-          title: "Scene Links & Map Pins",
+          title: "Scene Links",
           keys: ["enableSceneLinks", "sceneLinkDefaultAction", "sceneLinkDefaultIcon", "sceneLinkSingleClick"]
         },
         {
@@ -1595,7 +1595,7 @@ const SCENE_CONTROL_TOOLS = {
   },
   placeSceneLink: {
     name: "pf2e-place-scene-link",
-    title: "Place Scene Pin",
+    title: "Place Scene Link",
     icon: "fa-solid fa-location-dot",
     visible: true,
     button: true,
@@ -2059,13 +2059,14 @@ async function syncMacros() {
     if (gate && !gate()) continue;
     const existing = game.macros.find(m =>
       m.flags?.[MODULE_ID]?.isModuleMacro
-        ? m.name === desired.name
+        ? (m.name === desired.name || m.command === desired.command)
         : (m.name === desired.name && m.folder?.id === folder.id)
     );
 
     if (existing) {
       const currentDefault = existing.ownership?.default;
       const needsUpdate =
+        existing.name !== desired.name ||
         existing.command !== desired.command ||
         existing.img !== desired.icon ||
         existing.folder?.id !== folder.id ||
@@ -2075,6 +2076,7 @@ async function syncMacros() {
       if (needsUpdate) {
         toUpdate.push({
           _id: existing.id,
+          name: desired.name,
           command: desired.command,
           img: desired.icon,
           folder: folder.id,
