@@ -132,10 +132,25 @@ import {
 import {
   QOL_COMPACT_HEADERS_SETTING,
   QOL_MOVE_TO_FOLDER_SETTING,
+  QOL_PROPERTY_RUNES_ITEM_SETTING,
+  QOL_PROPERTY_RUNES_ACTOR_SETTING,
+  QOL_WEAPON_BASE_DAMAGE_SETTING,
+  QOL_HIDE_SELL_ALL_SETTING,
+  QOL_HIGHLIGHT_LANGUAGES_SETTING,
   isCompactHeadersEnabled,
   isMoveToFolderEnabled,
+  isPropertyRunesItemSheetEnabled,
+  isPropertyRunesActorSheetEnabled,
+  isWeaponBaseDamageEnabled,
+  isHideSellAllTreasureEnabled,
+  isHighlightKnownLanguagesEnabled,
   setCompactSheetHeadersEnabled,
   setMoveToFolderEnabled,
+  setPropertyRunesItemSheetEnabled,
+  setPropertyRunesActorSheetEnabled,
+  setWeaponBaseDamageEnabled,
+  setHideSellAllTreasureEnabled,
+  setHighlightKnownLanguagesEnabled,
   registerQolInitHooks,
   initializeQolTweaks
 } from "./tools/qol-tweaks.js";
@@ -1141,6 +1156,66 @@ function registerSettings() {
     }
   });
 
+  game.settings.register(MODULE_ID, QOL_PROPERTY_RUNES_ITEM_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.QolPropertyRunesItemSheet.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.QolPropertyRunesItemSheet.Hint"),
+    scope: "client",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      setPropertyRunesItemSheetEnabled(Boolean(enabled));
+    }
+  });
+
+  game.settings.register(MODULE_ID, QOL_PROPERTY_RUNES_ACTOR_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.QolPropertyRunesActorSheet.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.QolPropertyRunesActorSheet.Hint"),
+    scope: "client",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      setPropertyRunesActorSheetEnabled(Boolean(enabled));
+    }
+  });
+
+  game.settings.register(MODULE_ID, QOL_WEAPON_BASE_DAMAGE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.QolWeaponBaseDamage.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.QolWeaponBaseDamage.Hint"),
+    scope: "client",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      setWeaponBaseDamageEnabled(Boolean(enabled));
+    }
+  });
+
+  game.settings.register(MODULE_ID, QOL_HIDE_SELL_ALL_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.QolHideSellAllTreasure.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.QolHideSellAllTreasure.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      setHideSellAllTreasureEnabled(Boolean(enabled));
+    }
+  });
+
+  game.settings.register(MODULE_ID, QOL_HIGHLIGHT_LANGUAGES_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.QolHighlightKnownLanguages.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.QolHighlightKnownLanguages.Hint"),
+    scope: "client",
+    config: isGM,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      setHighlightKnownLanguagesEnabled(Boolean(enabled));
+    }
+  });
+
   /* ======================================================================= */
   /* GROUP 4: MACROS & GENERAL                                               */
   /* ======================================================================= */
@@ -1295,7 +1370,15 @@ function injectSettingsSectionHeaders(html) {
     {
       id: "pf2e-gm-grp-qol",
       title: "QoL Improvements",
-      keys: [QOL_COMPACT_HEADERS_SETTING, QOL_MOVE_TO_FOLDER_SETTING]
+      keys: [
+        QOL_COMPACT_HEADERS_SETTING,
+        QOL_MOVE_TO_FOLDER_SETTING,
+        QOL_PROPERTY_RUNES_ITEM_SETTING,
+        QOL_PROPERTY_RUNES_ACTOR_SETTING,
+        QOL_WEAPON_BASE_DAMAGE_SETTING,
+        QOL_HIDE_SELL_ALL_SETTING,
+        QOL_HIGHLIGHT_LANGUAGES_SETTING
+      ]
     },
     {
       id: "pf2e-gm-grp-macros",
@@ -2155,7 +2238,7 @@ Hooks.once("ready", async () => {
     document.body.classList.toggle("is-player", !game.user?.isGM);
   }
   // Ensure GM-only client settings are strictly hidden from non-GM players in Configure Settings
-  for (const key of ["soundPadOpacity", "sceneSwitcherOpacity", "resourceTrackerOpacity", "sceneLinkSingleClick"]) {
+  for (const key of ["soundPadOpacity", "sceneSwitcherOpacity", "resourceTrackerOpacity", "sceneLinkSingleClick", QOL_HIGHLIGHT_LANGUAGES_SETTING]) {
     const reg = game.settings?.settings?.get?.(`${MODULE_ID}.${key}`);
     if (reg) reg.config = Boolean(game.user?.isGM);
   }
@@ -2289,8 +2372,18 @@ Hooks.once("ready", async () => {
   game.pf2eAwesomeGmUtilities.qol = {
     isCompactHeadersEnabled: () => isCompactHeadersEnabled(),
     isMoveToFolderEnabled: () => isMoveToFolderEnabled(),
+    isPropertyRunesItemSheetEnabled: () => isPropertyRunesItemSheetEnabled(),
+    isPropertyRunesActorSheetEnabled: () => isPropertyRunesActorSheetEnabled(),
+    isWeaponBaseDamageEnabled: () => isWeaponBaseDamageEnabled(),
+    isHideSellAllTreasureEnabled: () => isHideSellAllTreasureEnabled(),
+    isHighlightKnownLanguagesEnabled: () => isHighlightKnownLanguagesEnabled(),
     setCompactSheetHeadersEnabled: (enabled) => setCompactSheetHeadersEnabled(enabled),
-    setMoveToFolderEnabled: (enabled) => setMoveToFolderEnabled(enabled)
+    setMoveToFolderEnabled: (enabled) => setMoveToFolderEnabled(enabled),
+    setPropertyRunesItemSheetEnabled: (enabled) => setPropertyRunesItemSheetEnabled(enabled),
+    setPropertyRunesActorSheetEnabled: (enabled) => setPropertyRunesActorSheetEnabled(enabled),
+    setWeaponBaseDamageEnabled: (enabled) => setWeaponBaseDamageEnabled(enabled),
+    setHideSellAllTreasureEnabled: (enabled) => setHideSellAllTreasureEnabled(enabled),
+    setHighlightKnownLanguagesEnabled: (enabled) => setHighlightKnownLanguagesEnabled(enabled)
   };
 
   // Performance Checker & Module Profiler API + Quick-Reference GM Screen API (Strictly GM-Only)

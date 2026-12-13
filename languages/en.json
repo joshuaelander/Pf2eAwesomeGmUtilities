@@ -516,6 +516,26 @@
       "QolQuickMoveToFolder": {
         "Name": "Right-Click Move to Folder & Bulk Move",
         "Hint": "Adds right-click 'Move to Folder...' and folder 'Bulk Move Here...' options (GM-only)."
+      },
+      "QolPropertyRunesItemSheet": {
+        "Name": "Item Property Runes (Item Sheet)",
+        "Hint": "Show attached Property Rune names and descriptions on Weapon and Armor item sheets."
+      },
+      "QolPropertyRunesActorSheet": {
+        "Name": "Item Property Runes (Actor Sheet)",
+        "Hint": "Show attached Property Rune names and descriptions in expanded Actor sheet item summaries."
+      },
+      "QolWeaponBaseDamage": {
+        "Name": "Weapon Base Damage",
+        "Hint": "Display base weapon damage (including Striking runes) below the price on Weapon sheets."
+      },
+      "QolHideSellAllTreasure": {
+        "Name": "Hide 'Sell All Treasure' Button",
+        "Hint": "Hide the 'Sell All Treasure' button on inventory sheets to prevent accidentally selling key items."
+      },
+      "QolHighlightKnownLanguages": {
+        "Name": "Highlight Party-Known Creature Languages",
+        "Hint": "Highlight NPC sheet languages known by active party members with a tooltip (GM-only)."
       }
     }
   }
