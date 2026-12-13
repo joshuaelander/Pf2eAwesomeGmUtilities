@@ -71,11 +71,13 @@ function annotateHeaderButtons(rootEl) {
     : rootEl.querySelector(":scope > .window-header, .window-header");
   if (!header) return;
 
-  // Target AppV1 header links and AppV2 direct top-bar controls (never dropdown menu items)
+  // Target AppV1 header links and non-native AppV2 direct top-bar controls (never dropdown items or native `.icon` controls)
   const buttons = header.querySelectorAll("a.header-button, :scope > button.header-control");
   for (const btn of buttons) {
     if (btn.closest(".controls-dropdown")) continue;
-    const hasIcon = Boolean(btn.querySelector("i, svg, img"));
+    if (btn.classList.contains("icon")) continue;
+    const hasIcon = Boolean(btn.querySelector("i, svg, img"))
+      || Array.from(btn.classList).some((c) => c.startsWith("fa-"));
     if (!hasIcon) {
       btn.classList.add("pf2e-gm-keep-label");
       continue;

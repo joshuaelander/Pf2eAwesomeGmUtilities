@@ -7,9 +7,11 @@
 /* 1. Icon-Only Sheet Header Buttons (Active only when enabled in settings)  */
 /* ------------------------------------------------------------------------- */
 
+/* Note: Exclude native Foundry v14 AppV2 `.icon` controls (⋮, Copy UUID, ×),
+   which are already icon-only and render their glyph via ::before on the button itself. */
 body.pf2e-gm-compact-headers .window-app.sheet .window-header a.header-button:not(.pf2e-gm-keep-label),
-body.pf2e-gm-compact-headers .application.sheet .window-header > a.header-button:not(.pf2e-gm-keep-label),
-body.pf2e-gm-compact-headers .application.sheet .window-header > button.header-control:not(.pf2e-gm-keep-label) {
+body.pf2e-gm-compact-headers .application.sheet .window-header > a.header-button:not(.icon):not(.pf2e-gm-keep-label),
+body.pf2e-gm-compact-headers .application.sheet .window-header > button.header-control:not(.icon):not(.pf2e-gm-keep-label) {
   font-size: 0 !important;
   line-height: 1 !important;
   gap: 0 !important;
@@ -23,24 +25,25 @@ body.pf2e-gm-compact-headers .application.sheet .window-header > button.header-c
 }
 
 body.pf2e-gm-compact-headers .window-app.sheet .window-header a.header-button:not(.pf2e-gm-keep-label) > span,
-body.pf2e-gm-compact-headers .application.sheet .window-header > a.header-button:not(.pf2e-gm-keep-label) > span,
-body.pf2e-gm-compact-headers .application.sheet .window-header > button.header-control:not(.pf2e-gm-keep-label) > span {
+body.pf2e-gm-compact-headers .application.sheet .window-header > a.header-button:not(.icon):not(.pf2e-gm-keep-label) > span,
+body.pf2e-gm-compact-headers .application.sheet .window-header > button.header-control:not(.icon):not(.pf2e-gm-keep-label) > span {
   display: none !important;
 }
 
 body.pf2e-gm-compact-headers .window-app.sheet .window-header a.header-button:not(.pf2e-gm-keep-label) > i,
 body.pf2e-gm-compact-headers .window-app.sheet .window-header a.header-button:not(.pf2e-gm-keep-label) > svg,
-body.pf2e-gm-compact-headers .application.sheet .window-header > a.header-button:not(.pf2e-gm-keep-label) > i,
-body.pf2e-gm-compact-headers .application.sheet .window-header > a.header-button:not(.pf2e-gm-keep-label) > svg,
-body.pf2e-gm-compact-headers .application.sheet .window-header > button.header-control:not(.pf2e-gm-keep-label) > i,
-body.pf2e-gm-compact-headers .application.sheet .window-header > button.header-control:not(.pf2e-gm-keep-label) > svg {
+body.pf2e-gm-compact-headers .application.sheet .window-header > a.header-button:not(.icon):not(.pf2e-gm-keep-label) > i,
+body.pf2e-gm-compact-headers .application.sheet .window-header > a.header-button:not(.icon):not(.pf2e-gm-keep-label) > svg,
+body.pf2e-gm-compact-headers .application.sheet .window-header > button.header-control:not(.icon):not(.pf2e-gm-keep-label) > i,
+body.pf2e-gm-compact-headers .application.sheet .window-header > button.header-control:not(.icon):not(.pf2e-gm-keep-label) > svg,
+body.pf2e-gm-compact-headers .application.sheet .window-header > button.header-control:not(.icon):not(.pf2e-gm-keep-label)::before {
   font-size: 0.875rem !important;
   margin: 0 !important;
 }
 
 body.pf2e-gm-compact-headers .window-app.sheet .window-header a.header-button:not(.pf2e-gm-keep-label) > img,
-body.pf2e-gm-compact-headers .application.sheet .window-header > a.header-button:not(.pf2e-gm-keep-label) > img,
-body.pf2e-gm-compact-headers .application.sheet .window-header > button.header-control:not(.pf2e-gm-keep-label) > img {
+body.pf2e-gm-compact-headers .application.sheet .window-header > a.header-button:not(.icon):not(.pf2e-gm-keep-label) > img,
+body.pf2e-gm-compact-headers .application.sheet .window-header > button.header-control:not(.icon):not(.pf2e-gm-keep-label) > img {
   width: 14px !important;
   height: 14px !important;
   margin: 0 !important;
