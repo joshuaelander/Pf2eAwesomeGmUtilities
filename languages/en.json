@@ -1,9 +1,9 @@
 {
   "PF2E_AWESOME_GM": {
     "SoundPad": {
-      "Title": "Music & SFX Sound Pad",
-      "Panic": "Panic: Stop All",
-      "ToggleCompact": "Toggle Compact / Live Mode"
+      "Title": "Sound Pad",
+      "Panic": "Stop All",
+      "ToggleCompact": "Compact Mode"
     },
     "SceneSwitcher": {
       "Title": "Scene Switcher",
@@ -58,95 +58,95 @@
     },
     "PartyPlacement": {
       "Button": "Place Party",
-      "Tooltip": "Click on the scene to muster all party tokens clustered together",
-      "Banner": "Click anywhere on the map to place the party ({count} PCs)",
+      "Tooltip": "Click map to place party tokens",
+      "Banner": "Click map to place party ({count} PCs)",
       "BannerHint": "(Right-click or ESC to cancel)",
       "Success": "Placed party ({count} members): {names}",
       "Canceled": "Party placement canceled.",
-      "NoActors": "No party members found to place. Ensure you have PCs in your Party actor or player-owned characters.",
-      "NoScene": "No active scene canvas to place tokens on."
+      "NoActors": "No party characters found.",
+      "NoScene": "No active scene."
     },
     "ResourceTracker": {
-      "Title": "Resource & Subsystem Tracker",
+      "Title": "Resource Tracker",
       "AddTracker": "Add Tracker",
-      "SearchPlaceholder": "Search resources, clocks...",
-      "NoTrackers": "No Trackers Created Yet",
-      "NoTrackersHint": "Click 'Add Tracker' or select a preset from the ribbon to begin tracking party supplies, clocks, or diseases.",
+      "SearchPlaceholder": "Search trackers...",
+      "NoTrackers": "No Trackers",
+      "NoTrackersHint": "Add a tracker or pick a preset above.",
       "Tabs": {
         "All": "All",
         "Party": "Party",
         "Subsystems": "Subsystems",
         "Characters": "Characters"
       },
-      "DeleteConfirm": "Are you sure you want to delete this tracker?",
-      "PostToChatTooltip": "Send a formatted summary card of this tracker to game chat",
-      "EditTracker": "Configure Tracker",
-      "ResetTracker": "Reset to Default",
-      "DeleteTracker": "Delete Tracker",
+      "DeleteConfirm": "Delete this tracker?",
+      "PostToChatTooltip": "Post to chat",
+      "EditTracker": "Edit",
+      "ResetTracker": "Reset",
+      "DeleteTracker": "Delete",
       "MoveUp": "Move Up",
       "MoveDown": "Move Down",
       "LinkedTo": "Linked to",
-      "CountDown": "Countdown Timer",
+      "CountDown": "Countdown",
       "Notifications": {
         "Saved": "Saved tracker: {name}",
         "Deleted": "Deleted tracker: {name}",
-        "PostedToChat": "Posted {name} status card to chat."
+        "PostedToChat": "Posted {name} to chat."
       },
       "Config": {
-        "CreateTitle": "Create Resource Tracker",
-        "EditTitle": "Configure Resource Tracker",
-        "PresetLabel": "Quick Preset (Auto-fill)",
-        "SelectPresetPlaceholder": "-- Choose a Preset Template --",
-        "Name": "Tracker Name",
-        "NamePlaceholder": "e.g., Food Supplies, Alert Level, Goblin Pox",
+        "CreateTitle": "New Tracker",
+        "EditTitle": "Edit Tracker",
+        "PresetLabel": "Start from Preset",
+        "SelectPresetPlaceholder": "Choose preset...",
+        "Name": "Name",
+        "NamePlaceholder": "e.g. Rations, Alert Clock",
         "Category": "Category",
-        "CategoryParty": "Party / Campaign Resource",
-        "CategorySubsystem": "Subsystem (VP / Clock / Heist)",
-        "CategoryActor": "Player Character (Disease / Sanity / Curse)",
-        "Type": "Tracker Type",
-        "TypeCounter": "Numeric Counter (Simple +/- buttons)",
-        "TypeProgress": "Progress Bar (Percentage / Milestone)",
-        "TypeClock": "Segmented Clock (Subsystem / Doom Clock)",
-        "TypeStage": "Affliction Stages (Disease / Poison / Curse)",
-        "TypeReputation": "Reputation Subsystem (-50 to +50)",
-        "TypeAttitude": "NPC Social Attitude (Hostile to Helpful)",
-        "TypeXp": "PF2e Experience Points (XP)",
-        "LinkedActor": "Linked Player Character",
-        "NoneParty": "[ None - Global / Party ]",
-        "CurrentValue": "Current Value",
-        "MinValue": "Minimum Value",
-        "MaxValue": "Maximum Value / Target",
-        "ClockSegments": "Clock Segments / Slices",
-        "StartingFilled": "Starting Filled Segments",
+        "CategoryParty": "Party",
+        "CategorySubsystem": "Subsystem",
+        "CategoryActor": "Character",
+        "Type": "Type",
+        "TypeCounter": "Counter",
+        "TypeProgress": "Progress Bar",
+        "TypeClock": "Clock",
+        "TypeStage": "Affliction Stages",
+        "TypeReputation": "Reputation (-50 to +50)",
+        "TypeAttitude": "NPC Attitude",
+        "TypeXp": "Experience Points (XP)",
+        "LinkedActor": "Linked Character",
+        "NoneParty": "None (Party)",
+        "CurrentValue": "Current",
+        "MinValue": "Min",
+        "MaxValue": "Max",
+        "ClockSegments": "Segments",
+        "StartingFilled": "Filled",
         "XpCurrent": "Current XP",
-        "XpTarget": "XP Needed to Level Up",
-        "XpQuickTargets": "PF2e Speed",
-        "XpInfo": "Includes quick Paizo XP buttons (+10, +30, +40, +80, +100, +120, +160 XP) and overflow-safe Level Up.",
-        "Direction": "Count Direction",
-        "DirectionUp": "Count Up (0 -> Target, e.g. Victory Points, Alert)",
-        "DirectionDown": "Count Down (Target -> 0, e.g. Rations, Doom Timer)",
-        "IconOrImage": "Icon or Image Path",
-        "IconHint": "FontAwesome class (e.g. fa-solid fa-droplet) or Foundry image file path",
+        "XpTarget": "Target XP",
+        "XpQuickTargets": "Speed",
+        "XpInfo": "Includes quick PF2e XP buttons and overflow-safe Level Up.",
+        "Direction": "Direction",
+        "DirectionUp": "Count Up (0 \u2192 Max)",
+        "DirectionDown": "Count Down (Max \u2192 0)",
+        "IconOrImage": "Icon",
+        "IconHint": "FontAwesome class or image path",
         "Browse": "Browse",
         "QuickIcons": "Quick Icons",
-        "ColorTheme": "Color Theme",
-        "Notes": "Notes / Rules / Failure Conditions",
-        "NotesPlaceholder": "Additional notes, cure DC, or rules triggered on completion...",
+        "ColorTheme": "Color",
+        "Notes": "Notes",
+        "NotesPlaceholder": "Optional notes, DCs, or triggers...",
         "AddStage": "Add Stage",
-        "QuickPasteLabel": "Paste Monster Ability / Affliction Text",
-        "QuickPastePlaceholder": "Paste text from monster stat blocks, chat, or PDF (e.g. Ghast Fever; Saving Throw DC 16 Fortitude; Stage 1 carrier... Stage 2 3d8 void...)",
-        "ParseTextBtn": "Parse & Auto-Fill",
-        "PinToWidget": "Pin to Floating HUD Widget",
-        "PinToWidgetHint": "Displays this tracker in a floating overlay on screen for instant access.",
+        "QuickPasteLabel": "Paste Affliction Text",
+        "QuickPastePlaceholder": "Paste stat block text with Stage 1, Stage 2...",
+        "ParseTextBtn": "Parse",
+        "PinToWidget": "Pin to HUD",
+        "PinToWidgetHint": "Show in the floating Trackers HUD.",
         "VisibleToPlayers": "Visible to Players",
-        "VisibleToPlayersHint": "When pinned to HUD, allows connected players to see this tracker live on their screen.",
-        "Save": "Save Tracker",
+        "VisibleToPlayersHint": "Show to players on the HUD.",
+        "Save": "Save",
         "Cancel": "Cancel",
-        "Delete": "Delete Tracker"
+        "Delete": "Delete"
       },
-      "PinWidget": "Pin to Floating HUD",
-      "UnpinWidget": "Unpin from Floating HUD",
-      "ShowToPlayers": "Make Visible to Players",
+      "PinWidget": "Pin to HUD",
+      "UnpinWidget": "Unpin from HUD",
+      "ShowToPlayers": "Show to Players",
       "HideFromPlayers": "Hide from Players",
       "PinnedBadge": "HUD",
       "SharedBadge": "Shared",
@@ -163,28 +163,28 @@
         "Helpful": "Helpful",
         "Default": "Default",
         "Hint": "Shift attitude using Diplomacy (Make an Impression) or Intimidation (Coerce).",
-        "MakeWorse": "Make attitude worse (e.g. failed diplomacy, insult, coerce failure)",
-        "MakeBetter": "Make attitude better (e.g. successful Make an Impression)",
+        "MakeWorse": "Worsen attitude",
+        "MakeBetter": "Improve attitude",
         "Worse": "Worse",
         "Better": "Better"
       },
       "Xp": {
-        "LevelUpReady": "Level Up Ready!",
+        "LevelUpReady": "Level Up",
         "LevelUpBtn": "Level Up (-{max} XP)",
-        "LevelUpTooltip": "Subtract {max} XP and carry over any excess XP into the next level"
+        "LevelUpTooltip": "Level up (-{max} XP, keeps excess)"
       }
     },
     "ResourceWidget": {
       "Title": "Trackers HUD",
-      "Collapse": "Collapse HUD",
-      "Expand": "Expand HUD",
-      "CollapseHint": "Double-click to collapse HUD (or drag to move)",
-      "ExpandHint": "Double-click to expand HUD (or drag to move)",
+      "Collapse": "Collapse",
+      "Expand": "Expand",
+      "CollapseHint": "Drag to move \u00b7 Double-click to collapse",
+      "ExpandHint": "Drag to move \u00b7 Double-click to expand",
       "Close": "Hide HUD",
-      "ResetPosition": "Reset HUD Position (Under Left Menu)",
-      "OpenManagerTooltip": "Open Full Resource Tracker",
-      "NoPinned": "No trackers currently pinned to HUD.",
-      "NoPlayerTrackers": "No trackers currently shared by the GM."
+      "ResetPosition": "Reset Position",
+      "OpenManagerTooltip": "Open Resource Tracker",
+      "NoPinned": "No pinned trackers.",
+      "NoPlayerTrackers": "No shared trackers."
     },
     "SceneLinks": {
       "TransitionDialogTitle": "Scene Transition",
@@ -238,28 +238,28 @@
       "Title": "PF2e Level Planner"
     },
     "GmScreen": {
-      "Title": "PF2e Quick-Reference GM Screen"
+      "Title": "PF2e GM Screen"
     },
     "FileBrowser": {
       "Title": "Quick File Browser"
     },
     "StickyNotes": {
       "Title": "GM Sticky Notes",
-      "HeaderDragHint": "Drag anywhere on bar to move · Double-click to collapse",
-      "ColorTooltip": "Cycle sticky note accent color",
+      "HeaderDragHint": "Drag to move \u00b7 Double-click to collapse",
+      "ColorTooltip": "Change color",
       "TitlePlaceholder": "Note title...",
       "Saved": "Saved",
-      "NotesMenu": "Open Sticky Notes & Session Journal",
-      "Collapse": "Collapse Sticky Note",
-      "Expand": "Expand Sticky Note",
-      "CloseNote": "Close / Discard Sticky Note",
-      "BodyPlaceholder": "Quick GM notes... Drop Actors, Items, Scenes, or Journals here for @UUID links.",
-      "DropHint": "Drop to insert @UUID link",
+      "NotesMenu": "All notes",
+      "Collapse": "Collapse",
+      "Expand": "Expand",
+      "CloseNote": "Close note",
+      "BodyPlaceholder": "Write a note... (drop docs to link)",
+      "DropHint": "Drop to link",
       "Stamp": "Stamp",
-      "StampTooltip": "Insert timestamp (or active Combat Round & Turn) at cursor",
-      "OpacityTooltip": "Adjust sticky note opacity",
+      "StampTooltip": "Insert time / combat round",
+      "OpacityTooltip": "Opacity",
       "ToJournal": "Journal",
-      "ArchiveTooltip": "Send note to Journal by date & remove sticky note (Shift+Click for instant send)",
+      "ArchiveTooltip": "Send to Journal (Shift+Click: instant)",
       "ResizeHint": "Drag to resize"
     },
     "CombatDock": {
@@ -273,31 +273,31 @@
       "PrevRound": "Previous Round",
       "EndTurn": "End Turn",
       "EndCombat": "End Combat",
-      "RollNPCs": "Roll Initiative for NPCs",
-      "RollAll": "Roll Initiative for All Combatants",
+      "RollNPCs": "Roll NPC Initiatives",
+      "RollAll": "Roll All Initiatives",
       "RollInit": "Roll Initiative",
       "ToggleHidden": "Toggle Hidden",
       "ToggleDefeated": "Toggle Defeated",
-      "ToggleTarget": "Target / Untarget Token (Shift+Click to keep other targets)",
-      "HiddenCombatant": "Hidden from Players",
-      "Collapse": "Collapse Combat Tracker",
-      "Expand": "Expand Combat Tracker",
+      "ToggleTarget": "Target (Shift+Click: multi-target)",
+      "HiddenCombatant": "Hidden",
+      "Collapse": "Collapse",
+      "Expand": "Expand",
       "ScrollLeft": "Scroll Earlier",
       "ScrollRight": "Scroll Upcoming",
-      "NoCombatants": "No combatants in encounter",
+      "NoCombatants": "No combatants",
       "NoActiveTurn": "No active turn",
-      "CombatNotStarted": "Combat not started",
+      "CombatNotStarted": "Not started",
       "ActiveTurnBadge": "Turn",
       "TargetBadge": "Target",
-      "DelayTooltip": "Delay current turn until later in the round",
-      "DelayingLabel": "Delaying Turn",
+      "DelayTooltip": "Delay turn",
+      "DelayingLabel": "Delayed",
       "DelayedTrayLabel": "Delayed:",
       "RejoinNow": "Rejoin",
       "RejoinNext": "Rejoin Next",
-      "RejoinNowTooltipGM": "Rejoin combat right after the current combatant finishes their turn",
-      "RejoinNowTooltipPlayer": "Request to rejoin right after the current combatant finishes their turn",
-      "RejoinAfterTooltip": "Choose which combatant to rejoin after",
-      "CancelDelayTooltip": "Cancel Delay status without changing initiative"
+      "RejoinNowTooltipGM": "Rejoin after current turn",
+      "RejoinNowTooltipPlayer": "Request rejoin after current turn",
+      "RejoinAfterTooltip": "Rejoin after...",
+      "CancelDelayTooltip": "Cancel Delay"
     },
     "QuickShapes": {
       "Title": "Quick Shapes",
@@ -306,7 +306,7 @@
       "ClearAll": "Clear All"
     },
     "PlayersGuide": {
-      "Title": "AP Player's Guide Generator"
+      "Title": "Player's Guide Generator"
     },
     "RuleBuilder": {
       "Title": "Custom Item & Rule Builder"
@@ -323,199 +323,199 @@
     "Settings": {
       "EnableSoundPad": {
         "Name": "Enable Sound Pad",
-        "Hint": "Enables the GM Sound Pad window, Playlists sidebar button, Shift+M shortcut, and Sound Pad macros. Turn OFF to hide them completely."
+        "Hint": "GM Sound Pad window, Playlists button, and Shift+M shortcut."
       },
       "EnableSceneSwitcher": {
         "Name": "Enable Scene Switcher",
-        "Hint": "Enables the GM Scene Switcher window, Scenes sidebar button, Shift+S shortcut, and scene history tracking. Turn OFF to hide them completely."
+        "Hint": "GM Scene Switcher window, Scenes button, and Shift+S shortcut."
       },
       "EnableResourceTracker": {
         "Name": "Enable Resource Tracker & Trackers HUD",
-        "Hint": "Enables the Resource Tracker manager and floating Trackers HUD for GM and players (Shift+R / Shift+H). Turn OFF to hide both tools and their buttons."
+        "Hint": "Resource Tracker and floating Trackers HUD (Shift+R / Shift+H)."
       },
       "EnablePlaceParty": {
         "Name": "Enable Place Party",
-        "Hint": "Enables the Place Party canvas formation tool in Session GM Utilities and its macro. Turn OFF to hide it."
+        "Hint": "Place Party canvas formation tool and macro."
       },
       "EnableSceneLinks": {
         "Name": "Enable Scene Links & Map Pins",
-        "Hint": "Enables dragging scenes onto maps as clickable transition pins, the Place Scene Pin tool, and journal scene link menus. Turn OFF to disable all Scene Link hooks and buttons."
+        "Hint": "Draggable scene map pins and journal scene transition menus."
       },
       "EnableGmScreen": {
         "Name": "Enable PF2e GM Screen",
-        "Hint": "Enables the quick-reference PF2e GM Screen (Shift+G), toolbar button, and macro. Turn OFF to hide them."
+        "Hint": "Quick-reference PF2e GM Screen (Shift+G)."
       },
       "EnableJournalEditor": {
         "Name": "Enable AP Journal Editor",
-        "Hint": "Enables the AP Journal Editor toolbar button and the feather templates icon in Foundry's journal editor. Turn OFF to hide both."
+        "Hint": "AP Journal Editor tool and journal toolbar template button."
       },
       "EnableFileBrowser": {
         "Name": "Enable Quick File Browser",
-        "Hint": "Enables the GM Quick File Browser & Batch Uploader (Shift+F), toolbar button, and macro. Turn OFF to hide them."
+        "Hint": "GM Quick File Browser & batch uploader (Shift+F)."
       },
       "EnableStickyNotes": {
         "Name": "Enable GM Sticky Note",
-        "Hint": "Enables floating GM Sticky Notes (Shift+N), toolbar button, and macro. Turn OFF to hide all sticky notes and buttons."
+        "Hint": "Floating GM Sticky Notes (Shift+N)."
       },
       "EnableCharacterChecker": {
         "Name": "Enable PF2e Character Checker",
-        "Hint": "Enables the PF2e Character Checker dashboard, inline character sheet build guides, and macro. Turn OFF to hide them completely (PF2e Level Planner can still be enabled separately)."
+        "Hint": "Character completeness dashboard and sheet build guides."
       },
       "AutoStopOtherMusic": {
         "Name": "Auto-Stop Other Music Tracks",
-        "Hint": "When triggering a music track (loop/toggle), automatically fade out other currently playing music tracks on the sound pad."
+        "Hint": "Fade out other playing music tracks when starting a new music track."
       },
       "DefaultFadeDuration": {
         "Name": "Default Fade Duration",
-        "Hint": "Default duration in seconds for smooth crossfading between music tracks."
+        "Hint": "Default crossfade length in seconds between music tracks."
       },
       "SoundPadDefaultVolume": {
         "Name": "Sound Pad Default Volume",
-        "Hint": "Default volume percentage (5-100%) applied to sound slots when dragged onto the sound pad or created without custom volume."
+        "Hint": "Default volume (%) for newly mapped sound slots."
       },
       "SoundPadUseTrackVolume": {
         "Name": "Use Existing Track Volume on Drop",
-        "Hint": "When dragging a playlist sound onto the sound pad, use the track's existing volume from Foundry VTT instead of the default volume."
+        "Hint": "Keep the playlist sound's existing volume when dropped onto a slot."
       },
       "SoundPadOpacity": {
         "Name": "Sound Pad Opacity",
-        "Hint": "Set window opacity percentage so you can see the game canvas underneath."
+        "Hint": "Window opacity percentage for Sound Pad."
       },
       "SceneSwitcherOpacity": {
         "Name": "Scene Switcher Opacity",
-        "Hint": "Set window opacity percentage for the Scene Switcher so you can see the game canvas underneath."
+        "Hint": "Window opacity percentage for Scene Switcher."
       },
       "ResourceTrackerOpacity": {
         "Name": "Resource Tracker Opacity",
-        "Hint": "Set window opacity percentage for the Resource Tracker."
+        "Hint": "Window opacity percentage for Resource Tracker."
       },
       "SoundPadHotbarMacro": {
         "Name": "Auto-Sync GM Utilities Macros",
-        "Hint": "Automatically creates handy macros in the Macro Directory for GM Utilities (Sound Pad, Scene Switcher, Resource Tracker, GM Screen, Character Checker, Sticky Notes, File Browser, and enabled optional tools)."
+        "Hint": "Auto-create macros in the Macro Directory for enabled GM Utilities."
       },
       "SceneLinkDefaultAction": {
         "Name": "Scene Link Default Action",
-        "Hint": "Choose what happens when clicking or double-clicking scene links in journals or on the map without holding modifier keys."
+        "Hint": "Default action when clicking a scene link without modifier keys."
       },
       "SceneLinkDefaultIcon": {
         "Name": "Default Map Pin Icon",
-        "Hint": "Default icon path used when dragging a scene onto the map to create a pin."
+        "Hint": "Default icon used when dragging a scene onto the map."
       },
       "SceneLinkSingleClick": {
         "Name": "Single-Click Map Pin Transition",
-        "Hint": "When enabled, single-clicking a scene map pin transitions immediately rather than requiring a double-click."
+        "Hint": "Trigger scene map pins on single-click instead of double-click."
       },
       "EnablePerformanceMonitor": {
         "Name": "Enable Performance Profiler",
-        "Hint": "GM-only diagnostic tool. Enables Performance Profiler in Planning GM Utilities (Shift+P) to monitor FPS, memory, stutters, module errors, hook timings, and PF2e world bloat. Turn OFF for zero telemetry overhead (never runs on player clients)."
+        "Hint": "GM-only FPS, memory, hook, error, and world profiler (Shift+P)."
       },
       "PerfSpikeThresholdMs": {
         "Name": "Stutter / Frame Spike Threshold (ms)",
-        "Hint": "Minimum main-thread freeze or frame spike duration in milliseconds before Performance Profiler logs it as a stutter (default: 100 ms). Higher values reduce noise and overhead."
+        "Hint": "Minimum freeze duration (ms) logged as a stutter (default: 100)."
       },
       "ShowCharacterSheetGuides": {
         "Name": "Show Character Sheet Completeness Guides",
-        "Hint": "Displays compact PF2e build completeness guides on Character Sheets (Skills & Skill Increases counts, expected Spellcasting slots & 1-click entry creator, and empty Feat slots) for GMs and character owners. Works with Dual Class and Free Archetype."
+        "Hint": "Show compact build checklists on Character Sheets (Skills, Spells, Feats)."
       },
       "AllowPlayerAutoSpellcasting": {
         "Name": "Allow Players to Auto-Add & Sync Spellcasting Entries",
-        "Hint": "Allows players who own a character sheet to click 'Add Entry' and 'Sync Slots' on their Spellcasting tab and in PF2e Character Checker. When disabled, only the GM sees the auto-create buttons."
+        "Hint": "Let players use auto-create and slot-sync spellcasting buttons."
       },
       "EnableBrowserQuickAdd": {
         "Name": "Compendium Browser: Quick-Add Button",
-        "Hint": "Adds a lightweight '+ Add' button and target character bar to PF2e Compendium Browser tabs (Feats, Spells, and Equipment without native Take/Buy buttons) for GMs and Players so items can be added without dragging. Zero overhead when disabled or when the browser is closed."
+        "Hint": "Adds an 'Add' button and target picker to the PF2e Compendium Browser (Feats, Spells, and Equipment)."
       },
       "BrowserQuickAddCloseFeats": {
         "Name": "Compendium Browser: Auto-Close After Adding Feats",
-        "Hint": "Automatically closes the PF2e Compendium Browser right after clicking '+ Add' on a Feat (default ON)."
+        "Hint": "Close the Compendium Browser after clicking Add on a Feat (default ON)."
       },
       "BrowserQuickAddCloseOther": {
         "Name": "Compendium Browser: Auto-Close After Adding Spells & Equipment",
-        "Hint": "Automatically closes the PF2e Compendium Browser right after clicking '+ Add' on a Spell or Equipment item (default OFF so you can add multiple spells or items in a row)."
+        "Hint": "Close the Compendium Browser after clicking Add on a Spell or Equipment item (default OFF)."
       },
       "EnableLevelPlanner": {
         "Name": "Enable PF2e Level Planner",
-        "Hint": "Enables the lightweight PF2e Level Planner and 1-click Guided Level-Up Assistant for GMs and players (on Character Sheets, PF2e Character Checker, and the Utilities menu). Reads schedules directly from live PF2e class items and integrates with PF2e's native Compendium Browser. Turn OFF for zero sheet or menu overhead."
+        "Hint": "Levels 1-20 build planner and guided level-up tool for GMs and players."
       },
       "StickyNotesKeepAfterArchive": {
         "Name": "Keep Sticky Notes Open After Sending to Journal",
-        "Hint": "By default, sending a GM Sticky Note to a Journal archives it and immediately removes the sticky note from your screen. Enable this to keep the sticky note open after sending."
+        "Hint": "Keep sticky notes open after sending them to a journal."
       },
       "EnableCombatDock": {
         "Name": "Enable Combat Tracker",
-        "Hint": "Displays a lightweight top-center PF2e combat portrait carousel during active encounters with pinned Prev/Next controls that never clip off-screen, token-accurate player HP/name visibility, and zero overhead when disabled or outside combat."
+        "Hint": "Top-center combat portrait carousel during active encounters."
       },
       "CombatDockNearDeathTint": {
         "Name": "Combat Tracker: Near-Death Crimson Tint",
-        "Hint": "Adds a subtle red vignette to living combatants at 25% HP or below (without exposing numeric HP values to players). Defeated combatants are always greyed out."
+        "Hint": "Tint living combatants red at 25% HP or below."
       },
       "CombatDockActiveScale": {
         "Name": "Combat Tracker: Active Turn Highlight Size",
-        "Hint": "Controls how much larger the active combatant's portrait card appears compared to other turns.",
+        "Hint": "Size of the active combatant's card compared to other turns.",
         "Normal": "Subtle (Slightly Larger)",
         "Large": "Prominent",
         "XLarge": "Extra Large"
       },
       "CombatDockActivePosition": {
         "Name": "Combat Tracker: Active Turn Position",
-        "Hint": "Choose whether the active combatant appears on the left side (leading into upcoming turns) or centered in the carousel with previous turns on the left and upcoming turns on the right.",
+        "Hint": "Place the active combatant on the left or centered in the carousel.",
         "Left": "Left Side (Active Turn First)",
         "Center": "Centered (Carousel Style)"
       },
       "CombatDockActiveBorder": {
         "Name": "Combat Tracker: Yellow Border on Active Turn",
-        "Hint": "Adds a yellow border and glow around the active combatant's card. Disable to rely cleanly on the enlarged card and TURN badge."
+        "Hint": "Add a yellow border and glow around the active combatant's card."
       },
       "CombatDockImageSource": {
         "Name": "Combat Tracker: Card Image Source",
-        "Hint": "Choose whether combat cards display each combatant's Actor Portrait (falls back to Token if unset), their Token image (fastest, already loaded on the canvas), or Portraits for PCs Only while keeping Tokens for NPCs.",
+        "Hint": "Use Actor Portraits, Token images, or Portraits for PCs only.",
         "Token": "Use Token (Fastest)",
         "Portrait": "Use Portrait",
         "PcPortrait": "Portrait for PCs Only"
       },
       "CombatDockBgOpacity": {
         "Name": "Combat Tracker: Background Opacity (%)",
-        "Hint": "Adjust the outer backdrop opacity behind the Combat Tracker (0% = fully see-through so portrait cards and buttons float directly over the map; 95% = solid dark panel)."
+        "Hint": "Backdrop opacity behind the Combat Tracker (0% = transparent)."
       },
       "CombatDockShowInitiative": {
         "Name": "Combat Tracker: Show Initiative Numbers on Cards",
-        "Hint": "Displays each combatant's rolled initiative number in the top-left corner of their card. Leave off for cleaner portraits once initiative is rolled (unrolled combatants still show a roll button, and hover tooltips still show initiative)."
+        "Hint": "Show rolled initiative numbers on combatant cards."
       },
       "CombatDockTurnAnimation": {
         "Name": "Combat Tracker: Turn Slide Animation",
-        "Hint": "Adds a brief GPU-composited slide transition when advancing or rewinding combat turns (respects OS Reduced Motion; turn OFF for zero animation overhead)."
+        "Hint": "Animate card transitions when changing combat turns."
       },
       "EnableQuickShapes": {
         "Name": "Enable Quick Shapes",
-        "Hint": "Enables the GM Quick Shapes tool for placing PF2e bursts, emanations, cones, lines, squares, and automated tactical areas. Turn OFF to hide its toolbar buttons and unregister all Quick Shapes hooks completely."
+        "Hint": "GM tool for PF2e shape templates and tactical area effects."
       },
       "EnableMerchantShop": {
         "Name": "Enable Merchant Shop",
-        "Hint": "Enables the PF2e Merchant Shop window with discounts, category/trait/custom prices, varied market prices, buying and selling Crafting Formulas, and player storefronts. Turn OFF to hide its buttons and unregister all shop socket listeners."
+        "Hint": "PF2e Merchant Shop with discounts, custom/varied prices, formulas, and player storefronts."
       },
       "EnablePlayersGuide": {
         "Name": "Enable Player's Guide Generator",
-        "Hint": "Enables the GM-only AP Player's Guide Generator in Planning GM Utilities. Turn OFF to hide its toolbar button and skip creating its macro."
+        "Hint": "GM tool to generate spoiler-free AP Player's Guides."
       },
       "EnableRuleBuilder": {
         "Name": "Enable Custom Item Builder",
-        "Hint": "Enables the GM-only Custom Item & Rule Element Builder in Planning GM Utilities. Turn OFF to hide its toolbar button and skip creating its macro."
+        "Hint": "GM tool to build custom PF2e items and rule elements."
       },
       "EnablePartyLoot": {
         "Name": "Enable Party Loot Generator",
-        "Hint": "Enables the GM-only Party-Tailored Loot Generator in Planning GM Utilities to scan party PCs and recommend level-appropriate PF2e loot. Turn OFF to hide its toolbar button and skip creating its macro."
+        "Hint": "GM tool to generate party-tailored PF2e loot and AP loot swaps."
       },
       "EnableCreatureBuilder": {
         "Name": "Enable Monster & Hazard Builder",
-        "Hint": "Enables the GM-only Monster & Hazard Builder in Planning GM Utilities for creating custom PF2e Hazards and Monsters using official GM Core tables, presets, role roadmaps, and mix-and-match abilities. Turn OFF to hide its toolbar button and skip creating its macro."
+        "Hint": "GM tool to build custom PF2e monsters and hazards using GM Core tables."
       },
       "QolCompactSheetHeaders": {
         "Name": "Icon-Only Sheet Header Buttons",
-        "Hint": "Hides text labels on crowded Actor, Item, and Journal sheet window headers so only crisp icons remain, with full hover tooltips for every button. Buttons without icons keep their text automatically. Per-user setting (GM & Players)."
+        "Hint": "Show icon-only buttons with hover tooltips on Actor, Item, and Journal headers (per-user)."
       },
       "QolQuickMoveToFolder": {
         "Name": "Right-Click Move to Folder & Bulk Move",
-        "Hint": "Adds 'Move to Folder...' to the right-click menu of World Actors, Items, Scenes, Journals, Macros, RollTables, Playlists, and Cards, plus 'Bulk Move Items Here...' when right-clicking any sidebar folder so you can organize items without dragging (GM-only)."
+        "Hint": "Adds right-click 'Move to Folder...' and folder 'Bulk Move Here...' options (GM-only)."
       }
     }
   }

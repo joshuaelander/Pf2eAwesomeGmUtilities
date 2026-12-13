@@ -71,11 +71,11 @@ function ensureQuickShapesStylesheet() {
 /* ------------------------------------------------------------------------- */
 
 const SHAPE_DEFS = [
-  { id: "burst",     label: "Burst",     icon: "fa-regular fa-circle",        defaultSize: 20, presets: [5, 10, 15, 20, 30, 40, 60], hint: "PF2e burst from a grid corner (5 ft = 2×2, 10 ft = 4×4, 20 ft = 8×8)." },
-  { id: "emanation", label: "Emanation", icon: "fa-solid fa-bullseye",        defaultSize: 10, presets: [5, 10, 15, 20, 30, 60],     hint: "Radiates outward from a creature's space (5 ft around Medium = 3×3)." },
-  { id: "cone",      label: "Cone",      icon: "fa-solid fa-location-arrow",  defaultSize: 15, presets: [15, 30, 60],                hint: "PF2e 90° grid cone. Scroll wheel rotates during placement." },
-  { id: "line",      label: "Line",      icon: "fa-solid fa-arrows-left-right", defaultSize: 30, presets: [30, 60, 100, 120],        hint: "PF2e straight grid line. Scroll wheel rotates during placement." },
-  { id: "square",    label: "Square",    icon: "fa-regular fa-square",        defaultSize: 15, presets: [5, 10, 15, 20, 30],         hint: "Exact grid-aligned square or rectangle (15 ft = 3×3 squares)." }
+  { id: "burst",     label: "Burst",     icon: "fa-regular fa-circle",        defaultSize: 20, presets: [5, 10, 15, 20, 30, 40, 60], hint: "Grid-corner burst" },
+  { id: "emanation", label: "Emanation", icon: "fa-solid fa-bullseye",        defaultSize: 10, presets: [5, 10, 15, 20, 30, 60],     hint: "Radiates from creature space" },
+  { id: "cone",      label: "Cone",      icon: "fa-solid fa-location-arrow",  defaultSize: 15, presets: [15, 30, 60],                hint: "Grid cone · Scroll to rotate" },
+  { id: "line",      label: "Line",      icon: "fa-solid fa-arrows-left-right", defaultSize: 30, presets: [30, 60, 100, 120],        hint: "Grid line · Scroll to rotate" },
+  { id: "square",    label: "Square",    icon: "fa-regular fa-square",        defaultSize: 15, presets: [5, 10, 15, 20, 30],         hint: "Grid-aligned square or rectangle" }
 ];
 
 const COLOR_PRESETS = [
@@ -90,14 +90,14 @@ const COLOR_PRESETS = [
 ];
 
 const EFFECT_PRESETS = [
-  { id: "none",     shortLabel: "Plain",    iconClass: "fa-solid fa-draw-polygon",       defaultColor: null,       summary: "Standard PF2e measured shape with no extra lighting or status automation." },
-  { id: "darkness", shortLabel: "Darkness", iconClass: "fa-solid fa-moon",               defaultColor: "obsidian", recommendedShape: "burst", recommendedSize: 20, summary: "Darkvision-aware PF2e Darkness: Rank 2 respects Darkvision; Rank 4 adds Concealed for Darkvision." },
-  { id: "terrain",  shortLabel: "Terrain",  iconClass: "fa-solid fa-mountain",           defaultColor: "gold",     summary: "Uses Foundry v14's Modify Movement Cost behavior (×2 or ×3 ground movement cost)." },
-  { id: "damage",   shortLabel: "Damage",   iconClass: "fa-solid fa-fire",               defaultColor: "ember",    summary: "Automatically prompts PF2e saves & damage rolls in chat when tokens trigger the hazard." },
-  { id: "sickness", shortLabel: "Sickness", iconClass: "fa-solid fa-skull-crossbones",   defaultColor: "rose",     recommendedShape: "burst", recommendedSize: 20, summary: "Applies Concealed inside cloud + triggers Fortitude save with 1-click Apply Condition (or auto-applies)." },
-  { id: "fog",      shortLabel: "Fog",      iconClass: "fa-solid fa-smog",               defaultColor: "slate",    recommendedShape: "burst", recommendedSize: 20, summary: "Automatically applies PF2e Concealed (DC 5) or Hidden (DC 11) to tokens inside and removes it on exit." },
-  { id: "light",    shortLabel: "Light",    iconClass: "fa-solid fa-sun",                defaultColor: "gold",     recommendedShape: "burst", recommendedSize: 20, summary: "Drops a Foundry Ambient Light (bright + 2× dim radius) paired for 1-click cleanup." },
-  { id: "custom",   shortLabel: "Custom",   iconClass: "fa-solid fa-wand-magic-sparkles",defaultColor: "purple",   summary: "Named zone with optional auto-applied PF2e condition while inside and/or save trigger." }
+  { id: "none",     shortLabel: "Plain",    iconClass: "fa-solid fa-draw-polygon",       defaultColor: null,       summary: "Measured shape with no automation." },
+  { id: "darkness", shortLabel: "Darkness", iconClass: "fa-solid fa-moon",               defaultColor: "obsidian", recommendedShape: "burst", recommendedSize: 20, summary: "Region darkness (Rank 2 or Rank 4)." },
+  { id: "terrain",  shortLabel: "Terrain",  iconClass: "fa-solid fa-mountain",           defaultColor: "gold",     summary: "Difficult (×2) or Greater (×3) ground movement." },
+  { id: "damage",   shortLabel: "Damage",   iconClass: "fa-solid fa-fire",               defaultColor: "ember",    summary: "Auto-prompts save & damage card in chat." },
+  { id: "sickness", shortLabel: "Sickness", iconClass: "fa-solid fa-skull-crossbones",   defaultColor: "rose",     recommendedShape: "burst", recommendedSize: 20, summary: "Fortitude save / condition cloud." },
+  { id: "fog",      shortLabel: "Fog",      iconClass: "fa-solid fa-smog",               defaultColor: "slate",    recommendedShape: "burst", recommendedSize: 20, summary: "Auto-applies Concealed or Hidden inside." },
+  { id: "light",    shortLabel: "Light",    iconClass: "fa-solid fa-sun",                defaultColor: "gold",     recommendedShape: "burst", recommendedSize: 20, summary: "Paired Bright / 2× Dim Ambient Light." },
+  { id: "custom",   shortLabel: "Custom",   iconClass: "fa-solid fa-wand-magic-sparkles",defaultColor: "purple",   summary: "Named zone with optional condition or save." }
 ];
 
 const DAMAGE_TYPES = [
@@ -127,8 +127,8 @@ const SAVE_TYPES = [
 const DAMAGE_TRIGGERS = [
   { id: "start", label: "Start of Turn" },
   { id: "end",   label: "End of Turn" },
-  { id: "enter", label: "Entering / Moving Into" },
-  { id: "both",  label: "On Entry & Start of Turn" }
+  { id: "enter", label: "On Entry" },
+  { id: "both",  label: "Entry & Start of Turn" }
 ];
 
 const SICKNESS_CONDITIONS = [
@@ -142,7 +142,7 @@ const SICKNESS_CONDITIONS = [
 ];
 
 const CUSTOM_CONDITIONS = [
-  { id: "none",         label: "None (No Auto Condition)", slug: null,        value: null },
+  { id: "none",         label: "None",                     slug: null,        value: null },
   { id: "concealed",    label: "Concealed (DC 5)",         slug: "concealed", value: null },
   { id: "hidden",       label: "Hidden (DC 11)",           slug: "hidden",    value: null },
   { id: "dazzled",      label: "Dazzled",                  slug: "dazzled",   value: null },
@@ -582,7 +582,7 @@ function buildPlacementName(state) {
   const shapeText = formatShapeSummary(state);
   switch (state.effect) {
     case "darkness":
-      return `${state.darknessTier === "rank4" ? "Magical Darkness (Rank 4)" : "Darkness (Rank 2)"} — ${shapeText}`;
+      return `${state.darknessTier === "rank4" ? "Darkness (Rank 4)" : "Darkness (Rank 2)"} — ${shapeText}`;
     case "terrain":
       return `${Number(state.terrainMultiplier) >= 3 ? "Greater Difficult Terrain" : "Difficult Terrain"} — ${shapeText}`;
     case "damage": {
@@ -641,7 +641,7 @@ async function postQuickShapeChatCard(meta, { tokenDoc = null, triggerText = "" 
 
   if (meta.effect === "darkness") {
     if (meta.darknessTier === "rank4") {
-      lines.push(`<p><strong>Magical Darkness (Rank 4+):</strong> Pitch black to normal/low-light vision. Standard <strong>darkvision</strong> treats targets inside as @Condition[concealed] (@Check[flat|dc:5]); <strong>Greater Darkvision</strong> sees clearly.</p>`);
+      lines.push(`<p><strong>Darkness (Rank 4):</strong> Pitch black to normal/low-light vision. Standard <strong>darkvision</strong> treats targets inside as @Condition[concealed] (@Check[flat|dc:5]); <strong>Greater Darkvision</strong> sees clearly.</p>`);
     } else {
       lines.push(`<p><strong>Darkness (Rank 2):</strong> Suppresses non-magical light. Normal/low-light vision cannot see inside (@Condition[hidden] — @Check[flat|dc:11]); creatures with <strong>Darkvision</strong> see normally.</p>`);
     }
@@ -670,7 +670,7 @@ async function postQuickShapeChatCard(meta, { tokenDoc = null, triggerText = "" 
       lines.push(
         `<div class="pf2e-qs-chat-actions"><button type="button" class="pf2e-qs-chat-apply-btn" ` +
         `data-qs-apply-condition="${escapeHtml(condObj.slug)}" data-qs-cond-value="${condObj.value || ""}" ` +
-        `data-qs-actor-uuid="${escapeHtml(actor.uuid)}"><i class="fa-solid fa-biohazard"></i> Apply ${escapeHtml(condObj.label)} to ${escapeHtml(tokenDoc.name)}</button></div>`
+        `data-qs-actor-uuid="${escapeHtml(actor.uuid)}">Apply ${escapeHtml(condObj.label)} to ${escapeHtml(tokenDoc.name)}</button></div>`
       );
     }
   } else if (meta.effect === "fog") {
@@ -693,7 +693,7 @@ async function postQuickShapeChatCard(meta, { tokenDoc = null, triggerText = "" 
   await ChatMessage.create({
     user: game.user.id,
     speaker: { alias: "PF2e Quick Shapes" },
-    content: `<div class="pf2e-qs-chat-card"><div class="pf2e-qs-chat-header"><i class="${icon}"></i><div class="pf2e-qs-chat-titles"><strong>${title}</strong>${shapeInfo ? `<span>${shapeInfo}</span>` : ""}</div></div><div class="pf2e-qs-chat-body">${lines.join("\n")}</div></div>`
+    content: `<div class="pf2e-qs-chat-card"><div class="pf2e-qs-chat-header"><div class="pf2e-qs-chat-titles"><strong>${title}</strong>${shapeInfo ? `<span>${shapeInfo}</span>` : ""}</div></div><div class="pf2e-qs-chat-body">${lines.join("\n")}</div></div>`
   });
 }
 
@@ -1323,7 +1323,7 @@ export class QuickShapesApp extends HandlebarsApplicationMixin(ApplicationV2) {
       } else {
         await scene.update({ globalLightThreshold: 0.75 });
       }
-      ui.notifications?.info(`Updated ${scene.name}: daytime areas stay lit while Darkness zones go dark for normal vision and remain visible to Darkvision.`);
+      ui.notifications?.info(`Set ${scene.name} Global Light max to 0.75.`);
       this.render({ force: false });
     } catch (err) {
       console.error("PF2e Awesome GM Utilities | Failed to update scene globalLight threshold:", err);
@@ -1546,7 +1546,7 @@ export class QuickShapesApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     if (meta.effect === "darkness" && sceneBlocksRegionDarkness()) {
-      ui.notifications?.warn("This scene's Global Illumination ignores Darkness (max 1.0). Click 'Fix Scene Global Light Threshold' in Quick Shapes.");
+      ui.notifications?.warn("Scene Global Light overrides Darkness. Fix it in Quick Shapes.");
     } else if (meta.effect === "darkness" && insideTokens.size > 0) {
       let normal = 0; let dark = 0; let greater = 0;
       for (const td of insideTokens) {
@@ -1570,7 +1570,7 @@ export class QuickShapesApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const banner = document.createElement("div");
     banner.className = "pf2e-placement-banner pf2e-qs-banner";
     const rotateTip = (this._state.shape === "cone" || this._state.shape === "line") ? " · Scroll wheel to rotate" : "";
-    banner.innerHTML = `<i class="${getEffectIcon(this._state.effect)}"></i><span>Placing <strong>${escapeHtml(label)}</strong> — Click map to place${rotateTip}</span><span class="cancel-hint">(Right-click or ESC to cancel)</span>`;
+    banner.innerHTML = `<span><strong>${escapeHtml(label)}</strong> — Click to place${rotateTip}</span><span class="cancel-hint">(Right-click / Esc to cancel)</span>`;
     document.body.appendChild(banner);
     this._bannerEl = banner;
     this.element?.classList?.add("is-placing");
@@ -1584,7 +1584,7 @@ export class QuickShapesApp extends HandlebarsApplicationMixin(ApplicationV2) {
   async startCanvasPlacement() {
     if (!game.user?.isGM || !isQuickShapesEnabled()) return;
     if (!canvas?.ready || !canvas?.scene) {
-      ui.notifications?.warn("No active scene canvas to place shapes on.");
+      ui.notifications?.warn("No active scene.");
       return;
     }
     if (this._isPlacing) return;

@@ -2,13 +2,13 @@
   <!-- Header Tabs -->
   <nav class="pf2e-jd-tabs">
     <button type="button" class="pf2e-jd-tab-btn {{#if (eq activeTab 'templates')}}active{{/if}}" data-tab="templates">
-      <i class="fa-solid fa-shapes"></i> AP Templates
+      Templates
     </button>
     <button type="button" class="pf2e-jd-tab-btn {{#if (eq activeTab 'entities')}}active{{/if}}" data-tab="entities">
-      <i class="fa-solid fa-link"></i> Entity & Scene Linker
+      Entities
     </button>
     <button type="button" class="pf2e-jd-tab-btn {{#if (eq activeTab 'checks')}}active{{/if}}" data-tab="checks">
-      <i class="fa-solid fa-dice-d20"></i> Skill Checks & DCs
+      Skill Checks
     </button>
   </nav>
 
@@ -31,9 +31,6 @@
         <div class="pf2e-jd-item-list">
           {{#each templates as |tmpl|}}
           <div class="pf2e-jd-list-item {{#if (eq tmpl.id ../selectedTemplateId)}}active{{/if}}" data-action="select-template" data-template-id="{{tmpl.id}}">
-            <div class="pf2e-jd-item-icon">
-              <i class="{{tmpl.icon}}"></i>
-            </div>
             <div class="pf2e-jd-item-info">
               <div class="pf2e-jd-item-name">{{tmpl.title}}</div>
               <div class="pf2e-jd-item-desc">{{tmpl.description}}</div>
@@ -46,7 +43,7 @@
       <!-- TAB 2: ENTITIES LIST -->
       <div class="pf2e-jd-tab-view {{#if (eq activeTab 'entities')}}active{{else}}hidden{{/if}}">
         <div class="pf2e-jd-filter-bar">
-          <input type="text" class="pf2e-jd-search-input" placeholder="Search Actors, Scenes, Items..." value="{{entityQuery}}">
+          <input type="text" class="pf2e-jd-search-input" placeholder="Search entities..." value="{{entityQuery}}">
           <div class="pf2e-jd-pill-group">
             <button type="button" class="pf2e-jd-pill {{#if (eq entityType 'all')}}active{{/if}}" data-entity-type="all">All</button>
             <button type="button" class="pf2e-jd-pill {{#if (eq entityType 'Scene')}}active{{/if}}" data-entity-type="Scene">Scenes</button>
@@ -59,9 +56,6 @@
           {{#if entities.length}}
             {{#each entities as |ent|}}
             <div class="pf2e-jd-list-item {{#if (eq ent.uuid ../selectedEntityUuid)}}active{{/if}}" data-action="select-entity" data-entity-uuid="{{ent.uuid}}">
-              <div class="pf2e-jd-item-icon">
-                <i class="{{ent.icon}}"></i>
-              </div>
               <div class="pf2e-jd-item-info">
                 <div class="pf2e-jd-item-name">{{ent.name}}</div>
                 <div class="pf2e-jd-item-desc">{{ent.typeLabel}}</div>
@@ -70,7 +64,7 @@
             {{/each}}
           {{else}}
             <div style="padding: 20px; text-align: center; color: var(--pf2e-gm-text-muted); font-size: 0.9em;">
-              No matching entities found in world.
+              No matching entities.
             </div>
           {{/if}}
         </div>
@@ -80,7 +74,7 @@
       <div class="pf2e-jd-tab-view {{#if (eq activeTab 'checks')}}active{{else}}hidden{{/if}}">
         <div style="padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto;">
           <div class="pf2e-jd-field">
-            <label>Check Type / Skill</label>
+            <label>Skill / Save</label>
             <select class="pf2e-jd-check-skill" data-action="update-check">
               <optgroup label="Saves">
                 <option value="perception" {{#if (eq checkData.skill 'perception')}}selected{{/if}}>Perception</option>
@@ -110,20 +104,20 @@
           </div>
 
           <div class="pf2e-jd-field">
-            <label>Difficulty Class (DC)</label>
+            <label>DC</label>
             <input type="number" class="pf2e-jd-check-dc" value="{{checkData.dc}}" min="1" max="60" data-action="update-check">
           </div>
 
           <div class="pf2e-jd-field">
-            <label>Task / Purpose Description</label>
+            <label>Purpose</label>
             <input type="text" class="pf2e-jd-check-purpose" value="{{checkData.purpose}}" placeholder="to Search the Archives" data-action="update-check">
           </div>
 
           <div class="pf2e-jd-field">
             <label>Output Format</label>
             <select class="pf2e-jd-check-format" data-action="update-check">
-              <option value="table" {{#if (eq checkData.format 'table')}}selected{{/if}}>Full 4-Degree Results Table</option>
-              <option value="inline" {{#if (eq checkData.format 'inline')}}selected{{/if}}>Inline @Check Enricher</option>
+              <option value="table" {{#if (eq checkData.format 'table')}}selected{{/if}}>4-Degree Table</option>
+              <option value="inline" {{#if (eq checkData.format 'inline')}}selected{{/if}}>Inline @Check</option>
             </select>
           </div>
 
@@ -140,12 +134,11 @@
     <div class="pf2e-jd-right-pane">
       <div class="pf2e-jd-preview-header">
         <div class="pf2e-jd-preview-title-row">
-          <span><i class="fa-solid fa-eye"></i> Live Preview</span>
-          <div class="pf2e-jd-drag-handle" draggable="true" title="Click & Drag directly into an open Journal editor!">
+          <span>Preview</span>
+          <div class="pf2e-jd-drag-handle" draggable="true" title="Drag into journal">
             <i class="fa-solid fa-grip-vertical"></i> Drag to Journal
           </div>
         </div>
-        <span class="pf2e-jd-preview-subtitle">Renders as it will appear in the Journal</span>
       </div>
 
       <!-- Customization Controls Box -->
@@ -156,16 +149,16 @@
             <label>Card Format</label>
             <select class="pf2e-jd-entity-format" data-action="update-entity-format">
               {{#if (eq selectedEntity.type 'Scene')}}
-                <option value="scene-card" {{#if (eq entityFormat 'scene-card')}}selected{{/if}}>Interactive Battle Map Card (@UUID Scene Link)</option>
-                <option value="inline" {{#if (eq entityFormat 'inline')}}selected{{/if}}>Simple Inline Link (@UUID)</option>
+                <option value="scene-card" {{#if (eq entityFormat 'scene-card')}}selected{{/if}}>Scene Card</option>
+                <option value="inline" {{#if (eq entityFormat 'inline')}}selected{{/if}}>Inline Link</option>
               {{else if (eq selectedEntity.type 'Actor')}}
-                <option value="creature-card" {{#if (eq entityFormat 'creature-card')}}selected{{/if}}>Creature / NPC Roster Card (Portrait, Level, HP/AC)</option>
-                <option value="inline" {{#if (eq entityFormat 'inline')}}selected{{/if}}>Simple Inline Link (@UUID)</option>
+                <option value="creature-card" {{#if (eq entityFormat 'creature-card')}}selected{{/if}}>Creature Card</option>
+                <option value="inline" {{#if (eq entityFormat 'inline')}}selected{{/if}}>Inline Link</option>
               {{else if (eq selectedEntity.type 'Item')}}
-                <option value="item-card" {{#if (eq entityFormat 'item-card')}}selected{{/if}}>Treasure / Item Card (Icon, Price, Traits)</option>
-                <option value="inline" {{#if (eq entityFormat 'inline')}}selected{{/if}}>Simple Inline Link (@UUID)</option>
+                <option value="item-card" {{#if (eq entityFormat 'item-card')}}selected{{/if}}>Item Card</option>
+                <option value="inline" {{#if (eq entityFormat 'inline')}}selected{{/if}}>Inline Link</option>
               {{else}}
-                <option value="inline" selected>Simple Inline Link (@UUID)</option>
+                <option value="inline" selected>Inline Link</option>
               {{/if}}
             </select>
           </div>
@@ -174,7 +167,7 @@
       {{/if}}
 
       <!-- Live Rendered Preview Container (Draggable) -->
-      <div class="pf2e-jd-preview-scroll" draggable="true" title="Drag this formatted card directly into an open journal editor">
+      <div class="pf2e-jd-preview-scroll" draggable="true" title="Drag into journal">
         {{{renderedPreviewHtml}}}
       </div>
     </div>
@@ -183,15 +176,12 @@
 
   <!-- Footer Actions -->
   <footer class="pf2e-jd-footer">
-    <div class="pf2e-jd-footer-hint">
-      <i class="fa-solid fa-hand-pointer"></i> Drag any item/card into your journal or click <strong>Insert</strong>.
-    </div>
     <div class="pf2e-jd-footer-buttons">
       <button type="button" class="pf2e-jd-btn pf2e-jd-btn-cancel" data-action="close">
-        <i class="fa-solid fa-xmark"></i> Cancel
+        Cancel
       </button>
       <button type="button" class="pf2e-jd-btn pf2e-jd-btn-insert" data-action="insert">
-        <i class="fa-solid fa-feather-pointed"></i> Insert into Journal
+        Insert
       </button>
     </div>
   </footer>

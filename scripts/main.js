@@ -1367,7 +1367,7 @@ function injectSettingsSectionHeaders(html) {
 function registerKeybindings() {
   game.keybindings.register(MODULE_ID, "toggleSoundPad", {
     name: "Toggle Sound Pad",
-    hint: "Quickly open or close the Sound Pad window.",
+    hint: "Open or close Sound Pad.",
     editable: [
       { key: "KeyM", modifiers: ["Shift"] }
     ],
@@ -1382,7 +1382,7 @@ function registerKeybindings() {
 
   game.keybindings.register(MODULE_ID, "toggleSceneSwitcher", {
     name: "Toggle Scene Switcher",
-    hint: "Quickly open or close the Scene Switcher window.",
+    hint: "Open or close Scene Switcher.",
     editable: [
       { key: "KeyS", modifiers: ["Shift"] }
     ],
@@ -1398,7 +1398,7 @@ function registerKeybindings() {
 
   game.keybindings.register(MODULE_ID, "toggleResourceTracker", {
     name: "Toggle Resource Tracker",
-    hint: "Quickly open or close the Resource Tracker window.",
+    hint: "Open or close Resource Tracker.",
     editable: [
       { key: "KeyR", modifiers: ["Shift"] }
     ],
@@ -1414,7 +1414,7 @@ function registerKeybindings() {
 
   game.keybindings.register(MODULE_ID, "toggleResourceWidget", {
     name: "Toggle Trackers HUD",
-    hint: "Quickly show or hide the floating Trackers HUD.",
+    hint: "Show or hide Trackers HUD.",
     editable: [
       { key: "KeyH", modifiers: ["Shift"] }
     ],
@@ -1430,7 +1430,7 @@ function registerKeybindings() {
 
   game.keybindings.register(MODULE_ID, "togglePerformanceMonitor", {
     name: "Toggle Performance Profiler",
-    hint: "Open or close Performance Profiler (requires Performance Profiler to be enabled in settings).",
+    hint: "Open or close Performance Profiler.",
     editable: [
       { key: "KeyP", modifiers: ["Shift"] }
     ],
@@ -1445,7 +1445,7 @@ function registerKeybindings() {
 
   game.keybindings.register(MODULE_ID, "toggleGmScreen", {
     name: "Toggle PF2e GM Screen",
-    hint: "Quickly open, focus, or close the PF2e GM Screen.",
+    hint: "Open or close PF2e GM Screen.",
     editable: [
       { key: "KeyG", modifiers: ["Shift"] }
     ],
@@ -1460,7 +1460,7 @@ function registerKeybindings() {
 
   game.keybindings.register(MODULE_ID, "toggleFileBrowser", {
     name: "Toggle Quick File Browser",
-    hint: "Quickly open or close Quick File Browser.",
+    hint: "Open or close Quick File Browser.",
     editable: [
       { key: "KeyF", modifiers: ["Shift"] }
     ],
@@ -1475,7 +1475,7 @@ function registerKeybindings() {
 
   game.keybindings.register(MODULE_ID, "toggleStickyNotes", {
     name: "GM Sticky Note",
-    hint: "Quickly pop open a new floating GM Sticky Note mid-session or mid-combat.",
+    hint: "Open a new GM Sticky Note.",
     editable: [
       { key: "KeyN", modifiers: ["Shift"] }
     ],
@@ -1490,7 +1490,7 @@ function registerKeybindings() {
 
   game.keybindings.register(MODULE_ID, "toggleQuickShapes", {
     name: "Toggle Quick Shapes",
-    hint: "Quickly open or close Quick Shapes (unbound by default; set your own shortcut in Configure Controls).",
+    hint: "Open or close Quick Shapes.",
     editable: [],
     onDown: () => {
       if (!game.user?.isGM || !isQuickShapesEnabled()) return false;

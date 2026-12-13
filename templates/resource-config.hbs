@@ -3,12 +3,12 @@
   <!-- Quick Start: Preset Template Dropdown + Collapsible Import / Quick-Paste -->
   <section class="config-section config-quickstart-section">
     <div class="form-group preset-group">
-      <label><i class="fa-solid fa-wand-magic-sparkles"></i> {{localize "PF2E_AWESOME_GM.ResourceTracker.Config.PresetLabel"}}</label>
+      <label>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.PresetLabel"}}</label>
       <div class="form-fields">
         <select class="preset-select">
           <option value="" selected>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.SelectPresetPlaceholder"}}</option>
           {{#each presets}}
-            <option value="{{id}}">{{name}} ({{typeLabel}})</option>
+            <option value="{{id}}">{{optionLabel}}</option>
           {{/each}}
         </select>
       </div>
@@ -16,24 +16,20 @@
 
     <details class="import-tools-details">
       <summary class="import-tools-summary">
-        <i class="fa-solid fa-file-import"></i>
-        <span>Import from PF2e Item (Drag &amp; Drop anywhere) or Quick Paste Affliction</span>
+        <span>Import Item / Paste Affliction</span>
       </summary>
       <div class="import-tools-body">
         <div class="affliction-drop-hint">
-          <i class="fa-solid fa-hand-holding-hand"></i>
-          <span><strong>Drag &amp; Drop:</strong> Drop any PF2e Affliction, Monster Ability, or Item anywhere on this dialog to auto-fill.</span>
+          <span>Drop any PF2e Item or Affliction here to auto-fill.</span>
         </div>
 
         <div class="quick-paste-box">
           <div class="quick-paste-header">
-            <i class="fa-solid fa-paste"></i>
             <span><strong>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.QuickPasteLabel"}}:</strong></span>
           </div>
           <div class="quick-paste-row">
             <textarea class="quick-paste-input" placeholder="{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.QuickPastePlaceholder"}}"></textarea>
-            <button type="button" class="btn-parse-text" title="Parse text into name, stages, and DC">
-              <i class="fa-solid fa-wand-magic-sparkles"></i>
+            <button type="button" class="btn-parse-text" title="Parse stages &amp; DC">
               <span>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.ParseTextBtn"}}</span>
             </button>
           </div>
@@ -45,20 +41,19 @@
   <!-- Section 1: Tracker Details (Identity, Linking & Type-Specific Options) -->
   <section class="config-section">
     <div class="config-section-title">
-      <i class="fa-solid fa-sliders"></i>
-      <span>Tracker Details</span>
+      <span>Details</span>
     </div>
 
     <div class="form-row two-col name-cat-row">
       <div class="form-group">
-        <label><i class="fa-solid fa-tag"></i> {{localize "PF2E_AWESOME_GM.ResourceTracker.Config.Name"}} *</label>
+        <label>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.Name"}} *</label>
         <div class="form-fields">
           <input type="text" name="name" class="tracker-name-input" value="{{tracker.name}}" placeholder="{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.NamePlaceholder"}}" required />
         </div>
       </div>
 
       <div class="form-group">
-        <label><i class="fa-solid fa-folder-tree"></i> {{localize "PF2E_AWESOME_GM.ResourceTracker.Config.Category"}}</label>
+        <label>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.Category"}}</label>
         <div class="form-fields">
           <select name="category">
             {{#each categories}}
@@ -71,7 +66,7 @@
 
     <div class="form-row two-col">
       <div class="form-group">
-        <label><i class="fa-solid fa-chart-simple"></i> {{localize "PF2E_AWESOME_GM.ResourceTracker.Config.Type"}}</label>
+        <label>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.Type"}}</label>
         <div class="form-fields">
           <select name="type">
             {{#each types}}
@@ -82,7 +77,7 @@
       </div>
 
       <div class="form-group">
-        <label><i class="fa-solid fa-user-shield"></i> {{localize "PF2E_AWESOME_GM.ResourceTracker.Config.LinkedActor"}}</label>
+        <label>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.LinkedActor"}}</label>
         <div class="form-fields">
           <select name="actorId">
             <option value="">{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.NoneParty"}}</option>
@@ -99,7 +94,7 @@
 
       <!-- Clock Segments (only when type === clock) -->
       <div class="form-group clock-options-group {{#unless isClock}}is-hidden{{/unless}}">
-        <label><i class="fa-solid fa-clock"></i> {{localize "PF2E_AWESOME_GM.ResourceTracker.Config.ClockSegments"}}</label>
+        <label>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.ClockSegments"}}</label>
         <div class="form-fields">
           <select name="clockSegments">
             {{#each clockSegmentsOptions}}
@@ -111,7 +106,7 @@
 
       <!-- Count Direction (only when type === counter | progress | clock) -->
       <div class="form-group direction-options-group {{#unless showDirection}}is-hidden{{/unless}}">
-        <label><i class="fa-solid fa-arrow-up-right-dots"></i> {{localize "PF2E_AWESOME_GM.ResourceTracker.Config.Direction"}}</label>
+        <label>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.Direction"}}</label>
         <div class="form-fields">
           <select name="direction">
             {{#each directions}}
@@ -162,7 +157,7 @@
       <!-- XP Options Group (only when type === xp) -->
       <div class="form-group xp-options-group {{#unless isXp}}is-hidden{{/unless}}">
         <div class="xp-speed-row">
-          <span class="xp-speed-label"><i class="fa-solid fa-gauge-high"></i> {{localize "PF2E_AWESOME_GM.ResourceTracker.Config.XpQuickTargets"}}:</span>
+          <span class="xp-speed-label">{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.XpQuickTargets"}}:</span>
           <div class="xp-speed-btns">
             <button type="button" class="xp-speed-btn" data-xp-max="800">800 (Fast)</button>
             <button type="button" class="xp-speed-btn" data-xp-max="1000">1,000 (Standard)</button>
@@ -170,7 +165,6 @@
           </div>
         </div>
         <div class="xp-info-box">
-          <i class="fa-solid fa-star"></i>
           <span>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.XpInfo"}}</span>
         </div>
       </div>
@@ -178,10 +172,9 @@
       <!-- Affliction Stages Options Group (only when type === stage) -->
       <div class="stage-options-group {{#unless isStage}}is-hidden{{/unless}}">
         <div class="stage-options-header">
-          <label class="section-label"><i class="fa-solid fa-biohazard"></i> {{localize "PF2E_AWESOME_GM.ResourceTracker.Config.TypeStage"}}</label>
+          <label class="section-label">Stages</label>
           <div class="stage-tools-row">
-            <button type="button" class="btn-add-stage" title="Add another stage to this affliction">
-              <i class="fa-solid fa-plus"></i>
+            <button type="button" class="btn-add-stage">
               <span>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.AddStage"}}</span>
             </button>
           </div>
@@ -190,8 +183,8 @@
           {{#each stages}}
             <div class="stage-input-row" data-stage="{{stage}}">
               <span class="stage-badge">Stage {{stage}}</span>
-              <input type="text" name="stage_effect_{{stage}}" class="stage-effect-input" value="{{effect}}" placeholder="e.g. Carrier (1 day) / Clumsy 1, Sickened 1 / Lethal..." />
-              <button type="button" class="btn-remove-stage" data-stage="{{stage}}" title="Remove this stage">
+              <input type="text" name="stage_effect_{{stage}}" class="stage-effect-input" value="{{effect}}" placeholder="Effect (e.g. Sickened 1)" />
+              <button type="button" class="btn-remove-stage" data-stage="{{stage}}" title="Remove">
                 <i class="fa-solid fa-xmark"></i>
               </button>
             </div>
@@ -202,14 +195,13 @@
       <!-- Reputation Options Group (only when type === reputation) -->
       <div class="form-group reputation-options-group {{#unless isReputation}}is-hidden{{/unless}}">
         <div class="reputation-info-box">
-          <i class="fa-solid fa-scale-balanced"></i>
           <span><strong>{{localize "PF2E_AWESOME_GM.ResourceTracker.Reputation.TiersTitle"}}:</strong> {{localize "PF2E_AWESOME_GM.ResourceTracker.Reputation.TiersDesc"}}</span>
         </div>
       </div>
 
       <!-- Attitude Options Group (only when type === attitude) -->
       <div class="form-group attitude-options-group {{#unless isAttitude}}is-hidden{{/unless}}">
-        <label><i class="fa-solid fa-handshake"></i> {{localize "PF2E_AWESOME_GM.ResourceTracker.Attitude.StartingAttitude"}}</label>
+        <label>{{localize "PF2E_AWESOME_GM.ResourceTracker.Attitude.StartingAttitude"}}</label>
         <div class="form-fields">
           <select name="attitudeSelect" class="attitude-select">
             <option value="1">1 &mdash; {{localize "PF2E_AWESOME_GM.ResourceTracker.Attitude.Hostile"}}</option>
@@ -219,7 +211,6 @@
             <option value="5">5 &mdash; {{localize "PF2E_AWESOME_GM.ResourceTracker.Attitude.Helpful"}}</option>
           </select>
         </div>
-        <div class="field-hint">{{localize "PF2E_AWESOME_GM.ResourceTracker.Attitude.Hint"}}</div>
       </div>
 
     </div>
@@ -228,12 +219,11 @@
   <!-- Section 2: Appearance (Color Theme & Icon Picker) -->
   <section class="config-section">
     <div class="config-section-title">
-      <i class="fa-solid fa-palette"></i>
       <span>Appearance</span>
     </div>
 
     <div class="form-group">
-      <label><i class="fa-solid fa-swatchbook"></i> {{localize "PF2E_AWESOME_GM.ResourceTracker.Config.ColorTheme"}}</label>
+      <label>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.ColorTheme"}}</label>
       <div class="form-fields">
         <select name="color">
           {{#each colorThemes}}
@@ -245,10 +235,10 @@
 
     <!-- Icon Selection with FilePicker & 2-Row Quick Icon Palette -->
     <div class="form-group icon-selection-group">
-      <label><i class="fa-solid fa-icons"></i> {{localize "PF2E_AWESOME_GM.ResourceTracker.Config.IconOrImage"}}</label>
+      <label>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.IconOrImage"}}</label>
 
       <div class="icon-picker-layout">
-        <div class="icon-preview-box" title="Current Icon Preview">
+        <div class="icon-preview-box" title="Preview">
           <i class="fa-solid fa-box"></i>
         </div>
 
@@ -256,17 +246,14 @@
           <div class="icon-input-row">
             <input type="text" name="icon" class="icon-path-input" value="{{tracker.icon}}" placeholder="{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.IconHint"}}" />
             <button type="button" class="btn-browse-icon" title="{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.Browse"}}">
-              <i class="fa-solid fa-folder-open"></i>
               <span>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.Browse"}}</span>
             </button>
           </div>
-          <div class="icon-help-text">{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.IconHint"}}</div>
         </div>
       </div>
 
       <div class="quick-icons-container">
         <div class="quick-icons-header">
-          <i class="fa-solid fa-wand-magic-sparkles"></i>
           <span>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.QuickIcons"}}:</span>
         </div>
         <div class="quick-icons-palette">
@@ -304,7 +291,7 @@
   <!-- Section 4: Notes -->
   <section class="config-section config-notes-section">
     <div class="form-group">
-      <label><i class="fa-solid fa-note-sticky"></i> {{localize "PF2E_AWESOME_GM.ResourceTracker.Config.Notes"}}</label>
+      <label>{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.Notes"}}</label>
       <div class="form-fields">
         <textarea name="notes" rows="2" placeholder="{{localize "PF2E_AWESOME_GM.ResourceTracker.Config.NotesPlaceholder"}}">{{tracker.notes}}</textarea>
       </div>

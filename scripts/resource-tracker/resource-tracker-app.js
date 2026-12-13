@@ -507,7 +507,7 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
       }
 
       if (!trackerData) {
-        ui.notifications.warn("Could not extract a resource or affliction from the dropped item/text.");
+        ui.notifications.warn("Could not parse dropped item.");
         return;
       }
 
@@ -517,7 +517,7 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
       trackers.push(trackerData);
       await this.saveTrackers(trackers);
 
-      ui.notifications.info(`Added tracker for "${trackerData.name}"!`);
+      ui.notifications.info(`Added "${trackerData.name}".`);
     });
   }
 
@@ -667,9 +667,9 @@ export class ResourceTrackerApp extends HandlebarsApplicationMixin(ApplicationV2
     await this.saveTrackers(trackers);
 
     if (tracker.visibleToPlayers) {
-      ui.notifications.info(`"${tracker.name}" is now visible to players on their HUD.`);
+      ui.notifications.info(`"${tracker.name}" shared with players.`);
     } else {
-      ui.notifications.info(`"${tracker.name}" is now hidden from players.`);
+      ui.notifications.info(`"${tracker.name}" hidden from players.`);
     }
   }
 

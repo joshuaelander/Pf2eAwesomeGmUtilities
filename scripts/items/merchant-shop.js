@@ -122,11 +122,11 @@ const DEFAULT_SHOP_CONFIG = {
 };
 
 const SHOP_THEMES = [
-  { id: "general",    label: "General Goods & Gear" },
-  { id: "alchemist",  label: "Alchemist & Consumables" },
-  { id: "blacksmith", label: "Blacksmith (Weapons & Armor)" },
-  { id: "magic",      label: "Magic Shop & Runes" },
-  { id: "formulas",   label: "Formula Scribe (Crafting Formulas)" }
+  { id: "general",    label: "General" },
+  { id: "alchemist",  label: "Alchemist" },
+  { id: "blacksmith", label: "Blacksmith" },
+  { id: "magic",      label: "Magic Shop" },
+  { id: "formulas",   label: "Formulas" }
 ];
 
 const STOCK_RARITIES = [
@@ -1421,8 +1421,8 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static async _onCreateMerchant() {
     if (!game.user?.isGM) return;
     const name = await foundry.applications.api.DialogV2.prompt({
-      window: { title: "Create New PF2e Merchant Shop" },
-      content: `<div class="form-group"><label>Shop / Merchant Name</label><input type="text" name="shopName" value="Village General Store" autofocus /></div>`,
+      window: { title: "New Merchant Shop" },
+      content: `<div class="form-group"><label>Shop Name</label><input type="text" name="shopName" value="Village General Store" autofocus /></div>`,
       ok: {
         label: "Create Shop",
         callback: (_e, btn) => btn.form?.elements?.shopName?.value?.trim() || "New Merchant Shop"
@@ -1592,8 +1592,8 @@ export class MerchantShopApp extends HandlebarsApplicationMixin(ApplicationV2) {
       window: { title: `Custom Price: ${itemName}` },
       content: `
         <div class="form-group">
-          <label>Custom Price (e.g. 12 gp, 5 sp, 2 gp 5 sp — leave blank to reset to automatic)</label>
-          <input type="text" name="priceStr" value="${escapeHtml(currentText)}" autofocus />
+          <label>Custom Price (blank to reset)</label>
+          <input type="text" name="priceStr" value="${escapeHtml(currentText)}" placeholder="e.g. 12 gp, 5 sp" autofocus />
         </div>`,
       ok: {
         label: "Save Price",

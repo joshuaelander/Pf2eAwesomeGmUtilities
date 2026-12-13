@@ -122,7 +122,7 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const theme = COLOR_THEMES[slot.color] || COLOR_THEMES.crimson;
 
       const fallbackVol = audioController.getDefaultVolume();
-      const modeLabels = { loop: "BGM Loop", oneshot: "SFX", restart: "Restart", toggle: "Toggle" };
+      const modeLabels = { loop: "Loop", oneshot: "SFX", restart: "Restart", toggle: "Toggle" };
 
       return {
         ...slot,
@@ -458,7 +458,7 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
     else if (type === "file") slot.icon = "fa-solid fa-music";
 
     await game.settings.set(MODULE_ID, "soundboardData", sbData);
-    ui.notifications.info(`Mapped "${slot.name}" to sound pad slot!`);
+    ui.notifications.info(`Mapped "${slot.name}".`);
   }
 
   /* ------------------------------------------------------------------------- */
@@ -605,9 +605,9 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
         if (statusKey === "paused") {
           statusTag.html('<span class="dock-tag paused"><i class="fa-solid fa-pause"></i> Paused</span>');
         } else if (statusKey === "sampling") {
-          statusTag.html('<span class="dock-tag sampling"><i class="fa-solid fa-headphones"></i> Auditioning Privately</span>');
+          statusTag.html('<span class="dock-tag sampling"><i class="fa-solid fa-headphones"></i> Preview (GM)</span>');
         } else {
-          statusTag.html('<span class="dock-tag broadcasting"><i class="fa-solid fa-tower-broadcast"></i> Live to Players</span>');
+          statusTag.html('<span class="dock-tag broadcasting"><i class="fa-solid fa-tower-broadcast"></i> Live</span>');
         }
       }
     }
@@ -688,15 +688,15 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _onAddBank() {
     new Dialog({
-      title: "Create Soundboard Bank",
+      title: "New Bank",
       content: `
         <form style="padding: 5px;">
           <div style="margin-bottom: 10px;">
-            <label style="font-weight: bold; display: block; margin-bottom: 4px;">Bank Name:</label>
-            <input type="text" id="new-bank-name" placeholder="e.g., Dungeon Delve, Boss Themes" />
+            <label style="font-weight: bold; display: block; margin-bottom: 4px;">Name</label>
+            <input type="text" id="new-bank-name" placeholder="e.g. Dungeon, Bosses" />
           </div>
           <div style="margin-bottom: 10px;">
-            <label style="font-weight: bold; display: block; margin-bottom: 4px;">Icon (FontAwesome):</label>
+            <label style="font-weight: bold; display: block; margin-bottom: 4px;">Icon</label>
             <input type="text" id="new-bank-icon" value="fa-solid fa-music" />
           </div>
         </form>
@@ -704,7 +704,7 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
       buttons: {
         create: {
           icon: '<i class="fa-solid fa-plus"></i>',
-          label: "Create Bank",
+          label: "Create",
           callback: async (html) => {
             const name = html.find("#new-bank-name").val()?.trim() || "New Bank";
             const icon = html.find("#new-bank-icon").val()?.trim() || "fa-solid fa-music";
@@ -741,15 +741,15 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!bank) return;
 
     new Dialog({
-      title: `Bank Options: ${bank.name}`,
+      title: `Edit Bank: ${bank.name}`,
       content: `
         <form style="padding: 5px;">
           <div style="margin-bottom: 10px;">
-            <label style="font-weight: bold; display: block; margin-bottom: 4px;">Rename Bank:</label>
+            <label style="font-weight: bold; display: block; margin-bottom: 4px;">Name</label>
             <input type="text" id="edit-bank-name" value="${escapeHtml(bank.name)}" />
           </div>
           <div style="margin-bottom: 10px;">
-            <label style="font-weight: bold; display: block; margin-bottom: 4px;">Icon (FontAwesome):</label>
+            <label style="font-weight: bold; display: block; margin-bottom: 4px;">Icon</label>
             <input type="text" id="edit-bank-icon" value="${escapeHtml(bank.icon)}" />
           </div>
         </form>
@@ -757,7 +757,7 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
       buttons: {
         save: {
           icon: '<i class="fa-solid fa-floppy-disk"></i>',
-          label: "Save Changes",
+          label: "Save",
           callback: async (html) => {
             const fresh = this._cloneSoundboardData();
             const targetBank = fresh.banks.find(b => b.id === bank.id);
@@ -769,11 +769,11 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
         },
         delete: {
           icon: '<i class="fa-solid fa-trash"></i>',
-          label: "Delete Bank",
+          label: "Delete",
           callback: async () => {
             const fresh = this._cloneSoundboardData();
             if (fresh.banks.length <= 1) {
-              ui.notifications.warn("Cannot delete the only remaining soundboard bank.");
+              ui.notifications.warn("Cannot delete the last bank.");
               return;
             }
             fresh.banks = fresh.banks.filter(b => b.id !== bank.id);

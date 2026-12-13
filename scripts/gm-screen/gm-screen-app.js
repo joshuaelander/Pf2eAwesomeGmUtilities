@@ -158,7 +158,7 @@ async function openOfficialConditionSheet(slug, fallbackName) {
   try {
     const pack = game.packs?.get?.("pf2e.conditionitems");
     if (!pack) {
-      ui.notifications?.warn("PF2e Conditions compendium pack (`pf2e.conditionitems`) was not found.");
+      ui.notifications?.warn("PF2e Conditions compendium not found.");
       return;
     }
     const { bySlug, byName } = await getConditionIndexLookup(pack);

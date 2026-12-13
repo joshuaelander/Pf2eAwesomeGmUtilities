@@ -3,7 +3,7 @@
   <!-- Left Sidebar: Character Selector, Level 1-20 Navigation & Lv 20 Projections -->
   <aside class="pf2e-lp-sidebar">
     <div class="pf2e-lp-sidebar-head">
-      <h3><i class="fa-solid fa-stairs"></i> Build Roadmap</h3>
+      <h3>Build Roadmap</h3>
     </div>
 
     {{#if hasMultipleActors}}
@@ -18,7 +18,7 @@
           {{#if hasOtherWorldPCs}}
             <label class="pf2e-lp-check-inline">
               <input type="checkbox" id="pf2e-lp-show-all" {{#if showAllWorldPCs}}checked{{/if}} />
-              <span>Show All World PCs (+{{otherWorldPcCount}})</span>
+              <span>All World PCs (+{{otherWorldPcCount}})</span>
             </label>
           {{/if}}
         {{/if}}
@@ -68,7 +68,6 @@
       </div>
     {{else}}
       <div class="pf2e-lp-empty-side">
-        <i class="fa-solid fa-user-slash"></i>
         <p>No character actors available.</p>
       </div>
     {{/if}}
@@ -105,12 +104,12 @@
 
         <div class="pf2e-lp-hero-actions">
           {{#if canApplyLevelUp}}
-            <button type="button" class="pf2e-lp-btn pf2e-lp-btn-gold" data-lp-action="apply-level-up" title="Apply planned Level {{roadmap.nextLevel}} choices directly to {{roadmap.actorName}}">
-              <i class="fa-solid fa-angles-up"></i> Apply Level Up (Lv {{roadmap.currentLevel}} &rarr; {{roadmap.nextLevel}})
+            <button type="button" class="pf2e-lp-btn pf2e-lp-btn-gold" data-lp-action="apply-level-up" title="Apply Level {{roadmap.nextLevel}} plan">
+              <i class="fa-solid fa-angles-up"></i> Level Up (Lv {{roadmap.currentLevel}} &rarr; {{roadmap.nextLevel}})
             </button>
           {{/if}}
           {{#if canDeLevel}}
-            <button type="button" class="pf2e-lp-btn pf2e-lp-btn-revert" data-lp-action="revert-to-level" data-level="{{roadmap.prevLevel}}" title="Save current build choices into your Build Plan and revert {{roadmap.actorName}} to a lower level">
+            <button type="button" class="pf2e-lp-btn pf2e-lp-btn-revert" data-lp-action="revert-to-level" data-level="{{roadmap.prevLevel}}" title="Revert to an earlier level">
               <i class="fa-solid fa-rotate-left"></i> De-Level
             </button>
           {{/if}}
@@ -123,7 +122,7 @@
             <i class="fa-solid fa-id-card"></i> Sheet
           </button>
           {{#if canEdit}}
-            <button type="button" class="pf2e-lp-btn pf2e-lp-btn-danger" data-lp-action="clear-plan" title="Clear all future planned levels">
+            <button type="button" class="pf2e-lp-btn pf2e-lp-btn-danger" data-lp-action="clear-plan" title="Clear planned levels">
               <i class="fa-solid fa-trash-can"></i>
             </button>
           {{/if}}
@@ -134,13 +133,13 @@
       <nav class="pf2e-lp-subbar">
         <div class="pf2e-lp-tabs">
           <button type="button" class="pf2e-lp-tab {{#if isViewFocus}}is-active{{/if}}" data-lp-action="set-view" data-view="focus">
-            <i class="fa-solid fa-sliders"></i> Level {{focusedLevel.level}} Focus
+            Level {{focusedLevel.level}} Plan
           </button>
           <button type="button" class="pf2e-lp-tab {{#if isViewOverview}}is-active{{/if}}" data-lp-action="set-view" data-view="overview">
-            <i class="fa-solid fa-table-list"></i> 1&ndash;20 Roadmap
+            Roadmap
           </button>
           <button type="button" class="pf2e-lp-tab {{#if isViewSummary}}is-active{{/if}}" data-lp-action="set-view" data-view="summary">
-            <i class="fa-solid fa-award"></i> Lv 20 Build Summary
+            Plan Summary
           </button>
         </div>
 
@@ -170,49 +169,44 @@
               <div class="pf2e-lp-level-banner-left">
                 <h3>Level {{focusedLevel.level}}</h3>
                 {{#if focusedLevel.isNextLevel}}
-                  <span class="pf2e-lp-banner-tag is-next">Next Level-Up Target &mdash; Editable Plan</span>
+                  <span class="pf2e-lp-banner-tag is-next">Next Level</span>
                 {{else}}
                   {{#if focusedLevel.isFuture}}
-                    <span class="pf2e-lp-banner-tag is-future">Future Planned Level &mdash; Editable</span>
+                    <span class="pf2e-lp-banner-tag is-future">Planned</span>
                   {{else}}
                     {{#if focusedLevel.isCurrent}}
-                      <span class="pf2e-lp-banner-tag is-current">Current Character Level &mdash; Live Sheet</span>
+                      <span class="pf2e-lp-banner-tag is-current">Current</span>
                     {{else}}
-                      <span class="pf2e-lp-banner-tag is-past">Past Level &mdash; Live Sheet (Read-Only)</span>
+                      <span class="pf2e-lp-banner-tag is-past">Past</span>
                     {{/if}}
                   {{/if}}
                 {{/if}}
               </div>
               <div class="pf2e-lp-level-banner-right">
-                {{#if focusedLevel.isFuture}}
-                  <span class="pf2e-lp-banner-hint">Drag &amp; drop feats, spells, or formulas from PF2e Compendium Browser directly onto any slot below.</span>
-                {{else}}
-                  <span class="pf2e-lp-banner-hint">Showing active choices currently on the character sheet.</span>
+                {{#unless focusedLevel.isFuture}}
                   {{#if focusedLevel.canRevertToThisLevel}}
                     <button
                       type="button"
                       class="pf2e-lp-btn pf2e-lp-btn-sm pf2e-lp-btn-revert"
                       data-lp-action="revert-to-level"
                       data-level="{{focusedLevel.level}}"
-                      title="Save Level {{focusedLevel.revertRangeLabel}} build choices into your Build Plan and revert {{roadmap.actorName}} back to Level {{focusedLevel.level}}"
+                      title="Revert to Level {{focusedLevel.level}}"
                     >
-                      <i class="fa-solid fa-rotate-left"></i> Revert to Lv {{focusedLevel.level}}
+                      Revert to Lv {{focusedLevel.level}}
                     </button>
                   {{/if}}
-                {{/if}}
+                {{/unless}}
               </div>
             </div>
 
             {{#if focusedLevel.showLevel1IncompleteBanner}}
               <div class="pf2e-lp-lv1-callout">
                 <span>
-                  <i class="fa-solid fa-clipboard-check"></i>
-                  <strong>Level 1 still has {{focusedLevel.level1MissingCount}} incomplete item(s) on the live sheet</strong>
-                  &mdash; fill Ancestry, Background, Class, Boosts, Skills, or Level 1 Feats directly from the Checklist.
+                  <strong>Level 1 has {{focusedLevel.level1MissingCount}} missing item(s) on the live sheet.</strong>
                 </span>
                 {{#if hasCheckerCallback}}
                   <button type="button" class="pf2e-lp-btn pf2e-lp-btn-gold pf2e-lp-btn-sm" data-lp-action="open-checker">
-                    <i class="fa-solid fa-clipboard-check"></i> Finish Level 1 in Checklist
+                    <i class="fa-solid fa-clipboard-check"></i> Open Checklist
                   </button>
                 {{/if}}
               </div>
@@ -222,8 +216,7 @@
             {{#if focusedLevel.hasClassFeatures}}
               <section class="pf2e-lp-panel">
                 <div class="pf2e-lp-panel-head">
-                  <h4><i class="fa-solid fa-shield-halved"></i> Class Features Unlocked (Auto-Granted)</h4>
-                  <span class="pf2e-lp-hint">Click any feature to inspect its full rules</span>
+                  <h4>Class Features</h4>
                 </div>
                 <div class="pf2e-lp-feature-chips">
                   {{#each focusedLevel.classFeatures}}
@@ -247,7 +240,7 @@
             {{#if focusedLevel.hasBoosts}}
               <section class="pf2e-lp-panel">
                 <div class="pf2e-lp-panel-head">
-                  <h4><i class="fa-solid fa-dumbbell"></i> Attribute Boosts</h4>
+                  <h4>Attribute Boosts</h4>
                   <span class="pf2e-lp-hint">
                     {{focusedLevel.boostInfo.selectedCount}} / {{focusedLevel.boostInfo.expected}} selected
                     {{#if roadmap.variants.gradualBoostsEnabled}}&middot; Gradual Ability Boosts (1 per level){{/if}}
@@ -275,22 +268,22 @@
             {{#if focusedLevel.hasIntBonus}}
               <section class="pf2e-lp-panel pf2e-lp-int-panel">
                 <div class="pf2e-lp-panel-head">
-                  <h4><i class="fa-solid fa-brain"></i> INT Increase Bonus ({{focusedLevel.intBonusInfo.fromModStr}} &rarr; {{focusedLevel.intBonusInfo.toModStr}})</h4>
-                  <span class="pf2e-lp-hint">Grants <strong>+1 Trained Skill</strong> and <strong>+1 Language</strong></span>
+                  <h4>INT Bonus ({{focusedLevel.intBonusInfo.fromModStr}} &rarr; {{focusedLevel.intBonusInfo.toModStr}})</h4>
+                  <span class="pf2e-lp-hint">+1 Skill, +1 Language</span>
                 </div>
                 {{#if focusedLevel.canEditThisLevel}}
                   <div class="pf2e-lp-int-grid">
                     <div class="pf2e-lp-int-field">
                       <label for="pf2e-lp-int-skill-select">Bonus Trained Skill</label>
                       <select id="pf2e-lp-int-skill-select" class="pf2e-lp-select" data-level="{{focusedLevel.level}}">
-                        <option value="">-- Choose Untrained Skill or New Lore --</option>
+                        <option value="">-- Choose Skill --</option>
                         {{#each focusedLevel.intBonusInfo.skillOptions}}
                           <option value="{{this.slug}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
                         {{/each}}
                       </select>
                       {{#unless focusedLevel.intBonusInfo.chosenValid}}
                         <span class="pf2e-lp-warn-inline">
-                          <i class="fa-solid fa-triangle-exclamation"></i> Selected skill is already trained at an earlier level.
+                          Selected skill is already trained at an earlier level.
                         </span>
                       {{/unless}}
                     </div>
@@ -303,7 +296,7 @@
                         list="pf2e-lp-lang-datalist-{{focusedLevel.level}}"
                         data-level="{{focusedLevel.level}}"
                         value="{{focusedLevel.intBonusInfo.chosenLanguage}}"
-                        placeholder="Choose or type a language (e.g. Draconic)..."
+                        placeholder="Language..."
                       />
                       <datalist id="pf2e-lp-lang-datalist-{{focusedLevel.level}}">
                         {{#each focusedLevel.intBonusInfo.languageOptions}}
@@ -319,13 +312,13 @@
             {{#if focusedLevel.hasSkillIncrease}}
               <section class="pf2e-lp-panel">
                 <div class="pf2e-lp-panel-head">
-                  <h4><i class="fa-solid fa-graduation-cap"></i> Skill Increase</h4>
-                  <span class="pf2e-lp-hint">Max legal proficiency at Lv {{focusedLevel.level}}: <strong>{{focusedLevel.skillIncreaseInfo.maxLegalLabel}}</strong></span>
+                  <h4>Skill Increase</h4>
+                  <span class="pf2e-lp-hint">Max: <strong>{{focusedLevel.skillIncreaseInfo.maxLegalLabel}}</strong></span>
                 </div>
                 {{#if focusedLevel.canEditThisLevel}}
                   <div class="pf2e-lp-skill-row">
                     <select id="pf2e-lp-skill-select" class="pf2e-lp-select" data-level="{{focusedLevel.level}}">
-                      <option value="">-- Choose Skill to Increase at Level {{focusedLevel.level}} --</option>
+                      <option value="">-- Choose Skill --</option>
                       {{#each focusedLevel.skillIncreaseInfo.options}}
                         <option value="{{this.slug}}" {{#if this.selected}}selected{{/if}}>
                           {{this.label}}{{#if this.invalid}} (Exceeds Lv Cap){{/if}}
@@ -334,12 +327,12 @@
                     </select>
                     {{#unless focusedLevel.skillIncreaseInfo.chosenValid}}
                       <span class="pf2e-lp-warn-inline">
-                        <i class="fa-solid fa-triangle-exclamation"></i> Selected skill exceeds Level {{focusedLevel.level}} rank cap.
+                        Selected skill exceeds Level {{focusedLevel.level}} rank cap.
                       </span>
                     {{/unless}}
                   </div>
                 {{else}}
-                  <div class="pf2e-lp-muted">Skill increase for Level {{focusedLevel.level}} is tracked directly on the live character sheet.</div>
+                  <div class="pf2e-lp-muted">Tracked on live sheet.</div>
                 {{/if}}
               </section>
             {{/if}}
@@ -348,14 +341,7 @@
             {{#if focusedLevel.hasFeatSlots}}
               <section class="pf2e-lp-panel">
                 <div class="pf2e-lp-panel-head">
-                  <h4><i class="fa-solid fa-star"></i> Feat Slots</h4>
-                  <span class="pf2e-lp-hint">
-                    {{#if focusedLevel.canEditThisLevel}}
-                      Use Quick Pick, open PF2e Compendium Browser, or drag &amp; drop a feat onto any card
-                    {{else}}
-                      Live slotted feats from character sheet
-                    {{/if}}
-                  </span>
+                  <h4>Feat Slots</h4>
                 </div>
 
                 <div class="pf2e-lp-slots-grid">
@@ -407,7 +393,7 @@
                                   {{else}}
                                     {{#if ../../focusedLevel.canEditThisLevel}}
                                       <button type="button" class="pf2e-lp-btn pf2e-lp-btn-sm pf2e-lp-subchoice-pick" data-lp-action="pick-feat-choice" data-level="{{../../focusedLevel.level}}" data-slot-key="{{../slotKey}}" data-choice-flag="{{this.flag}}">
-                                        <i class="fa-solid fa-magnifying-glass"></i> Pick Granted Feat (Lv &le; {{this.maxLevel}})
+                                        <i class="fa-solid fa-magnifying-glass"></i> Pick Feat (Lv &le; {{this.maxLevel}})
                                       </button>
                                     {{/if}}
                                   {{/if}}
@@ -430,9 +416,9 @@
                       {{else}}
                         <div class="pf2e-lp-slot-placeholder">
                           {{#if ../focusedLevel.canEditThisLevel}}
-                            Drop a feat here or pick one below
+                            Empty (drop or pick)
                           {{else}}
-                            Empty slot on character sheet
+                            Empty
                           {{/if}}
                         </div>
                       {{/if}}
@@ -440,7 +426,7 @@
                       {{#if this.hasWarnings}}
                         <div class="pf2e-lp-slot-warnings">
                           {{#each this.warnings}}
-                            <div class="pf2e-lp-slot-warn-line"><i class="fa-solid fa-triangle-exclamation"></i> {{this}}</div>
+                            <div class="pf2e-lp-slot-warn-line">{{this}}</div>
                           {{/each}}
                         </div>
                       {{/if}}
@@ -450,8 +436,8 @@
                           <button type="button" class="pf2e-lp-btn pf2e-lp-btn-sm pf2e-lp-btn-gold" data-lp-action="pick-feat" data-level="{{../focusedLevel.level}}" data-slot-key="{{this.slotKey}}">
                             <i class="fa-solid fa-magnifying-glass"></i> Pick
                           </button>
-                          <button type="button" class="pf2e-lp-btn pf2e-lp-btn-sm" data-lp-action="browse-feat" data-level="{{../focusedLevel.level}}" data-slot-key="{{this.slotKey}}" title="Open PF2e's native Compendium Browser filtered for this slot">
-                            <i class="fa-solid fa-compass"></i> Browse
+                          <button type="button" class="pf2e-lp-btn pf2e-lp-btn-sm" data-lp-action="browse-feat" data-level="{{../focusedLevel.level}}" data-slot-key="{{this.slotKey}}" title="Browse feats">
+                            Browse
                           </button>
                           {{#if this.filled}}
                             <button type="button" class="pf2e-lp-btn pf2e-lp-btn-sm pf2e-lp-btn-danger" data-lp-action="clear-feat" data-level="{{../focusedLevel.level}}" data-slot-key="{{this.slotKey}}" title="Clear planned feat">
@@ -479,7 +465,7 @@
               >
                 <div class="pf2e-lp-panel-head">
                   <h4>
-                    <i class="fa-solid fa-hat-wizard"></i> Spellcasting &amp; Planned Spells
+                    Spellcasting
                     {{#if focusedLevel.hasMandatorySpells}}
                       <span class="pf2e-lp-formula-counter {{#if focusedLevel.spellsComplete}}is-complete{{else}}is-incomplete{{/if}}">
                         {{focusedLevel.spellGoalBannerText}}
@@ -499,7 +485,7 @@
                         data-max-rank="{{focusedLevel.defaultSpellMaxRank}}"
                         data-unlock-rank="{{focusedLevel.defaultSpellUnlockRank}}"
                       >
-                        <i class="fa-solid fa-plus"></i> Pick Spells
+                        <i class="fa-solid fa-magnifying-glass"></i> Pick Spells
                       </button>
                       <button
                         type="button"
@@ -509,9 +495,9 @@
                         data-elements="{{focusedLevel.defaultSpellElementsCsv}}"
                         data-max-rank="{{focusedLevel.defaultSpellMaxRank}}"
                         data-unlock-rank="{{focusedLevel.defaultSpellUnlockRank}}"
-                        title="Open PF2e Compendium Browser filtered for this spell rank"
+                        title="Browse spells"
                       >
-                        <i class="fa-solid fa-compass"></i> Browse Spells
+                        Browse
                       </button>
                     </div>
                   {{/if}}
@@ -548,7 +534,7 @@
                               data-unlock-rank="{{this.unlockedNewRank}}"
                               title="Pick {{this.traditionLabel}} spells for {{this.title}}"
                             >
-                              <i class="fa-solid fa-plus"></i> Pick
+                              <i class="fa-solid fa-magnifying-glass"></i> Pick
                             </button>
                             <button
                               type="button"
@@ -559,7 +545,7 @@
                               data-max-rank="{{this.maxRank}}"
                               data-unlock-rank="{{this.unlockedNewRank}}"
                             >
-                              <i class="fa-solid fa-compass"></i> Browse {{this.traditionLabel}}
+                              Browse
                             </button>
                           </div>
                         {{/if}}
@@ -571,8 +557,8 @@
                 {{#if focusedLevel.hasAutoGrantedSpells}}
                   <div class="pf2e-lp-auto-spells-box">
                     <div class="pf2e-lp-auto-spells-head">
-                      <span><i class="fa-solid fa-sparkles"></i> Auto-Granted Spells (Subclass / Focus / Deity)</span>
-                      <span class="pf2e-lp-hint">Added automatically on Sync &amp; Level-Up</span>
+                      <span>Auto-Granted Spells</span>
+                      <span class="pf2e-lp-hint">Auto-added on level-up</span>
                     </div>
                     <div class="pf2e-lp-planned-spells">
                       {{#each focusedLevel.autoGrantedSpells}}
@@ -664,7 +650,7 @@
                 {{else}}
                   {{#if focusedLevel.canEditThisLevel}}
                     <div class="pf2e-lp-drop-hint">
-                      Click <strong>Pick Spells</strong> or drag &amp; drop spells from PF2e Compendium Browser here to plan them for Level {{focusedLevel.level}}.
+                      Drop spells here or click Pick Spells.
                     </div>
                   {{/if}}
                 {{/if}}
@@ -683,7 +669,7 @@
               >
                 <div class="pf2e-lp-panel-head">
                   <h4>
-                    <i class="fa-solid fa-flask"></i> Alchemist Free Formulas
+                    Alchemist Formulas
                     {{#if focusedLevel.isAlchemistFutureGain}}
                       <span class="pf2e-lp-formula-counter {{#if focusedLevel.formulasComplete}}is-complete{{else}}is-incomplete{{/if}}">
                         {{focusedLevel.plannedFormulasCount}} / {{focusedLevel.formulaMilestone.gain}} planned
@@ -698,16 +684,16 @@
                         data-lp-action="pick-formula"
                         data-level="{{focusedLevel.level}}"
                       >
-                        <i class="fa-solid fa-plus"></i> Pick Formulas
+                        <i class="fa-solid fa-magnifying-glass"></i> Pick Formulas
                       </button>
                       <button
                         type="button"
                         class="pf2e-lp-btn pf2e-lp-btn-sm"
                         data-lp-action="browse-formulas"
                         data-max-level="{{focusedLevel.level}}"
-                        title="Open PF2e Compendium Browser filtered to Alchemical items up to Level {{focusedLevel.level}}"
+                        title="Browse alchemical formulas"
                       >
-                        <i class="fa-solid fa-compass"></i> Browse Formulas
+                        Browse
                       </button>
                     </div>
                   {{/if}}
@@ -748,10 +734,10 @@
                 {{else}}
                   {{#if focusedLevel.canEditThisLevel}}
                     <div class="pf2e-lp-drop-hint is-formula-drop">
-                      Click <strong>Pick Formulas</strong>, open <strong>Browse Formulas</strong>, or drag &amp; drop alchemical items from PF2e Compendium Browser here to plan your free Level {{focusedLevel.level}} formulas.
+                      Drop items here or click Pick Formulas.
                     </div>
                   {{else}}
-                    <div class="pf2e-lp-muted">Active formulas for Levels 1&ndash;{{roadmap.currentLevel}} are tracked on the character sheet Crafting tab ({{roadmap.checkerReport.formulas.current}} / {{roadmap.checkerReport.formulas.expected}} recorded).</div>
+                    <div class="pf2e-lp-muted">Tracked on Crafting tab ({{roadmap.checkerReport.formulas.current}}/{{roadmap.checkerReport.formulas.expected}}).</div>
                   {{/if}}
                 {{/if}}
               </section>
@@ -766,8 +752,8 @@
         {{#if isViewOverview}}
           <section class="pf2e-lp-panel">
             <div class="pf2e-lp-panel-head">
-              <h4><i class="fa-solid fa-table-list"></i> Level 1&ndash;20 Roadmap Overview</h4>
-              <span class="pf2e-lp-hint">Click any level row to edit its boosts, skills, feats, and spells</span>
+              <h4>1&ndash;20 Roadmap</h4>
+              <span class="pf2e-lp-hint">Click a row to edit</span>
             </div>
 
             <div class="pf2e-lp-overview-table">
@@ -833,8 +819,8 @@
           <div class="pf2e-lp-summary-grid">
             <section class="pf2e-lp-panel">
               <div class="pf2e-lp-panel-head">
-                <h4><i class="fa-solid fa-dumbbell"></i> Final Level 20 Projected Attributes</h4>
-                <span class="pf2e-lp-hint">* indicates a PF2e partial boost</span>
+                <h4>Lv 20 Attributes</h4>
+                <span class="pf2e-lp-hint">* Partial boost</span>
               </div>
               <div class="pf2e-lp-summary-attrs">
                 {{#each roadmap.finalProjectedAttrs}}
@@ -848,8 +834,7 @@
 
             <section class="pf2e-lp-panel">
               <div class="pf2e-lp-panel-head">
-                <h4><i class="fa-solid fa-graduation-cap"></i> Final Projected Skill Proficiencies</h4>
-                <span class="pf2e-lp-hint">Live skills + planned Lv 1&ndash;20 increases</span>
+                <h4>Lv 20 Skills</h4>
               </div>
               <div class="pf2e-lp-summary-skills">
                 {{#each roadmap.finalProjectedSkills}}
@@ -864,8 +849,7 @@
 
           <section class="pf2e-lp-panel">
             <div class="pf2e-lp-panel-head">
-              <h4><i class="fa-solid fa-star"></i> Complete Feat Progression (Live &amp; Planned)</h4>
-              <span class="pf2e-lp-hint">Click any feat to open its sheet</span>
+              <h4>Feat Progression</h4>
             </div>
             {{#if hasSummaryFeats}}
               <div class="pf2e-lp-summary-feats">
@@ -896,9 +880,8 @@
 
     {{else}}
       <div class="pf2e-lp-empty-main">
-        <i class="fa-solid fa-stairs"></i>
         <h3>No Character Selected</h3>
-        <p>Create or select a player character to plan Levels 1&ndash;20 and apply guided level-ups.</p>
+        <p>Select a character to plan levels 1&ndash;20.</p>
       </div>
     {{/if}}
   </main>

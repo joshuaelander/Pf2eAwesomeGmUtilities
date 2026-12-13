@@ -5,7 +5,7 @@
     <div class="pf2e-gs-search-wrap">
       <i class="fa-solid fa-magnifying-glass pf2e-gs-search-icon"></i>
       <input type="text" class="pf2e-gs-search" value="{{searchQuery}}"
-        placeholder="Filter all tables & rules (e.g. stealth, fly, poison, ritual, chase, influence, hexploration)..."
+        placeholder="Search rules &amp; tables..."
         autocomplete="off" />
       <button type="button" class="pf2e-gs-search-clear" title="Clear filter"
         style="{{#unless searchQuery}}display:none;{{/unless}}">
@@ -14,7 +14,7 @@
     </div>
 
     <div class="pf2e-gs-level-bar"
-      title="Highlight rows and calculate DCs for this level (click Party to snap back to Party Level {{partyLevel}})">
+      title="Focus level for DCs &amp; highlighted rows">
       <span class="pf2e-gs-level-label">Focus Lv</span>
       <button type="button" class="pf2e-gs-btn pf2e-gs-btn-icon" data-gs-action="level-step" data-delta="-1"
         title="Decrease Focus Level">
@@ -25,19 +25,17 @@
         title="Increase Focus Level">
         <i class="fa-solid fa-plus"></i>
       </button>
-      {{#unless isAtPartyLevel}}
-      <button type="button" class="pf2e-gs-btn pf2e-gs-btn-xs" data-gs-action="reset-party-level"
-        title="Reset to Party Level {{partyLevel}}">
+      <button type="button" class="pf2e-gs-btn pf2e-gs-btn-xs pf2e-gs-party-reset" data-gs-action="reset-party-level"
+        {{#if isAtPartyLevel}}disabled{{/if}}
+        title="{{#if isAtPartyLevel}}Matches Party Level {{partyLevel}}{{else}}Reset to Party Level {{partyLevel}}{{/if}}">
         Party ({{partyLevel}})
       </button>
-      {{/unless}}
     </div>
 
     <button type="button"
       class="pf2e-gs-btn {{#if customizeOpen}}is-active{{/if}} {{#if hasHiddenCards}}pf2e-gs-btn-accent{{/if}}"
       data-gs-action="toggle-customize"
-      title="Check or uncheck GM Screen sections to customize your layout (saves automatically)">
-      <i class="fa-solid fa-sliders"></i>
+      title="Show or hide sections">
       <span class="pf2e-gs-cust-btn-label">Customize{{#if hiddenCardCount}} ({{hiddenCardCount}} hidden){{/if}}</span>
     </button>
   </header>
@@ -48,7 +46,6 @@
     <button type="button"
       class="pf2e-gs-tab {{#if this.isActive}}is-active{{/if}} {{#if this.allHidden}}is-all-hidden{{/if}}"
       data-gs-action="select-tab" data-tab="{{this.id}}">
-      <i class="{{this.icon}}"></i>
       <span>{{this.label}}</span>
     </button>
     {{/each}}
@@ -59,18 +56,16 @@
   <div class="pf2e-gs-customize-drawer {{#if customizeOpen}}is-open{{/if}}">
     <div class="pf2e-gs-customize-head">
       <div class="pf2e-gs-customize-title">
-        <i class="fa-solid fa-sliders"></i>
-        <strong>Customize Visible Sections</strong>
-        <span class="pf2e-gs-subhint">Changes save automatically · Live Search still finds hidden sections when you need
-          them mid-session</span>
+        <strong>Visible Sections</strong>
+        <span class="pf2e-gs-subhint">Auto-saved · Search still finds hidden sections</span>
       </div>
       <div class="pf2e-gs-customize-actions">
         <button type="button" class="pf2e-gs-btn pf2e-gs-btn-xs" data-gs-action="show-all-cards"
           style="{{#unless hasHiddenCards}}display:none;{{/unless}}">
-          <i class="fa-solid fa-eye"></i> Show All
+          Show All
         </button>
         <button type="button" class="pf2e-gs-btn pf2e-gs-btn-gold pf2e-gs-btn-xs" data-gs-action="toggle-customize">
-          <i class="fa-solid fa-check"></i> Done
+          Done
         </button>
       </div>
     </div>
@@ -80,7 +75,7 @@
         {{#each customizeGroups}}
         <div class="pf2e-gs-cust-group">
           <div class="pf2e-gs-cust-group-head">
-            <span><i class="{{this.icon}}"></i> {{this.label}}</span>
+            <span>{{this.label}}</span>
             <button type="button" class="pf2e-gs-cust-link" data-gs-action="toggle-tab-cards" data-tab="{{this.tabId}}">
               {{#if this.allVisible}}Hide All{{else}}Show All{{/if}}
             </button>
@@ -113,10 +108,9 @@
         data-gs-card="dc-calculator"
         data-gs-keywords="dc calculator simple level adjustment difficulty check prompt chat">
         <div class="pf2e-gs-card-head">
-          <h4><i class="fa-solid fa-bullseye"></i> Quick DC Calculator &amp; Simple DCs</h4>
+          <h4><i class="fa-solid fa-bullseye"></i> DC Calculator &amp; Simple DCs</h4>
           <div class="pf2e-gs-card-head-right">
-            <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
-            <span class="pf2e-gs-subhint">Click any Adjustment chip, Simple DC, or Level row to update live</span>
+            <span class="pf2e-gs-hidden-tag">Hidden</span>
           </div>
         </div>
 
@@ -138,7 +132,7 @@
             </div>
 
             <div class="pf2e-gs-check-sender">
-              <select class="pf2e-gs-select pf2e-gs-check-skill" title="Check type to post to Chat">
+              <select class="pf2e-gs-select pf2e-gs-check-skill" title="Check type">
                 {{#each quickCheckSkills}}
                 <option value="{{this.slug}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
                 {{/each}}
@@ -148,8 +142,8 @@
                 Secret
               </label>
               <button type="button" class="pf2e-gs-btn pf2e-gs-btn-gold" data-gs-action="send-check-chat"
-                title="Post a clickable PF2e @Check prompt for DC {{finalDc}} to Foundry Chat">
-                <i class="fa-solid fa-dice-d20"></i> Chat @Check
+                title="Post DC {{finalDc}} @Check to chat">
+                Post @Check
               </button>
             </div>
           </div>
@@ -168,7 +162,7 @@
             {{#each simpleDcs}}
             <div class="pf2e-gs-simple-box {{#if this.isActive}}is-active{{/if}}" data-gs-action="set-simple-dc"
               data-rank="{{this.rank}}" data-dc="{{this.dc}}"
-              title="Click to toggle {{this.rank}} Simple DC ({{this.dc}})">
+              title="Toggle {{this.rank}} Simple DC">
               <div class="pf2e-gs-simple-rank">{{this.rank}}</div>
               <div class="pf2e-gs-simple-dc">{{this.dc}}</div>
             </div>
@@ -186,7 +180,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-table-list"></i> DC by Level (0–25)</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">Click any level to focus</span>
             </div>
           </div>
@@ -231,9 +225,9 @@
         <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'degrees-of-success')}}is-user-hidden{{/if}}"
           data-gs-card="degrees-of-success" data-gs-keywords="degrees of success critical failure nat 20 nat 1 tie">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-scale-balanced"></i> Degrees of Success</h4>
+            <h4><i class="fa-solid fa-dice-d20"></i> Degrees of Success</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
@@ -254,9 +248,9 @@
         <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'counteract')}}is-user-hidden{{/if}}"
           data-gs-card="counteract" data-gs-keywords="counteract dispel magic cleanse affliction rank check dc spell dc modifier item hazard level">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-wand-sparkles"></i> Counteract Calculator &amp; Rules</h4>
+            <h4><i class="fa-solid fa-wand-sparkles"></i> Counteract</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">Non-spell Rank = ⌈Level / 2⌉</span>
             </div>
           </div>
@@ -324,7 +318,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-star"></i> Hero Points</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">Max 3 · Resets each session</span>
             </div>
           </div>
@@ -342,9 +336,9 @@
           data-gs-card="flat-checks"
           data-gs-keywords="flat check dc 5 dc 11 dc 15 concealed hidden stupefied grabbed dying persistent recovery">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-dice-d20"></i> Key Flat Checks</h4>
+            <h4><i class="fa-solid fa-dice"></i> Key Flat Checks</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">Unmodified d20 only (no bonuses)</span>
             </div>
           </div>
@@ -367,9 +361,9 @@
           data-gs-card="secret-checks"
           data-gs-keywords="secret check checks blind gm roll metagaming seek sense motive hide sneak recall knowledge decipher writing investigate search avoid notice lie impersonate create forgery conceal object gather information identify magic alchemy recognize spell sense direction illusion divination augury">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-user-secret"></i> Secret Checks</h4>
+            <h4><i class="fa-solid fa-eye-slash"></i> Secret Checks</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">GM rolls · Result hidden</span>
             </div>
           </div>
@@ -411,10 +405,10 @@
         data-gs-card="combat-actions"
         data-gs-keywords="combat actions trip grapple shove disarm reposition demoralize feint diversion tumble escape aid persistent damage map">
         <div class="pf2e-gs-card-head">
-          <h4><i class="fa-solid fa-swords"></i> Common Combat Actions (Remaster)</h4>
+          <h4><i class="fa-solid fa-hand-fist"></i> Common Combat Actions (Remaster)</h4>
           <div class="pf2e-gs-card-head-right">
-            <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
-            <span class="pf2e-gs-subhint">Actions with the Attack trait incur Multiple Attack Penalty (MAP)</span>
+            <span class="pf2e-gs-hidden-tag">Hidden</span>
+            <span class="pf2e-gs-subhint">Attack trait incurs MAP</span>
           </div>
         </div>
         <div class="pf2e-gs-card-body">
@@ -450,7 +444,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-shield-halved"></i> Cover</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
@@ -480,9 +474,9 @@
           data-gs-card="detection"
           data-gs-keywords="detection concealed hidden undetected unnoticed observed flat check stealth seek">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-eye-slash"></i> Concealment &amp; Detection States</h4>
+            <h4><i class="fa-solid fa-eye"></i> Concealment &amp; Detection States</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
@@ -512,9 +506,9 @@
           data-gs-card="stealth-sneaking"
           data-gs-keywords="stealth sneak sneaking hide seek point out perception cover concealment hidden undetected">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-user-ninja"></i> Stealth, Hide, Sneak &amp; Seek</h4>
+            <h4><i class="fa-solid fa-user-secret"></i> Stealth, Hide, Sneak &amp; Seek</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
@@ -533,7 +527,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-ghost"></i> Invisibility Rules</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
@@ -550,9 +544,9 @@
           data-gs-card="dying-recovery"
           data-gs-keywords="dying wounded doomed recovery check stabilize 0 hp death initiative">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-heart-pulse"></i> Dying, Wounded &amp; Recovery (Remaster)</h4>
+            <h4><i class="fa-solid fa-heart-crack"></i> Dying, Wounded &amp; Recovery (Remaster)</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
@@ -571,7 +565,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-person-falling"></i> Falling, Terrain &amp; Suffocation</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
@@ -590,7 +584,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-horse"></i> Mounted Combat</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
@@ -607,9 +601,9 @@
           data-gs-card="flying-rules"
           data-gs-keywords="fly flying aerial flight hover upward difficult terrain maneuver in flight arrest a fall dc 15">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-feather-pointed"></i> Flying &amp; Aerial Combat</h4>
+            <h4><i class="fa-solid fa-feather"></i> Flying &amp; Aerial Combat</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
@@ -628,7 +622,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-water"></i> Swimming &amp; Underwater Combat</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
@@ -647,7 +641,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-hourglass-half"></i> Delay, Ready, Shield Block &amp; Squeezing</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
@@ -664,9 +658,9 @@
           data-gs-card="hazards-haunts"
           data-gs-keywords="hazard hazards haunt haunts trap traps simple complex disable thievery religion stealth initiative routine hardness">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-skull-crossbones"></i> Hazards &amp; Haunts (Simple &amp; Complex)</h4>
+            <h4><i class="fa-solid fa-triangle-exclamation"></i> Hazards &amp; Haunts</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
@@ -693,9 +687,9 @@
           data-gs-card="afflictions-core"
           data-gs-keywords="affliction afflictions stage stages onset interval maximum duration virulent counteract cleanse">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-vial-virus"></i> Afflictions Core Rules (Stages &amp; Onset)</h4>
+            <h4><i class="fa-solid fa-skull-crossbones"></i> Afflictions Core Rules</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
@@ -712,9 +706,9 @@
           data-gs-card="poison-rules"
           data-gs-keywords="poison poisons injury contact ingested inhaled multiple exposure stack treat poison medicine">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-flask-vial"></i> Poison Rules</h4>
+            <h4><i class="fa-solid fa-flask"></i> Poison Rules</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">Multiple exposures stack!</span>
             </div>
           </div>
@@ -732,9 +726,9 @@
           data-gs-card="disease-rules"
           data-gs-keywords="disease diseases plague sickness infection treat disease medicine bed rest cleanse affliction">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-bacteria"></i> Disease Rules</h4>
+            <h4><i class="fa-solid fa-virus"></i> Disease Rules</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">Re-exposure does NOT stack</span>
             </div>
           </div>
@@ -752,9 +746,9 @@
           data-gs-card="curse-rules"
           data-gs-keywords="curse curses cursed item hex cleanse affliction counteract ritual remove curse">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-hand-sparkles"></i> Curse Rules</h4>
+            <h4><i class="fa-solid fa-hat-wizard"></i> Curse Rules</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">Cleanse Affliction Rank 4+</span>
             </div>
           </div>
@@ -774,7 +768,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-wine-bottle"></i> Drugs, Alcohol &amp; Addiction</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">Alcohol: DC 12 Fort · 10 min/stage</span>
             </div>
           </div>
@@ -816,9 +810,9 @@
         data-gs-card="subsystem-victory-points"
         data-gs-keywords="subsystem subsystems victory points vp framework threshold round dc scaling gm core">
         <div class="pf2e-gs-card-head">
-          <h4><i class="fa-solid fa-diagram-project"></i> Victory Points (Core Subsystem Framework)</h4>
+          <h4><i class="fa-solid fa-trophy"></i> Victory Points</h4>
           <div class="pf2e-gs-card-head-right">
-            <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+            <span class="pf2e-gs-hidden-tag">Hidden</span>
             <span class="pf2e-gs-subhint">Lv {{focusLevel}} DC: <strong>{{levelStandardDc}}</strong> (Easy
               {{levelEasyDc}} · Hard {{levelHardDc}})</span>
           </div>
@@ -862,7 +856,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-person-running"></i> Chases</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">~8–10 obstacles · 1 CP / PC</span>
             </div>
           </div>
@@ -880,9 +874,9 @@
           data-gs-card="subsystem-influence"
           data-gs-keywords="influence social encounter gala negotiation discover discovery dc weakness resistance bias ip">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-handshake"></i> Influence (Social Encounters)</h4>
+            <h4><i class="fa-solid fa-comments"></i> Influence (Social Encounters)</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">Discover or Influence / round</span>
             </div>
           </div>
@@ -902,7 +896,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-book-open"></i> Research (Libraries &amp; Archives)</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">Max RP cap per source</span>
             </div>
           </div>
@@ -922,7 +916,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-mask"></i> Infiltration (Heists)</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">IP vs Awareness (AP) · Edge Points</span>
             </div>
           </div>
@@ -940,9 +934,9 @@
           data-gs-card="subsystem-duels"
           data-gs-keywords="duel duels combat martial spellcasting initiative tradition focus dueling counter first blood">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-khanda"></i> Duels (Martial &amp; Spellcasting)</h4>
+            <h4><i class="fa-solid fa-crosshairs"></i> Duels (Martial &amp; Spellcasting)</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">Combat: re-roll init. · Spell: Dueling Counter</span>
             </div>
           </div>
@@ -960,9 +954,9 @@
           data-gs-card="subsystem-reputation"
           data-gs-keywords="reputation faction standing revered admired liked ignored disliked hated hunted favor disservice">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-crown"></i> Reputation (Factions &amp; Standing)</h4>
+            <h4><i class="fa-solid fa-scale-balanced"></i> Reputation (Factions &amp; Standing)</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">Scale: -50 to +50</span>
             </div>
           </div>
@@ -1000,9 +994,9 @@
           data-gs-card="subsystem-hexploration"
           data-gs-keywords="hexploration hex wilderness map reconnoiter travel forced march camp exploration 12 mile">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-map-location-dot"></i> Hexploration (Wilderness &amp; Mapping)</h4>
+            <h4><i class="fa-solid fa-map"></i> Hexploration (Wilderness &amp; Mapping)</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">12-mile hexes · Slowest Speed</span>
             </div>
           </div>
@@ -1038,7 +1032,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-ship"></i> Vehicles &amp; Piloting</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">1 move / round · Momentum</span>
             </div>
           </div>
@@ -1056,9 +1050,9 @@
           data-gs-card="subsystem-leadership"
           data-gs-keywords="leadership organization guild followers lieutenants base upkeep windfalls opportunities troubles events downtime">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-users-gear"></i> Leadership &amp; Organizations</h4>
+            <h4><i class="fa-solid fa-crown"></i> Leadership &amp; Organizations</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">Base, Windfalls, Opportunities &amp; Troubles</span>
             </div>
           </div>
@@ -1086,7 +1080,7 @@
         <div class="pf2e-gs-card-head">
           <h4><i class="fa-solid fa-compass"></i> Exploration Activities</h4>
           <div class="pf2e-gs-card-head-right">
-            <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+            <span class="pf2e-gs-hidden-tag">Hidden</span>
           </div>
         </div>
         <div class="pf2e-gs-card-body">
@@ -1119,9 +1113,9 @@
           data-gs-card="light-vision"
           data-gs-keywords="light dim darkness vision darkvision low-light torch lantern senses precise imprecise vague tremorsense">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-lightbulb"></i> Light, Vision &amp; Senses</h4>
+            <h4><i class="fa-solid fa-sun"></i> Light, Vision &amp; Senses</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
@@ -1140,7 +1134,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-door-closed"></i> Object Hardness, Doors &amp; Environment</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
@@ -1158,7 +1152,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-route"></i> Overland Travel Speed</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">8 hrs/day (½ difficult terrain)</span>
             </div>
           </div>
@@ -1193,7 +1187,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-kit-medical"></i> Treat Wounds &amp; Repair</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">10 min · 1 hr immunity · 1 hr = 2× HP</span>
             </div>
           </div>
@@ -1234,7 +1228,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-brain"></i> Recall Knowledge (Remaster)</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">Uncommon +2 · Rare +5 · Unique +10</span>
             </div>
           </div>
@@ -1267,9 +1261,9 @@
           data-gs-card="social-attitudes"
           data-gs-keywords="npc attitude helpful friendly indifferent unfriendly hostile make an impression request coerce lie diplomacy intimidation deception">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-comments"></i> NPC Attitudes &amp; Social Checks</h4>
+            <h4><i class="fa-solid fa-handshake"></i> NPC Attitudes &amp; Social Checks</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
@@ -1287,7 +1281,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-coins"></i> Earn Income (Per Day)</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">Lv {{focusLevel}} · Crit = Task Lv +1</span>
             </div>
           </div>
@@ -1330,7 +1324,7 @@
           <div class="pf2e-gs-card-head">
             <h4><i class="fa-solid fa-hammer"></i> Crafting, Identify Magic &amp; Retraining</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
             </div>
           </div>
           <div class="pf2e-gs-card-body">
@@ -1346,9 +1340,9 @@
         <div class="pf2e-gs-card {{#if (lookup hiddenCardMap 'spell-rank-dcs')}}is-user-hidden{{/if}}"
           data-gs-card="spell-rank-dcs" data-gs-keywords="learn a spell identify magic spell rank dc cost gp">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-hat-wizard"></i> Spell Rank DCs &amp; Learn a Spell</h4>
+            <h4><i class="fa-solid fa-scroll"></i> Spell Rank DCs &amp; Learn a Spell</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">1 hr/rank · Crit = ½ cost</span>
             </div>
           </div>
@@ -1381,9 +1375,9 @@
           data-gs-card="rituals-rules"
           data-gs-keywords="ritual rituals primary check secondary caster casters very hard dc cost heighten learn downtime fortune hero point">
           <div class="pf2e-gs-card-head">
-            <h4><i class="fa-solid fa-scroll"></i> Rituals (Casting &amp; Secondary Checks)</h4>
+            <h4><i class="fa-solid fa-book-bookmark"></i> Rituals</h4>
             <div class="pf2e-gs-card-head-right">
-              <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+              <span class="pf2e-gs-hidden-tag">Hidden</span>
               <span class="pf2e-gs-subhint">Rank {{spellRank}} (Lv {{ritualBaseLevel}}): Sec DC {{ritualSecondaryDc}} · Pri DC {{ritualPrimaryDc}}</span>
             </div>
           </div>
@@ -1423,10 +1417,10 @@
         data-gs-card="conditions-list"
         data-gs-keywords="conditions status effects penalty flat-footed off-guard frightened sickened stunned slowed">
         <div class="pf2e-gs-card-head">
-          <h4><i class="fa-solid fa-biohazard"></i> PF2e Remaster Conditions</h4>
+          <h4><i class="fa-solid fa-biohazard"></i> Conditions</h4>
           <div class="pf2e-gs-card-head-right">
-            <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
-            <span class="pf2e-gs-subhint">Click any condition name to open its full official PF2e sheet</span>
+            <span class="pf2e-gs-hidden-tag">Hidden</span>
+            <span class="pf2e-gs-subhint">Click a condition to open its sheet</span>
           </div>
         </div>
 
@@ -1438,7 +1432,7 @@
               <div class="pf2e-gs-cond-head">
                 <button type="button" class="pf2e-gs-cond-link" data-gs-action="open-condition"
                   data-slug="{{this.slug}}" data-name="{{this.name}}"
-                  title="Open official PF2e Condition sheet for {{this.name}}">
+                  title="Open {{this.name}} sheet">
                   {{this.name}}
                 </button>
               </div>
@@ -1460,9 +1454,9 @@
         data-gs-card="encounter-builder"
         data-gs-keywords="encounter builder xp budget threat severity trivial low moderate severe extreme creature hazard">
         <div class="pf2e-gs-card-head">
-          <h4><i class="fa-solid fa-dragon"></i> Quick Encounter XP Calculator (Party Lv {{focusLevel}})</h4>
+          <h4><i class="fa-solid fa-dragon"></i> Encounter XP (Lv {{focusLevel}})</h4>
           <div class="pf2e-gs-card-head-right">
-            <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+            <span class="pf2e-gs-hidden-tag">Hidden</span>
             <div class="pf2e-gs-stepper-group">
               <span>Party Size</span>
               <button type="button" class="pf2e-gs-btn pf2e-gs-btn-icon" data-gs-action="party-size-step"
@@ -1483,7 +1477,7 @@
             </div>
             {{#if hasEncounterEntries}}
             <button type="button" class="pf2e-gs-btn pf2e-gs-btn-xs" data-gs-action="enc-clear">
-              <i class="fa-solid fa-trash"></i> Clear
+              Clear
             </button>
             {{/if}}
           </div>
@@ -1542,7 +1536,7 @@
                   <th>Relative Lv</th>
                   <th class="is-num">Lv</th>
                   <th class="is-num">Creature</th>
-                  <th class="is-num" title="Simple Hazard = ⅕ Creature XP (click a cell to add); Complex Hazard = same XP as a Creature of its level">Simple Haz.</th>
+                  <th class="is-num" title="Simple = ⅕ Creature XP; Complex = Creature XP (click to add)">Simple Haz.</th>
                 </tr>
               </thead>
               <tbody>
@@ -1552,11 +1546,11 @@
                   <td class="is-num">{{this.effectiveLevelLabel}}</td>
                   <td class="is-num is-dc is-clickable-lvl" data-gs-action="enc-add" data-offset="{{this.offset}}"
                     data-kind="creature"
-                    title="Click to add {{this.effectiveLevelLabel}} Creature ({{this.creatureXp}} XP)">
+                    title="Add {{this.effectiveLevelLabel}} Creature ({{this.creatureXp}} XP)">
                     {{this.creatureXp}} XP</td>
                   <td class="is-num is-clickable-lvl" data-gs-action="enc-add" data-offset="{{this.offset}}"
                     data-kind="hazard"
-                    title="Click to add {{this.effectiveLevelLabel}} Simple Hazard ({{this.simpleHazardXp}} XP)">
+                    title="Add {{this.effectiveLevelLabel}} Simple Hazard ({{this.simpleHazardXp}} XP)">
                     {{this.simpleHazardXp}} XP</td>
                 </tr>
                 {{/each}}
@@ -1573,7 +1567,7 @@
         <div class="pf2e-gs-card-head">
           <h4><i class="fa-solid fa-award"></i> Accomplishment XP Awards</h4>
           <div class="pf2e-gs-card-head-right">
-            <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+            <span class="pf2e-gs-hidden-tag">Hidden</span>
           </div>
         </div>
         <div class="pf2e-gs-card-body">
@@ -1603,9 +1597,9 @@
         data-gs-card="creature-scaling"
         data-gs-keywords="creature scaling building monster adjust weak elite hp ac saves perception strike attack damage spell dc level">
         <div class="pf2e-gs-card-head">
-          <h4><i class="fa-solid fa-sliders"></i> Creature Scaling &amp; Weak / Elite Adjustments</h4>
+          <h4><i class="fa-solid fa-sliders"></i> Creature Scaling &amp; Weak/Elite</h4>
           <div class="pf2e-gs-card-head-right">
-            <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+            <span class="pf2e-gs-hidden-tag">Hidden</span>
             <span class="pf2e-gs-subhint">Highlighting Lv {{focusLevel}} · Spell Atk = Spell DC − 8</span>
           </div>
         </div>
@@ -1633,7 +1627,7 @@
                 <th title="Saving Throws &amp; Perception: Extreme / High / Moderate / Low">Saves &amp; Perc. (E/H/M/L)</th>
                 <th title="Hit Points: High / Moderate / Low ranges">HP (H / M / L)</th>
                 <th title="Strike Attack Bonus: Extreme / High / Moderate / Low">Strike Atk (E/H/M/L)</th>
-                <th title="Strike Damage: High / Moderate / Low (hover any row for Extreme)">Strike Dmg (H / M / L)</th>
+                <th title="High / Moderate / Low (hover row for Extreme)">Strike Dmg (H / M / L)</th>
                 <th title="Spell DC: Extreme / High / Moderate (Spell Attack = DC − 8)">Spell DC (E/H/M)</th>
               </tr>
             </thead>
@@ -1663,7 +1657,7 @@
         <div class="pf2e-gs-card-head">
           <h4><i class="fa-solid fa-gem"></i> Party Treasure by Level (4 PCs, Remaster)</h4>
           <div class="pf2e-gs-card-head-right">
-            <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+            <span class="pf2e-gs-hidden-tag">Hidden</span>
             <span class="pf2e-gs-subhint">Highlighting Lv {{focusLevel}}</span>
           </div>
         </div>
@@ -1704,7 +1698,7 @@
         <div class="pf2e-gs-card-head">
           <h4><i class="fa-solid fa-sack-dollar"></i> Treasure by Encounter (4 PCs, GM Core)</h4>
           <div class="pf2e-gs-card-head-right">
-            <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+            <span class="pf2e-gs-hidden-tag">Hidden</span>
             <span class="pf2e-gs-subhint">Highlighting Lv {{focusLevel}}</span>
           </div>
         </div>
@@ -1718,7 +1712,7 @@
                 <th class="is-num">Moderate</th>
                 <th class="is-num">Severe</th>
                 <th class="is-num">Extreme</th>
-                <th class="is-num" title="Bonus treasure to place across the level (hidden caches / quest rewards) when budgeting encounter-by-encounter">Extra Treasure</th>
+                <th class="is-num" title="Bonus caches &amp; quest rewards across the level">Extra Treasure</th>
               </tr>
             </thead>
             <tbody>
@@ -1750,7 +1744,7 @@
         <div class="pf2e-gs-card-head">
           <h4><i class="fa-solid fa-user-plus"></i> Treasure for New Characters (GM Core)</h4>
           <div class="pf2e-gs-card-head-right">
-            <span class="pf2e-gs-hidden-tag">Hidden in Customize</span>
+            <span class="pf2e-gs-hidden-tag">Hidden</span>
             <span class="pf2e-gs-subhint">Highlighting Lv {{focusLevel}}</span>
           </div>
         </div>
@@ -1785,14 +1779,11 @@
     </section>
 
     <div class="pf2e-gs-empty-tab">
-      <i class="fa-solid fa-eye-slash"></i>
-      <span>All sections on this tab are currently hidden. Click <strong>Customize</strong> above to show them
-        again.</span>
+      <span>All sections on this tab are hidden. Use <strong>Customize</strong> to restore them.</span>
     </div>
 
     <div class="pf2e-gs-empty-search">
-      <i class="fa-solid fa-magnifying-glass"></i> No matching GM Screen tables or rules found. Try a shorter keyword or
-      clear the filter.
+      No matching rules or tables.
     </div>
 
   </div>

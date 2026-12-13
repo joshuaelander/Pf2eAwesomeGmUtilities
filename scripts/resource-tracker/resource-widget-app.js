@@ -456,7 +456,7 @@ export class ResourceWidgetApp extends HandlebarsApplicationMixin(ApplicationV2)
       console.warn("PF2e Awesome GM Utilities | Failed to save reset position:", err);
     }
 
-    ui.notifications.info("Trackers HUD reset under left menu.");
+    ui.notifications.info("HUD position reset.");
   }
 
   /**

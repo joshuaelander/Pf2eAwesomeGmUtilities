@@ -447,7 +447,7 @@ export class StickyNoteApp extends HandlebarsApplicationMixin(ApplicationV2) {
           const idx = STICKY_COLORS.findIndex(c => c.id === cur);
           const next = STICKY_COLORS[(idx + 1) % STICKY_COLORS.length];
           card.dataset.color = next.id;
-          btn.title = `Accent Color: ${next.label} (Click to cycle)`;
+          btn.title = `Change color (${next.label})`;
           this.manager.updateNoteSync(this.noteId, { color: next.id });
           break;
         }
@@ -477,7 +477,7 @@ export class StickyNoteApp extends HandlebarsApplicationMixin(ApplicationV2) {
           this.syncEditsToMemory();
           const curNote = this.manager.getNote(this.noteId);
           if (!curNote || !String(curNote.content || "").trim()) {
-            ui.notifications?.warn("Write a note first before sending it to a Journal.");
+            ui.notifications?.warn("Note is empty.");
             textarea?.focus();
             break;
           }
@@ -529,7 +529,7 @@ export class StickyNoteApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     const collapseBtn = this.element.querySelector('[data-sn-action="toggle-collapse"]');
     if (collapseBtn) {
-      collapseBtn.title = nextCollapsed ? "Expand Sticky Note" : "Collapse Sticky Note";
+      collapseBtn.title = nextCollapsed ? "Expand" : "Collapse";
     }
     const height = clamp(Number(note.height ?? 265), MIN_HEIGHT, MAX_HEIGHT);
     this.element.style.height = nextCollapsed ? "auto" : `${height}px`;
@@ -582,7 +582,7 @@ export class StickyNoteApp extends HandlebarsApplicationMixin(ApplicationV2) {
         <button type="button" class="pf2e-sn-pop-btn" data-pop-cmd="new">
           <i class="fa-solid fa-plus"></i> New Note
         </button>
-        <button type="button" class="pf2e-sn-pop-btn" data-pop-cmd="open-journal" title="Open Session Notes Journal">
+        <button type="button" class="pf2e-sn-pop-btn" data-pop-cmd="open-journal">
           <i class="fa-solid fa-book-open"></i> Open Journal
         </button>
       </div>
@@ -1019,9 +1019,9 @@ class StickyNotesManager {
 
     const choice = await DialogV2.wait({
       classes: ["pf2e-gm-utility", "pf2e-sn-dialog"],
-      window: { title: `Close Sticky Note — ${note.title || "Quick Note"}` },
+      window: { title: `Close "${note.title || "Quick Note"}"` },
       position: { width: 370 },
-      content: `<p>What would you like to do with <strong>${escapeHtml(note.title || "this sticky note")}</strong>?</p>`,
+      content: `<p>Save <strong>${escapeHtml(note.title || "this note")}</strong> to a Journal before closing?</p>`,
       rejectClose: false,
       buttons: [
         {
@@ -1105,7 +1105,7 @@ class StickyNotesManager {
       || game.journal?.find(j => j.name === DEFAULT_SESSION_JOURNAL_NAME);
 
     if (!journal) {
-      ui.notifications?.info(`No "${DEFAULT_SESSION_JOURNAL_NAME}" journal exists yet—send a sticky note to create it automatically.`);
+      ui.notifications?.info(`No "${DEFAULT_SESSION_JOURNAL_NAME}" journal yet. Send a note to create it.`);
       return;
     }
     journal.sheet?.render(true);
@@ -1128,7 +1128,7 @@ class StickyNotesManager {
       : (autoExisting?.id || "");
 
     const journalOptions = [
-      `<option value="" ${selectedId === "" ? "selected" : ""}>${escapeHtml(DEFAULT_SESSION_JOURNAL_NAME)} (Auto-Create GM-Only)</option>`,
+      `<option value="" ${selectedId === "" ? "selected" : ""}>${escapeHtml(DEFAULT_SESSION_JOURNAL_NAME)} (Auto-Create)</option>`,
       ...journals.map(j =>
         `<option value="${escapeHtml(j.id)}" ${selectedId === j.id ? "selected" : ""}>${escapeHtml(j.name)}</option>`
       )
@@ -1141,24 +1141,24 @@ class StickyNotesManager {
           <select id="pf2e-sn-journal-select" name="journalId">${journalOptions}</select>
         </div>
         <div class="pf2e-sn-form-group">
-          <label for="pf2e-sn-page-name">Date / Page Name</label>
+          <label for="pf2e-sn-page-name">Page Name</label>
           <input id="pf2e-sn-page-name" type="text" name="pageName" value="${escapeHtml(todayStr)}" placeholder="YYYY-MM-DD" />
-          <span class="pf2e-sn-form-hint">Appends with a timestamp if this date page already exists, or creates a new page.</span>
+          <span class="pf2e-sn-form-hint">Appends if page exists.</span>
         </div>
         <div class="pf2e-sn-form-group">
-          <label for="pf2e-sn-entry-heading">Entry Heading</label>
+          <label for="pf2e-sn-entry-heading">Heading</label>
           <input id="pf2e-sn-entry-heading" type="text" name="heading" value="${escapeHtml(note.title || "Quick Note")}" />
         </div>
         <label class="pf2e-sn-checkbox-row">
           <input type="checkbox" name="removeAfterArchive" ${!keepDefault ? "checked" : ""} />
-          <span>Remove sticky note after sending</span>
+          <span>Close note after sending</span>
         </label>
       </div>
     `;
 
     const result = await DialogV2.wait({
       classes: ["pf2e-gm-utility", "pf2e-sn-dialog"],
-      window: { title: "Send Sticky Note to Journal", icon: "fa-solid fa-book-medical" },
+      window: { title: "Send to Journal", icon: "fa-solid fa-book-medical" },
       position: { width: 390 },
       content,
       rejectClose: false,

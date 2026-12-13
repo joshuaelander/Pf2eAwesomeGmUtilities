@@ -870,7 +870,7 @@ function ensureTopBar(root, tabName, actor, hideForNativeEquipment = false) {
   _lastRenderedBarSig = sig;
 
   const actorControlHtml = editableActors.length > 1
-    ? `<select class="pf2e-cb-qa-select" data-qa-control="actor" title="Target character sheet">
+    ? `<select class="pf2e-cb-qa-select" data-qa-control="actor" title="Target character">
         ${editableActors.map(a => `<option value="${escapeHtml(a.id)}" ${a.id === actor.id ? "selected" : ""}>${escapeHtml(a.name)} (Lvl ${Number(a.level || 1)})</option>`).join("")}
       </select>`
     : `<strong class="pf2e-cb-qa-actor-name">${escapeHtml(actor.name)}</strong>`;
@@ -878,14 +878,14 @@ function ensureTopBar(root, tabName, actor, hideForNativeEquipment = false) {
   let contextHtml = "";
   if (tabName === "feat") {
     const slotOpts = [
-      `<option value="auto" ${_state.featSlotChoice === "auto" ? "selected" : ""}>Auto-Match Empty Slot</option>`,
+      `<option value="auto" ${_state.featSlotChoice === "auto" ? "selected" : ""}>Auto-Match Slot</option>`,
       ...emptySlots.map(s => `<option value="${escapeHtml(s.slotId)}" ${_state.featSlotChoice === s.slotId ? "selected" : ""}>${escapeHtml(s.label)}</option>`),
       `<option value="bonus" ${_state.featSlotChoice === "bonus" ? "selected" : ""}>Bonus Feats</option>`
     ].join("");
     contextHtml = `
       <label class="pf2e-cb-qa-field">
         <span>Slot:</span>
-        <select class="pf2e-cb-qa-select" data-qa-control="featSlot" title="Feat slot where Add places the feat">
+        <select class="pf2e-cb-qa-select" data-qa-control="featSlot" title="Target feat slot">
           ${slotOpts}
         </select>
       </label>
@@ -918,12 +918,12 @@ function ensureTopBar(root, tabName, actor, hideForNativeEquipment = false) {
   }
 
   const closePillHtml = autoClose
-    ? `<button type="button" class="pf2e-cb-qa-close-pill is-on" data-qa-control="toggleClose" title="Browser closes after adding on this tab (click to toggle; saved in Module Settings)">Auto-Close</button>`
-    : `<button type="button" class="pf2e-cb-qa-close-pill" data-qa-control="toggleClose" title="Browser stays open after adding on this tab (click to toggle; saved in Module Settings)">Stay Open</button>`;
+    ? `<button type="button" class="pf2e-cb-qa-close-pill is-on" data-qa-control="toggleClose" title="Close browser after adding">Auto-Close</button>`
+    : `<button type="button" class="pf2e-cb-qa-close-pill" data-qa-control="toggleClose" title="Keep browser open after adding">Stay Open</button>`;
 
   bar.innerHTML = `
     <div class="pf2e-cb-qa-left">
-      <span class="pf2e-cb-qa-brand">Selected Actor:</span>
+      <span class="pf2e-cb-qa-brand">Target:</span>
       ${actorControlHtml}
       ${contextHtml}
     </div>
@@ -1008,8 +1008,8 @@ function syncBrowserRows(root, app, tabName, actor) {
     const defaultLabel = isFormulaMode ? "Add Formula" : "Add";
     const doneLabel = isFormulaMode ? "Known" : "Added";
     const tipText = isFormulaMode
-      ? (alreadyKnownFormula ? `Already in ${actor.name}'s Formula Book` : `Add formula to ${actor.name}'s Formula Book`)
-      : `Add directly to ${actor.name}`;
+      ? (alreadyKnownFormula ? "Already known" : `Add formula to ${actor.name}`)
+      : `Add to ${actor.name}`;
 
     if (existingBtn) {
       if (existingBtn.dataset.uuid !== uuid) {

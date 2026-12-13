@@ -520,8 +520,8 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const content = `
       <div class="pf2e-fb-dialog-form">
         <div class="form-group">
-          <label>Bookmark Label</label>
-          <input type="text" name="label" value="${escapeHtml(defaultLabel)}" placeholder="e.g., Battle Music, Dungeon Maps" autofocus />
+          <label>Label</label>
+          <input type="text" name="label" value="${escapeHtml(defaultLabel)}" placeholder="Folder label..." autofocus />
         </div>
         <div class="form-group">
           <label>Category</label>
@@ -534,7 +534,7 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const buttons = [
       {
         action: "save",
-        label: existing ? "Save Changes" : "Add Bookmark",
+        label: existing ? "Save" : "Add",
         icon: "fa-solid fa-bookmark",
         default: true,
         callback: (_event, button, dialog) => {
@@ -621,7 +621,7 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const content = `
       <div class="pf2e-fb-dialog-form">
         <div class="form-group">
-          <label>New Folder Name</label>
+          <label>Folder Name</label>
           <input type="text" name="folderName" placeholder="e.g., battle-maps" autofocus />
         </div>
         <p class="pf2e-fb-dialog-path">Inside: ${escapeHtml(locationLabel)}</p>
@@ -630,7 +630,7 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const result = await DialogV2.wait({
       window: {
-        title: "Create New Folder",
+        title: "New Folder",
         icon: "fa-solid fa-folder-plus"
       },
       classes: ["pf2e-gm-utility", "pf2e-fb-dialog"],
@@ -638,7 +638,7 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
       buttons: [
         {
           action: "create",
-          label: "Create Folder",
+          label: "Create",
           icon: "fa-solid fa-folder-plus",
           default: true,
           callback: (_event, button, dialog) => {
@@ -1198,7 +1198,7 @@ export class FileBrowserApp extends HandlebarsApplicationMixin(ApplicationV2) {
         icon: cat.icon,
         categoryLabel: cat.label,
         isActive,
-        tooltip: `${b.label} (${cat.label})\n${pathHint}\nRight-click to edit or remove`
+        tooltip: `${pathHint} (Right-click to edit)`
       };
     });
 

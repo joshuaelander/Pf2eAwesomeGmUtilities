@@ -1,10 +1,10 @@
 <div class="pf2e-perf-hud-pill">
-  <div class="perf-hud-drag" title="Drag to reposition Performance HUD">
+  <div class="perf-hud-drag" title="Drag to move">
     <span class="perf-hud-led {{overallClass}}"></span>
     <i class="fa-solid fa-grip-vertical perf-hud-grip"></i>
   </div>
 
-  <div class="perf-hud-metrics" data-hud-action="open-dashboard" title="Click to open full Performance Checker &amp; Module Profiler">
+  <div class="perf-hud-metrics" data-hud-action="open-dashboard" title="Open Performance Profiler">
     <span class="perf-hud-item">
       <strong data-hud="fps">{{live.fps}} FPS</strong>
       <small data-hud="frame">{{live.avgFrameMs}}ms</small>
@@ -19,12 +19,12 @@
     {{/if}}
 
     <span class="perf-hud-sep"></span>
-    <span class="perf-hud-item" title="Main-Thread Freezes (&gt;{{live.spikeThresholdMs}}ms)">
+    <span class="perf-hud-item" title="Freezes (&gt;{{live.spikeThresholdMs}}ms)">
       <i class="fa-solid fa-bolt"></i>
       <strong data-hud="spikes">{{live.longTaskCount}}</strong>
     </span>
 
-    <span class="perf-hud-item perf-hud-err-chip {{#if live.totalErrors}}has-errors{{/if}}" title="Captured Module Errors">
+    <span class="perf-hud-item perf-hud-err-chip {{#if live.totalErrors}}has-errors{{/if}}" title="Errors">
       <i class="fa-solid fa-bug"></i>
       <strong data-hud="errors">{{live.totalErrors}}</strong>
     </span>
@@ -34,7 +34,7 @@
     </span>
   </div>
 
-  <button type="button" class="perf-hud-close" data-hud-action="close-hud" title="Hide Compact Performance HUD">
+  <button type="button" class="perf-hud-close" data-hud-action="close-hud" title="Hide HUD">
     <i class="fa-solid fa-xmark"></i>
   </button>
 </div>

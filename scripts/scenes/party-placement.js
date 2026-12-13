@@ -108,7 +108,6 @@ class PartyPlacementSession {
     this.bannerEl = document.createElement("div");
     this.bannerEl.className = "pf2e-placement-banner";
     this.bannerEl.innerHTML = `
-      <i class="fa-solid fa-users"></i>
       <span>${bannerText}</span>
       <span class="cancel-hint">${hintText}</span>
     `;
@@ -308,7 +307,7 @@ class PartyPlacementSession {
       ui.notifications.info(msg);
     } catch (err) {
       console.error("PF2e Awesome GM Utilities | Failed to place party tokens:", err);
-      ui.notifications.error("Failed to place some party tokens on the scene.");
+      ui.notifications.error("Failed to place party tokens.");
     }
   }
 

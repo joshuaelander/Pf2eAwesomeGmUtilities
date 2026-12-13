@@ -11,14 +11,9 @@
           data-action="selectShape"
           data-shape="{{this.id}}"
           title="{{this.hint}}">
-          <i class="{{this.icon}}"></i>
           <span>{{this.label}}</span>
         </button>
         {{/each}}
-      </div>
-      <div class="qs-shape-hint">
-        <i class="fa-solid fa-circle-info"></i>
-        <span>{{activeShapeDef.hint}}</span>
       </div>
     </section>
 
@@ -104,9 +99,9 @@
       {{!-- Token Attachment (Emanations & Centered Shapes in v14) --}}
       {{#if supportsTokenAttach}}
       <div class="qs-sub-row">
-        <label class="qs-check-inline" title="When using 'On Token', binds this Region to the selected token so it moves with them.">
+        <label class="qs-check-inline" title="Moves with token when placed via On Token">
           <input type="checkbox" data-qs-field="attachToToken" {{#if state.attachToToken}}checked{{/if}} />
-          <span>Follow Selected Token (when placed on token)</span>
+          <span>Attach to token</span>
         </label>
       </div>
       {{/if}}
@@ -133,11 +128,11 @@
       <div class="qs-sub-row">
         <span class="qs-sub-label">Visibility</span>
         <div class="qs-pill-group">
-          <button type="button" class="qs-pill {{#if isVisAlways}}is-active{{/if}}" data-action="selectVisibility" data-visibility="always" title="Visible to both GM and players">
-            <i class="fa-solid fa-eye"></i> Everyone
+          <button type="button" class="qs-pill {{#if isVisAlways}}is-active{{/if}}" data-action="selectVisibility" data-visibility="always">
+            Everyone
           </button>
-          <button type="button" class="qs-pill {{#if isVisGm}}is-active{{/if}}" data-action="selectVisibility" data-visibility="gm" title="Visible to GM only">
-            <i class="fa-solid fa-eye-slash"></i> GM Only
+          <button type="button" class="qs-pill {{#if isVisGm}}is-active{{/if}}" data-action="selectVisibility" data-visibility="gm">
+            GM Only
           </button>
         </div>
       </div>
@@ -147,8 +142,7 @@
     <details class="qs-advanced" {{#if state.advancedOpen}}open{{/if}}>
       <summary class="qs-advanced-summary">
         <span class="qs-advanced-title">
-          <i class="fa-solid fa-sliders"></i>
-          <span>Advanced: Area Effects</span>
+          <span>Area Effects</span>
         </span>
         <span class="qs-advanced-right">
           {{#if hasActiveEffect}}
@@ -167,7 +161,6 @@
             data-action="selectEffect"
             data-effect="{{this.id}}"
             title="{{this.summary}}">
-            <i class="{{this.iconClass}}"></i>
             <span>{{this.shortLabel}}</span>
           </button>
           {{/each}}
@@ -179,23 +172,23 @@
         {{#if isEffectDarkness}}
         <div class="qs-effect-opts">
           <div class="qs-tier-stack">
-            <span class="qs-sub-label">PF2e Darkness Rank</span>
+            <span class="qs-sub-label">Darkness Rank</span>
             <div class="qs-pill-group qs-pill-wrap">
               <button
                 type="button"
                 class="qs-pill {{#if isDarknessRank2}}is-active{{/if}}"
                 data-action="selectDarknessTier"
                 data-tier="rank2"
-                title="Rank 2 Darkness: Pitch black to normal/low-light vision; creatures with Darkvision or Greater Darkvision see normally.">
-                Rank 2 (Darkvision Sees)
+                title="Darkvision sees normally">
+                Rank 2
               </button>
               <button
                 type="button"
                 class="qs-pill {{#if isDarknessRank4}}is-active{{/if}}"
                 data-action="selectDarknessTier"
                 data-tier="rank4"
-                title="Rank 4 Magical Darkness: Pitch black to normal vision; targets inside are Concealed (DC 5) to Darkvision; Greater Darkvision sees clearly.">
-                Rank 4 (Magical Darkness)
+                title="Concealed (DC 5) to Darkvision; Greater sees clearly">
+                Rank 4
               </button>
             </div>
           </div>
@@ -203,25 +196,24 @@
           {{#if needsGlobalLightFix}}
           <div class="qs-warning-box">
             <div class="qs-warning-text">
-              <i class="fa-solid fa-triangle-exclamation"></i>
-              <span>This scene's Global Illumination ignores Darkness (max 1.0), so normal-vision tokens will still see inside Darkness zones.</span>
+              <span>Scene Global Light overrides Darkness (max 1.0).</span>
             </div>
             <button type="button" class="qs-fix-btn" data-action="fixSceneGlobalLight">
-              <i class="fa-solid fa-wrench"></i> Fix Scene Global Light Threshold (0.75)
+              Set Global Light Max to 0.75
             </button>
           </div>
           {{/if}}
 
           {{#if isDarknessRank4}}
-          <label class="qs-check-inline" title="Automatically applies PF2e Concealed (DC 5 flat check) to tokens inside heightened magical darkness and removes it on exit.">
+          <label class="qs-check-inline" title="Applies Concealed while inside">
             <input type="checkbox" data-qs-field="darknessAutoConcealed" {{#if state.darknessAutoConcealed}}checked{{/if}} />
-            <span>Auto-apply Concealed to tokens inside (PF2e Rank 4)</span>
+            <span>Auto-apply Concealed inside</span>
           </label>
           {{/if}}
 
-          <label class="qs-check-inline" title="Keeps the colored boundary visible to the GM for easy removal while players see pure Foundry darkness.">
+          <label class="qs-check-inline" title="GM sees outline; players see lighting only">
             <input type="checkbox" data-qs-field="darknessHideOutline" {{#if state.darknessHideOutline}}checked{{/if}} />
-            <span>Hide shape outline from players (GM sees ring)</span>
+            <span>Hide outline from players</span>
           </label>
         </div>
         {{/if}}
@@ -239,10 +231,6 @@
               </button>
             </div>
           </div>
-          <p class="qs-mini-note">
-            <i class="fa-solid fa-circle-info"></i>
-            Adds Foundry v14's Modify Movement Cost behavior to ground, climb, crawl, swim, and burrow movement (ignores Flight).
-          </p>
         </div>
         {{/if}}
 
@@ -275,17 +263,13 @@
             </label>
           </div>
           <label class="qs-field qs-field-full">
-            <span>Auto-Prompt Trigger</span>
+            <span>Trigger</span>
             <select class="qs-select" data-qs-field="damageTrigger">
               {{#each damageTriggers}}
               <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
               {{/each}}
             </select>
           </label>
-          <p class="qs-mini-note">
-            <i class="fa-solid fa-bolt"></i>
-            Automatically posts a targeted PF2e save &amp; damage card in chat whenever a token triggers the area.
-          </p>
         </div>
         {{/if}}
 
@@ -308,23 +292,23 @@
           <div class="qs-sub-row">
             <span class="qs-sub-label">On Entry / Turn</span>
             <div class="qs-pill-group">
-              <button type="button" class="qs-pill {{#if isSicknessPrompt}}is-active{{/if}}" data-action="selectSicknessMode" data-mode="prompt" title="Prompts a Fortitude save in chat with a 1-click Apply Condition button.">
-                Prompt Save + Apply Btn
+              <button type="button" class="qs-pill {{#if isSicknessPrompt}}is-active{{/if}}" data-action="selectSicknessMode" data-mode="prompt" title="Post Fortitude save with Apply button">
+                Prompt Save
               </button>
-              <button type="button" class="qs-pill {{#if isSicknessAuto}}is-active{{/if}}" data-action="selectSicknessMode" data-mode="auto" title="Immediately applies the PF2e condition to any token entering the cloud.">
-                Auto-Apply Condition
+              <button type="button" class="qs-pill {{#if isSicknessAuto}}is-active{{/if}}" data-action="selectSicknessMode" data-mode="auto" title="Apply condition on entry">
+                Auto-Apply
               </button>
             </div>
           </div>
           {{#if isSicknessAuto}}
           <label class="qs-check-inline">
             <input type="checkbox" data-qs-field="sicknessRemoveOnExit" {{#if state.sicknessRemoveOnExit}}checked{{/if}} />
-            <span>Remove condition automatically when leaving area</span>
+            <span>Remove on exit</span>
           </label>
           {{/if}}
           <label class="qs-check-inline">
             <input type="checkbox" data-qs-field="sicknessConcealed" {{#if state.sicknessConcealed}}checked{{/if}} />
-            <span>Concealing Cloud (auto-applies Concealed while inside)</span>
+            <span>Concealed while inside</span>
           </label>
         </div>
         {{/if}}
@@ -332,15 +316,15 @@
         {{#if isEffectFog}}
         <div class="qs-effect-opts">
           <label class="qs-field qs-field-full">
-            <span>Obscurement Level</span>
+            <span>Obscurement</span>
             <select class="qs-select" data-qs-field="fogLevel">
-              <option value="concealed" {{#if isFogConcealed}}selected{{/if}}>Obscuring Mist — Concealed (DC 5 Flat Check)</option>
-              <option value="hidden" {{#if isFogHidden}}selected{{/if}}>Thick Smoke / Heavy Fog — Hidden (DC 11 Flat Check)</option>
+              <option value="concealed" {{#if isFogConcealed}}selected{{/if}}>Concealed (DC 5)</option>
+              <option value="hidden" {{#if isFogHidden}}selected{{/if}}>Hidden (DC 11)</option>
             </select>
           </label>
           <label class="qs-check-inline">
             <input type="checkbox" data-qs-field="fogAutoCondition" {{#if state.fogAutoCondition}}checked{{/if}} />
-            <span>Auto-apply {{#if isFogHidden}}Hidden{{else}}Concealed{{/if}} to tokens inside (removes on exit)</span>
+            <span>Auto-apply while inside</span>
           </label>
         </div>
         {{/if}}
@@ -349,12 +333,8 @@
         <div class="qs-effect-opts">
           <label class="qs-check-inline">
             <input type="checkbox" data-qs-field="darknessHideOutline" {{#if state.darknessHideOutline}}checked{{/if}} />
-            <span>Hide shape outline from players (GM sees ring)</span>
+            <span>Hide outline from players</span>
           </label>
-          <p class="qs-mini-note">
-            <i class="fa-solid fa-sun"></i>
-            Sheds Bright light out to the chosen size and Dim light out to double that radius.
-          </p>
         </div>
         {{/if}}
 
@@ -362,10 +342,10 @@
         <div class="qs-effect-opts">
           <label class="qs-field qs-field-full">
             <span>Zone Label</span>
-            <input type="text" class="qs-text-input" value="{{state.customLabel}}" data-qs-field="customLabel" placeholder="e.g., Grease, Silence, Consecrated Ground" />
+            <input type="text" class="qs-text-input" value="{{state.customLabel}}" data-qs-field="customLabel" placeholder="e.g. Grease, Silence" />
           </label>
           <label class="qs-field qs-field-full">
-            <span>Auto-Apply PF2e Condition While Inside</span>
+            <span>Condition While Inside</span>
             <select class="qs-select" data-qs-field="customCondition">
               {{#each customConditions}}
               <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
@@ -388,24 +368,24 @@
           </div>
           <label class="qs-field qs-field-full">
             <span>Rules Reminder</span>
-            <input type="text" class="qs-text-input" value="{{state.customNote}}" data-qs-field="customNote" placeholder="Short effect note for the chat card..." />
+            <input type="text" class="qs-text-input" value="{{state.customNote}}" data-qs-field="customNote" placeholder="Optional chat card note..." />
           </label>
         </div>
         {{/if}}
 
         {{!-- Shared Advanced Footer Toggles --}}
         <div class="qs-advanced-footer">
-          <label class="qs-check-inline" title="Also posts a summary PF2e chat card right when you place the area.">
+          <label class="qs-check-inline">
             <input type="checkbox" data-qs-field="postToChat" {{#if state.postToChat}}checked{{/if}} />
-            <span>Post PF2e summary card to chat on placement</span>
+            <span>Post summary to chat</span>
           </label>
-          <label class="qs-check-inline" title="Stays in placement mode so you can drop multiple shapes in a row (Right-click or ESC to stop).">
+          <label class="qs-check-inline" title="Stay in placement mode (Right-click or Esc to stop)">
             <input type="checkbox" data-qs-field="keepPlacing" {{#if state.keepPlacing}}checked{{/if}} />
-            <span>Keep placing multiple shapes</span>
+            <span>Keep placing</span>
           </label>
           {{#if hasActiveEffect}}
           <button type="button" class="qs-link-btn" data-action="resetEffect">
-            <i class="fa-solid fa-rotate-left"></i> Reset to Plain Shape
+            Reset Effect
           </button>
           {{/if}}
         </div>
@@ -417,20 +397,17 @@
     <section class="qs-section qs-placed-section">
       <div class="qs-row-header">
         <span class="qs-label">
-          <i class="fa-solid fa-layer-group"></i>
           Active on Scene ({{placedCount}})
         </span>
-        <button type="button" class="qs-clear-btn" data-action="clearQuickShapes" title="Remove all Quick Shapes, linked lights, and tracked conditions on this scene">
-          <i class="fa-solid fa-trash-can"></i> Clear All
+        <button type="button" class="qs-clear-btn" data-action="clearQuickShapes" title="Remove all Quick Shapes on scene">
+          Clear All
         </button>
       </div>
 
       <ul class="qs-placed-list">
         {{#each placedItems}}
         <li class="qs-placed-row">
-          <span class="qs-placed-dot" style="--qs-dot: {{this.color}};" title="{{this.badge}}">
-            <i class="{{this.icon}}"></i>
-          </span>
+          <span class="qs-placed-dot" style="--qs-dot: {{this.color}};" title="{{this.badge}}"></span>
           <div class="qs-placed-info">
             <span class="qs-placed-name" title="{{this.name}}">{{this.name}}</span>
             <span class="qs-placed-meta">
@@ -441,20 +418,20 @@
             </span>
           </div>
           <div class="qs-placed-actions">
-            <button type="button" class="qs-icon-btn" data-action="panPlaced" data-group-id="{{this.groupId}}" title="Pan &amp; Ping on Canvas">
+            <button type="button" class="qs-icon-btn" data-action="panPlaced" data-group-id="{{this.groupId}}" title="Pan &amp; ping">
               <i class="fa-solid fa-crosshairs"></i>
             </button>
             {{#if this.regionId}}
-            <button type="button" class="qs-icon-btn" data-action="togglePlacedVis" data-region-id="{{this.regionId}}" title="{{#if this.isGmOnly}}Show outline to players{{else}}Hide outline from players (GM Only){{/if}}">
+            <button type="button" class="qs-icon-btn" data-action="togglePlacedVis" data-region-id="{{this.regionId}}" title="{{#if this.isGmOnly}}Show to players{{else}}Hide from players{{/if}}">
               <i class="fa-solid {{#if this.isGmOnly}}fa-eye-slash{{else}}fa-eye{{/if}}"></i>
             </button>
             {{/if}}
             {{#if this.hasChatCard}}
-            <button type="button" class="qs-icon-btn" data-action="postPlacedCard" data-group-id="{{this.groupId}}" title="Post PF2e rules &amp; roll card to chat">
+            <button type="button" class="qs-icon-btn" data-action="postPlacedCard" data-group-id="{{this.groupId}}" title="Post card to chat">
               <i class="fa-solid fa-comment-dots"></i>
             </button>
             {{/if}}
-            <button type="button" class="qs-icon-btn is-danger" data-action="deletePlaced" data-group-id="{{this.groupId}}" title="Delete from scene (cleans up conditions &amp; lights)">
+            <button type="button" class="qs-icon-btn is-danger" data-action="deletePlaced" data-group-id="{{this.groupId}}" title="Delete">
               <i class="fa-solid fa-xmark"></i>
             </button>
           </div>
@@ -469,7 +446,6 @@
   {{!-- 6. Pinned Bottom Action Bar --}}
   <footer class="qs-footer">
     <div class="qs-preview-strip" title="Next shape to place">
-      <i class="{{activeEffectDef.iconClass}}"></i>
       <span class="qs-preview-name">{{previewName}}</span>
     </div>
     <div class="qs-action-row">
@@ -478,7 +454,6 @@
         class="qs-btn-primary"
         data-action="placeCanvas"
         {{#unless hasScene}}disabled{{/unless}}>
-        <i class="fa-solid fa-map-pin"></i>
         <span>Place on Canvas</span>
       </button>
       {{#if supportsTokenPlacement}}
@@ -487,9 +462,8 @@
         class="qs-btn-secondary"
         data-action="placeOnToken"
         {{#unless hasSelectedToken}}disabled{{/unless}}
-        title="{{#if hasSelectedToken}}Center directly on {{selectedTokenName}}{{else}}Select a token on the canvas first{{/if}}">
-        <i class="fa-solid fa-user-check"></i>
-        <span>{{#if hasSelectedToken}}On {{selectedTokenName}}{{else}}On Token{{/if}}</span>
+        title="{{#if hasSelectedToken}}Place on Token{{else}}Select a token first{{/if}}">
+        <span>On Token</span>
       </button>
       {{/if}}
     </div>

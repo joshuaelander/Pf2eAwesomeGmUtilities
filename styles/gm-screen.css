@@ -154,6 +154,12 @@
   color: var(--pf2e-gm-text-white);
 }
 
+.pf2e-gs-root .pf2e-gs-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+  pointer-events: none;
+}
+
 .pf2e-gs-root .pf2e-gs-btn.is-active {
   background: var(--pf2e-gm-selected-row-bg);
   border-color: var(--pf2e-gm-yellow);

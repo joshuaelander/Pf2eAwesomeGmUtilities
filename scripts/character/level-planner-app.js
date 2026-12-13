@@ -149,9 +149,8 @@ function openQuickPickerDialog({
   width = 650,
   closeAction = "done",
   closeLabel = "Done",
-  closeIcon = "fa-solid fa-check",
   browseLabel = "PF2e Browser",
-  browseTitle = "Open PF2e's full native Compendium Browser",
+  browseTitle = "Open Compendium Browser",
   showGoal = false,
   controlsHtml,
   loadingText,
@@ -174,7 +173,7 @@ function openQuickPickerDialog({
         ${controlsHtml}
         ${onBrowse ? `
           <button type="button" class="pf2e-lp-picker-browser-btn" title="${esc(browseTitle)}">
-            <i class="fa-solid fa-compass"></i> ${esc(browseLabel)}
+            ${esc(browseLabel)}
           </button>
         ` : ""}
       </div>
@@ -188,7 +187,7 @@ function openQuickPickerDialog({
     position: { width, height: 540 },
     classes: ["pf2e-gm-utility", "pf2e-lp-picker-dialog"],
     content,
-    buttons: [{ action: closeAction, label: closeLabel, icon: closeIcon }]
+    buttons: [{ action: closeAction, label: closeLabel }]
   });
 
   dialog.addEventListener("render", async () => {
@@ -435,25 +434,24 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
     width: 720,
     closeAction: "close",
     closeLabel: "Close",
-    closeIcon: "fa-solid fa-xmark",
     controlsHtml: `
       <input type="text" class="pf2e-lp-picker-search" placeholder="${esc(searchPlaceholder)}" autofocus />
       <select class="pf2e-lp-picker-scope" title="Filter scope">${scopeOptionsHtml}</select>
       <select class="pf2e-lp-picker-rarity-filter" title="Filter by rarity">${PICKER_RARITY_OPTIONS_HTML}</select>
-      <label class="pf2e-lp-picker-check" title="Show only feats whose skill, attribute, proficiency, and feat prerequisites are met by your character sheet (and planned increases/class features up to Level ${levelNum}). Uncheck to show all with unmet prereqs sorted to the bottom.">
+      <label class="pf2e-lp-picker-check" title="Show only feats with prerequisites met">
         <input type="checkbox" class="pf2e-lp-picker-prereqs" ${defaultPrereqsOnly ? "checked" : ""} />
         <span>Prereqs Met</span>
       </label>
-      <label class="pf2e-lp-picker-check" title="Hide non-repeatable feats already selected on your character sheet or planned at another level">
+      <label class="pf2e-lp-picker-check" title="Hide owned or planned feats">
         <input type="checkbox" class="pf2e-lp-picker-hide-selected" checked />
-        <span>Hide Previously Selected</span>
+        <span>Hide Selected</span>
       </label>
-      <label class="pf2e-lp-picker-check" title="Include feats higher than Level ${effectiveMaxLevel}">
+      <label class="pf2e-lp-picker-check" title="Include higher-level feats">
         <input type="checkbox" class="pf2e-lp-picker-any-lvl" />
         <span>Any Lv</span>
       </label>
     `,
-    loadingText: "Loading lightweight feat index...",
+    loadingText: "Loading...",
     changeSelectors: [
       ".pf2e-lp-picker-scope",
       ".pf2e-lp-picker-rarity-filter",
@@ -603,15 +601,15 @@ export function openFeatQuickPickerDialog(actor, levelNum, slot, { prereqState: 
         return `${prefix} eligible feat(s) (${ctx.unmetCount} hidden: prereqs not met)`;
       }
       if (!ctx.prereqsOnly && ctx.unmetCount > 0) {
-        return `${prefix} matching feat(s) — ${ctx.eligibleCount} eligible first, ${ctx.unmetCount} prereqs not met at bottom`;
+        return `${prefix} matching (${ctx.eligibleCount} eligible, ${ctx.unmetCount} unmet)`;
       }
       return total > 120
-        ? `${prefix} matching feats — type to narrow search`
-        : `${total} matching feat(s)`;
+        ? `${prefix} matching — type to filter`
+        : `${total} matching`;
     },
     emptyText: (ctx) => ctx.prereqsOnly && ctx.unmetCount > 0
-      ? `No feats match your current character sheet prerequisites (${ctx.unmetCount} hidden). Uncheck "Prereqs Met" above to browse all feats.`
-      : `No feats match the current filter. Try switching filter scope or clearing search.`,
+      ? `No eligible feats (${ctx.unmetCount} hidden). Uncheck "Prereqs Met" to view all.`
+      : `No matching feats.`,
     renderRow: (f, idx) => {
       const prereqStr = f.prerequisites.length > 0 ? `Prereq: ${f.prerequisites.join(", ")}` : "";
       const traitStr = f.traits.slice(0, 4).join(" · ");
@@ -685,15 +683,14 @@ export function openCoreBuildQuickPickerDialog(actor, itemKey, { onDone } = {}) 
     width: 640,
     closeAction: "close",
     closeLabel: "Close",
-    closeIcon: "fa-solid fa-xmark",
     browseLabel: "PF2e Pack",
-    browseTitle: `Open PF2e's native ${meta.title} Compendium Pack`,
+    browseTitle: `Open ${meta.title} pack`,
     controlsHtml: `
       <input type="text" class="pf2e-lp-picker-search" placeholder="Search ${esc(meta.title)}..." autofocus />
       ${heritageScopeHtml}
       <select class="pf2e-lp-picker-rarity-filter" title="Filter by rarity">${PICKER_RARITY_OPTIONS_HTML}</select>
     `,
-    loadingText: `Loading PF2e ${meta.title.toLowerCase()} index...`,
+    loadingText: "Loading...",
     changeSelectors: isHeritage
       ? [".pf2e-lp-picker-scope", ".pf2e-lp-picker-rarity-filter"]
       : [".pf2e-lp-picker-rarity-filter"],
@@ -727,9 +724,9 @@ export function openCoreBuildQuickPickerDialog(actor, itemKey, { onDone } = {}) 
       return matched;
     },
     formatStatus: (total) => total > 120
-      ? `Showing top 120 of ${total} matching options — type to narrow search`
-      : `${total} option(s) available — click Select to add directly to ${actor.name}`,
-    emptyText: `No matching ${meta.title.toLowerCase()} options found. Try clearing search or opening the PF2e Pack.`,
+      ? `Showing top 120 of ${total} — type to filter`
+      : `${total} option(s)`,
+    emptyText: `No matching ${meta.title.toLowerCase()} options.`,
     renderRow: (item, idx) => {
       const subParts = [];
       if (isHeritage) subParts.push(item.isVersatile ? "Versatile Heritage" : (item.ancestryName || capitalize(item.ancestrySlug)));
@@ -1607,7 +1604,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         if (!actor) return;
         const confirmed = await this._confirmDialog({
           title: `Clear Build Plan — ${actor.name}`,
-          content: `<p>Clear all planned future attribute boosts, INT bonuses, skill increases, feats, spells, and formulas for <strong>${foundry.utils.escapeHTML(actor.name)}</strong>?</p><p style="opacity:0.8;font-size:0.9em;">This only clears future plan notes and does not change anything already on the character sheet.</p>`
+          content: `<p>Clear all future planned choices for <strong>${foundry.utils.escapeHTML(actor.name)}</strong>? The live sheet won't be changed.</p>`
         });
         if (!confirmed) return;
         await clearActorLevelPlan(actor);
@@ -1819,7 +1816,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         <select class="pf2e-lp-picker-rank" title="Spell Rank">${rankOpts.join("")}</select>
         <select class="pf2e-lp-picker-rarity-filter" title="Filter by rarity">${PICKER_RARITY_OPTIONS_HTML}</select>
       `,
-      loadingText: "Loading lightweight spell index...",
+      loadingText: "Loading...",
       changeSelectors: [".pf2e-lp-picker-trad", ".pf2e-lp-picker-rank", ".pf2e-lp-picker-rarity-filter"],
       onBrowse: (root) => {
         const pickedTrad = root.querySelector(".pf2e-lp-picker-trad")?.value ?? "";
@@ -1912,9 +1909,9 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         return matched.sort((a, b) => (b.rank - a.rank) || a.name.localeCompare(b.name));
       },
       formatStatus: (total) => total > 120
-        ? `Showing top 120 of ${total} matching spells — type to narrow search`
-        : `${total} matching spell(s) — click Add to plan multiple`,
-      emptyText: "No spells match the current filter. Try switching Tradition, Rank, or Rarity filter above.",
+        ? `Showing top 120 of ${total} — type to filter`
+        : `${total} matching spell(s)`,
+      emptyText: "No matching spells.",
       renderRow: (sp, idx, ctx) => {
         const isAdded = ctx.addedUuids.has(sp.uuid);
         const spUuidLower = String(sp.uuid || "").toLowerCase();
@@ -1991,7 +1988,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
       title: `Plan Alchemical Formulas — Level ${levelNum}`,
       icon: "fa-solid fa-flask",
       controlsHtml: `
-        <input type="text" class="pf2e-lp-picker-search" placeholder="Search bombs, elixirs, mutagens, poisons (Lv ≤ ${levelNum})..." autofocus />
+        <input type="text" class="pf2e-lp-picker-search" placeholder="Search formulas (Lv ≤ ${levelNum})..." autofocus />
         <select class="pf2e-lp-picker-scope" title="Filter scope">
           <option value="common-alchemical-consumables" selected>Common Alchemical Consumables</option>
           <option value="common-alchemical">All Common Alchemical (incl. Gear)</option>
@@ -2004,7 +2001,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
           <span>Any Lv</span>
         </label>
       `,
-      loadingText: "Loading lightweight equipment index...",
+      loadingText: "Loading...",
       changeSelectors: [".pf2e-lp-picker-scope", ".pf2e-lp-picker-any-lvl"],
       onBrowse: (root) => {
         const scope = root.querySelector(".pf2e-lp-picker-scope")?.value || "common-alchemical-consumables";
@@ -2059,9 +2056,9 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         return matched.sort((a, b) => (b.level - a.level) || a.name.localeCompare(b.name));
       },
       formatStatus: (total) => total > 120
-        ? `Showing top 120 of ${total} matching formulas — type to narrow search`
-        : `${total} matching formula(s) — click Add to plan for Level ${levelNum}`,
-      emptyText: "No matching items found. Try clearing search or changing filter scope.",
+        ? `Showing top 120 of ${total} — type to filter`
+        : `${total} matching formula(s)`,
+      emptyText: "No matching items.",
       renderRow: (item, idx, ctx) => {
         const isAdded = ctx.plannedOnThisLevel.has(item.uuid);
         const isKnown = ctx.knownSheetUuids.has(item.uuid);
@@ -2153,13 +2150,12 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const content = `
       <div class="pf2e-lp-confirm-body">
-        <p>Apply guided level-up for <strong>${esc(actor.name)}</strong> from <strong>Level ${roadmap.currentLevel} → Level ${targetLevel}</strong>?</p>
+        <p>Level up <strong>${esc(actor.name)}</strong> from <strong>Lv ${roadmap.currentLevel} → Lv ${targetLevel}</strong>?</p>
         ${plannedRows.length > 0
         ? `<ul style="margin:6px 0 8px 0;padding-left:18px;line-height:1.45;">${plannedRows.join("")}</ul>`
-        : `<p style="opacity:0.85;margin:6px 0;">No planned items are filled out for Level ${targetLevel} yet — only your character level will increase.</p>`
+        : `<p style="opacity:0.85;margin:6px 0;">No planned choices for Level ${targetLevel}; only level will increase.</p>`
       }
         ${warnBoxHtml}
-        <p style="font-size:0.86em;opacity:0.82;margin:0;">PF2e will run any native ChoiceSet dialogs automatically for newly granted class features or feats.</p>
       </div>
     `;
 
@@ -2244,12 +2240,11 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const content = `
       <div class="pf2e-lp-revert-body">
         <p class="pf2e-lp-revert-intro">
-          Revert <strong>${esc(actor.name)}</strong> from <strong>Level ${currentLevel}</strong> back to an earlier level.
-          Applied build choices from reverted levels can be saved directly into your <strong>Build Plan</strong> so you can tweak them and re-apply with 1 click later.
+          Revert <strong>${esc(actor.name)}</strong> from <strong>Level ${currentLevel}</strong> to an earlier level.
         </p>
 
         <div class="pf2e-lp-revert-target-row">
-          <label for="pf2e-lp-revert-target-select">Revert Character Back To:</label>
+          <label for="pf2e-lp-revert-target-select">Target Level:</label>
           <select id="pf2e-lp-revert-target-select" class="pf2e-lp-revert-target">
             ${targetOpts.join("")}
           </select>
@@ -2276,7 +2271,6 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         {
           action: "confirm",
           label: `Revert to Lv ${cleanInitial}`,
-          icon: "fa-solid fa-rotate-left",
           default: true,
           callback: () => {
             confirmedPayload = {
@@ -2287,8 +2281,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         },
         {
           action: "cancel",
-          label: "Cancel",
-          icon: "fa-solid fa-xmark"
+          label: "Cancel"
         }
       ]
     });
@@ -2316,9 +2309,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
       const updateConfirmLabel = () => {
         if (!confirmBtn) return;
-        const iconEl = confirmBtn.querySelector("i");
-        const iconHtml = iconEl ? iconEl.outerHTML : '<i class="fa-solid fa-rotate-left"></i>';
-        confirmBtn.innerHTML = `${iconHtml} <span>Revert to Lv ${state.targetLevel}</span>`;
+        confirmBtn.textContent = `Revert to Lv ${state.targetLevel}`;
       };
 
       const refreshPreview = async () => {
@@ -2341,7 +2332,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         optionRows.push(`
           <label class="pf2e-lp-revert-opt is-highlight">
             <input type="checkbox" data-revert-opt="saveToPlan" ${state.saveToPlan ? "checked" : ""} />
-            <span><strong>Save reverted choices into Build Plan (${esc(rangeLabel)})</strong> — keeps your build ready to edit or re-apply later</span>
+            <span><strong>Save reverted choices to Build Plan (${esc(rangeLabel)})</strong></span>
           </label>
         `);
 
@@ -2397,7 +2388,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         optionRows.push(`
           <label class="pf2e-lp-revert-opt">
             <input type="checkbox" data-revert-opt="postChatReminder" ${state.postChatReminder ? "checked" : ""} />
-            <span>Post whispered Chat Reminder Card with exact counts of any manual removals (skills, languages, spells, formulas)</span>
+            <span>Whisper manual cleanup reminder to chat</span>
           </label>
         `);
 
@@ -2431,8 +2422,8 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
             rows.push(`
               <div class="pf2e-lp-revert-row pf2e-lp-revert-skill-row">
                 <strong>Skill Increase (untracked):</strong>
-                <select class="pf2e-lp-revert-skill-pick" data-level="${info.level}" title="Optionally pick which skill you raised at Level ${info.level} to revert & save">
-                  <option value="">-- Leave skills untouched on sheet --</option>
+                <select class="pf2e-lp-revert-skill-pick" data-level="${info.level}" title="Skill raised at Level ${info.level}">
+                  <option value="">-- Leave untouched --</option>
                   ${candOpts}
                 </select>
               </div>
@@ -2491,7 +2482,7 @@ export class LevelPlannerApp extends HandlebarsApplicationMixin(ApplicationV2) {
         }).join("");
 
         const spellSyncHtml = t.spellEntriesToSync.length > 0
-          ? `<div class="pf2e-lp-revert-sync-note"><i class="fa-solid fa-wand-sparkles"></i> Spellcasting slot counts will sync down to Level ${state.targetLevel} for: <strong>${esc(t.spellEntriesToSync.map(e => e.name).join(", "))}</strong>.</div>`
+          ? `<div class="pf2e-lp-revert-sync-note">Spellcasting slots will sync to Level ${state.targetLevel} for: <strong>${esc(t.spellEntriesToSync.map(e => e.name).join(", "))}</strong>.</div>`
           : "";
 
         const remindersHtml = preview.reminders.length > 0
@@ -2711,12 +2702,12 @@ export function registerSheetLevelUpPrompt(onOpenLevelPlannerForActor) {
 
         const content = `
           <div class="pf2e-lp-confirm-body">
-            <p><strong>${esc(actor.name)}</strong> leveled up directly on the sheet (<strong>Lv ${prevLevel} → Lv ${newLevel}</strong>).${hasAnythingToApply
-            ? ` Would you like to apply your saved Level Planner choices for <strong>${esc(rangeLabel)}</strong>?`
-            : ` Your Level Planner has saved levels for this character, but <strong>${esc(rangeLabel)}</strong> isn't filled out yet.`
+            <p><strong>${esc(actor.name)}</strong> reached <strong>Level ${newLevel}</strong>.${hasAnythingToApply
+            ? ` Apply saved plan for <strong>${esc(rangeLabel)}</strong>?`
+            : ` <strong>${esc(rangeLabel)}</strong> has no planned choices yet.`
           }</p>
             ${levelBlocks.join("")}
-            ${hasAnythingToApply ? `<p style="font-size:0.85em;opacity:0.82;margin:6px 0 0 0;">Already-filled slots or boosts on your live sheet will not be overwritten.</p>` : ""}
+            ${hasAnythingToApply ? `<p style="font-size:0.85em;opacity:0.82;margin:6px 0 0 0;">Existing sheet choices won't be overwritten.</p>` : ""}
           </div>
         `;
 
@@ -2732,13 +2723,11 @@ export function registerSheetLevelUpPrompt(onOpenLevelPlannerForActor) {
         buttons.push({
           action: "open",
           label: "Open Level Planner",
-          icon: "fa-solid fa-stairs",
           default: !hasAnythingToApply
         });
         buttons.push({
           action: "skip",
-          label: "Skip",
-          icon: "fa-solid fa-xmark"
+          label: "Skip"
         });
 
         const choice = await foundry.applications.api.DialogV2.wait({

@@ -238,7 +238,7 @@ async function openMoveToFolderDialog({ docType, primaryDoc = null, preselectedF
 
   // Build folder options HTML
   const folderOptionsHtml = [
-    `<option value="" ${defaultTargetId === "" ? "selected" : ""}>Root Directory (No Folder)</option>`,
+    `<option value="" ${defaultTargetId === "" ? "selected" : ""}>Root (No Folder)</option>`,
     ...folders.map((f) =>
       `<option value="${escapeHtml(f.id)}" ${f.id === defaultTargetId ? "selected" : ""}>${escapeHtml(f.fullPath)}</option>`
     )
@@ -246,7 +246,7 @@ async function openMoveToFolderDialog({ docType, primaryDoc = null, preselectedF
 
   // Build source filter options for bulk list
   const sourceFilterOptionsHtml = [
-    `<option value="root" selected>Root Only (Unfoldered)</option>`,
+    `<option value="root" selected>Unfoldered (Root)</option>`,
     ...(currentFolderId
       ? [`<option value="same">Same Folder (${escapeHtml(primaryDoc.folder.name)})</option>`]
       : []),
@@ -259,11 +259,10 @@ async function openMoveToFolderDialog({ docType, primaryDoc = null, preselectedF
   const headerLine = primaryDoc
     ? `<div class="qol-mf-summary">
          <strong>${escapeHtml(primaryDoc.name)}</strong>
-         <span>Currently in: ${escapeHtml(primaryDoc.folder?.name || "Root Directory")}</span>
+         <span>Currently in: ${escapeHtml(primaryDoc.folder?.name || "Root")}</span>
        </div>`
     : `<div class="qol-mf-summary">
-         <strong>Bulk Move ${escapeHtml(cfg.plural)}</strong>
-         <span>Select ${escapeHtml(cfg.plural.toLowerCase())} below to move into ${escapeHtml(preselectedFolder?.name || "the chosen folder")}</span>
+         <strong>Move into ${escapeHtml(preselectedFolder?.name || "Folder")}</strong>
        </div>`;
 
   const content = `
@@ -278,7 +277,7 @@ async function openMoveToFolderDialog({ docType, primaryDoc = null, preselectedF
       </label>
 
       <details class="qol-mf-bulk" id="qol-mf-bulk-details" ${openBulkByDefault ? "open" : ""}>
-        <summary>${primaryDoc ? `Bulk Move Additional ${escapeHtml(cfg.plural)}` : `Select ${escapeHtml(cfg.plural)} to Move`}</summary>
+        <summary>${primaryDoc ? `Add More ${escapeHtml(cfg.plural)}` : `Select ${escapeHtml(cfg.plural)}`}</summary>
         <div class="qol-mf-bulk-body">
           <div class="qol-mf-bulk-controls">
             <select class="qol-mf-select qol-mf-select-sm" id="qol-mf-source-filter">
@@ -404,7 +403,7 @@ async function openMoveToFolderDialog({ docType, primaryDoc = null, preselectedF
     if (!listEl) return;
     const docs = getFilteredDocs();
     if (docs.length === 0) {
-      listEl.innerHTML = `<div class="qol-mf-empty">No matching ${escapeHtml(cfg.plural.toLowerCase())} in this filter.</div>`;
+      listEl.innerHTML = `<div class="qol-mf-empty">No matching ${escapeHtml(cfg.plural.toLowerCase())}.</div>`;
       updateCounts();
       return;
     }
@@ -498,7 +497,7 @@ function registerFolderContextHook() {
 
     options.push({
       _pf2eGmBulkMoveInto: true,
-      name: "Bulk Move Items Here...",
+      name: "Bulk Move Here...",
       icon: '<i class="fa-solid fa-folder-tree"></i>',
       condition: (li) => {
         if (!game.user?.isGM || !isMoveToFolderEnabled()) return false;

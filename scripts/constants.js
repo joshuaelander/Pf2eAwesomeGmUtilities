@@ -77,7 +77,7 @@ export const PF2E_XP_AWARDS = [
 export const DEFAULT_RESOURCE_PRESETS = [
   {
     presetId: "pf2e-xp",
-    name: "Party Experience Points (XP)",
+    name: "Party XP",
     category: "party",
     type: "xp",
     value: 0,
@@ -125,7 +125,7 @@ export const DEFAULT_RESOURCE_PRESETS = [
   },
   {
     presetId: "victory-points",
-    name: "Victory Points (VP)",
+    name: "Victory Points",
     category: "subsystem",
     type: "progress",
     value: 6,
@@ -150,7 +150,7 @@ export const DEFAULT_RESOURCE_PRESETS = [
   },
   {
     presetId: "doom-clock",
-    name: "Ritual Countdown Clock",
+    name: "Ritual Countdown",
     category: "subsystem",
     type: "clock",
     clockSegments: 4,
@@ -176,7 +176,7 @@ export const DEFAULT_RESOURCE_PRESETS = [
   },
   {
     presetId: "generic-affliction",
-    name: "Affliction (Disease / Poison / Curse)",
+    name: "Affliction",
     category: "actor",
     type: "stage",
     value: 1,
@@ -195,7 +195,7 @@ export const DEFAULT_RESOURCE_PRESETS = [
   },
   {
     presetId: "research",
-    name: "Library Research (RP)",
+    name: "Library Research",
     category: "subsystem",
     type: "progress",
     value: 4,
@@ -375,14 +375,14 @@ export function getAttitudeInfo(value) {
 }
 
 export const COLOR_THEMES = {
-  crimson: { label: "Pathfinder Crimson (Combat)", color: "#6e0808", border: "#d9485b", glow: "rgba(217, 72, 91, 0.45)" },
-  gold: { label: "Pathfinder Gold (Spotlight)", color: "#785a1c", border: "#d8aa4b", glow: "rgba(216, 170, 75, 0.45)" },
-  amber: { label: "Warm Parchment (Town)", color: "#5c4a32", border: "#e6d2a8", glow: "rgba(230, 210, 168, 0.42)" },
-  nature: { label: "Steel Azure (Exploration)", color: "#1d386b", border: "#7ba8ff", glow: "rgba(123, 168, 255, 0.45)" },
-  ocean: { label: "Pathfinder Royal Blue (Calm)", color: "#1c2d6e", border: "#5c8ef2", glow: "rgba(92, 142, 242, 0.45)" },
-  arcane: { label: "Expert Purple (Arcane)", color: "#3c257a", border: "#9c7ce8", glow: "rgba(156, 124, 232, 0.45)" },
-  shadow: { label: "Obsidian Cream (Dark)", color: "#1c1c22", border: "#e6d8be", glow: "rgba(242, 232, 208, 0.38)" },
-  fire: { label: "Ruby Ember (Danger)", color: "#7d1424", border: "#ea6c7d", glow: "rgba(234, 108, 125, 0.45)" }
+  crimson: { label: "Crimson", color: "#6e0808", border: "#d9485b", glow: "rgba(217, 72, 91, 0.45)" },
+  gold: { label: "Gold", color: "#785a1c", border: "#d8aa4b", glow: "rgba(216, 170, 75, 0.45)" },
+  amber: { label: "Parchment", color: "#5c4a32", border: "#e6d2a8", glow: "rgba(230, 210, 168, 0.42)" },
+  nature: { label: "Azure", color: "#1d386b", border: "#7ba8ff", glow: "rgba(123, 168, 255, 0.45)" },
+  ocean: { label: "Royal Blue", color: "#1c2d6e", border: "#5c8ef2", glow: "rgba(92, 142, 242, 0.45)" },
+  arcane: { label: "Purple", color: "#3c257a", border: "#9c7ce8", glow: "rgba(156, 124, 232, 0.45)" },
+  shadow: { label: "Obsidian", color: "#1c1c22", border: "#e6d8be", glow: "rgba(242, 232, 208, 0.38)" },
+  fire: { label: "Ruby", color: "#7d1424", border: "#ea6c7d", glow: "rgba(234, 108, 125, 0.45)" }
 };
 
 export const DEFAULT_BANKS = [

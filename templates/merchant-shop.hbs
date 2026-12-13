@@ -13,13 +13,13 @@
               {{/each}}
             </select>
             {{#if isGM}}
-              <button type="button" class="shop-icon-btn" data-action="openMerchantSheet" title="Open Foundry Merchant Actor Sheet">
+              <button type="button" class="shop-icon-btn" data-action="openMerchantSheet" title="Open actor sheet">
                 <i class="fa-solid fa-up-right-from-square"></i>
               </button>
-              <button type="button" class="shop-btn shop-btn-accent" data-action="shareWithPlayers" title="Open this shop window for all connected players (also grants Observer view)">
+              <button type="button" class="shop-btn shop-btn-accent" data-action="shareWithPlayers" title="Open shop for players (grants Observer)">
                 <i class="fa-solid fa-share-from-square"></i> Open for Players
               </button>
-              <button type="button" class="shop-btn shop-btn-ghost" data-action="createMerchant" title="Create a new PF2e Merchant Actor">
+              <button type="button" class="shop-btn shop-btn-ghost" data-action="createMerchant" title="Create merchant actor">
                 <i class="fa-solid fa-plus"></i> New Shop
               </button>
             {{/if}}
@@ -28,7 +28,7 @@
       {{else}}
         <div class="shop-picker-col">
           <label class="shop-micro-label">Merchant Shop</label>
-          <span class="shop-muted-note">No PF2e Merchant actors in world yet.</span>
+          <span class="shop-muted-note">No shops yet.</span>
         </div>
       {{/if}}
     </div>
@@ -45,11 +45,11 @@
             </select>
           </div>
           <div class="shop-buyer-subrow">
-            <span class="shop-purse-pill" title="Available coin purse on {{buyer.name}}">
-              <i class="fa-solid fa-coins"></i> {{buyerCoinText}}
+            <span class="shop-purse-pill" title="{{buyer.name}}'s coins">
+              {{buyerCoinText}}
             </span>
             {{#if hasOtherBuyers}}
-              <label class="shop-all-pcs-check" title="Include character actors outside the active party">
+              <label class="shop-all-pcs-check" title="Include non-party PCs">
                 <input type="checkbox" data-shop-opt="showAllBuyers" {{#if showAllBuyers}}checked{{/if}} />
                 <span>All PCs (+{{otherBuyerCount}})</span>
               </label>
@@ -59,7 +59,7 @@
           <div class="shop-picker-row">
             <span class="shop-muted-note">No Character Found</span>
             {{#if hasOtherBuyers}}
-              <label class="shop-all-pcs-check" title="Include character actors outside the active party">
+              <label class="shop-all-pcs-check" title="Include non-party PCs">
                 <input type="checkbox" data-shop-opt="showAllBuyers" {{#if showAllBuyers}}checked{{/if}} />
                 <span>All PCs (+{{otherBuyerCount}})</span>
               </label>
@@ -74,7 +74,7 @@
     {{!-- Active Pricing Summary Strip (visible to GM & Players) --}}
     {{#if hasPriceSummary}}
       <div class="shop-summary-strip">
-        <span class="shop-summary-label">Active Shop Terms:</span>
+        <span class="shop-summary-label">Terms:</span>
         {{#each priceBadges}}
           <span class="shop-badge shop-badge-{{this.tone}}">{{this.label}}</span>
         {{/each}}
@@ -85,15 +85,15 @@
     <div class="shop-nav-bar">
       <nav class="shop-tabs" role="tablist">
         <button type="button" class="shop-tab {{#if isBuyTab}}is-active{{/if}}" data-action="switchTab" data-tab="buy">
-          <i class="fa-solid fa-cart-shopping"></i> Buy Items
+          Buy
           <span class="shop-tab-count">{{shopItemsCount}}</span>
         </button>
         <button type="button" class="shop-tab {{#if isFormulasTab}}is-active{{/if}}" data-action="switchTab" data-tab="formulas">
-          <i class="fa-solid fa-scroll"></i> Formulas
+          Formulas
           <span class="shop-tab-count">{{shopFormulasCount}}</span>
         </button>
         <button type="button" class="shop-tab {{#if isSellTab}}is-active{{/if}}" data-action="switchTab" data-tab="sell">
-          <i class="fa-solid fa-hand-holding-dollar"></i> Sell to Merchant
+          Sell
         </button>
       </nav>
 
@@ -124,11 +124,10 @@
         <details class="shop-gm-drawer" {{#if gmConfigOpen}}open{{/if}}>
           <summary class="shop-gm-summary">
             <span class="shop-gm-summary-left">
-              <i class="fa-solid fa-sliders"></i>
-              <strong>GM Pricing, Discounts &amp; Auto-Stock</strong>
+              <strong>Pricing &amp; Auto-Stock</strong>
             </span>
             <span class="shop-gm-summary-right">
-              <span class="shop-gm-hint">Drag items/compendium gear onto this window to stock</span>
+              <span class="shop-gm-hint">Drop items here to stock</span>
               <i class="fa-solid fa-chevron-down shop-gm-caret"></i>
             </span>
           </summary>
@@ -136,7 +135,7 @@
           <div class="shop-gm-body">
             {{!-- Quick Global Discount Pills --}}
             <div class="shop-gm-row shop-gm-pills-row">
-              <span class="shop-gm-row-label">Quick Global Discount / Markup</span>
+              <span class="shop-gm-row-label">Global Modifier</span>
               <div class="shop-pill-group">
                 {{#each quickDiscounts}}
                   <button type="button" class="shop-pill-btn {{#if this.active}}is-active{{/if}}" data-action="setQuickDiscount" data-val="{{this.val}}">
@@ -147,22 +146,22 @@
             </div>
 
             {{!-- Buy Price Modifiers (Shop -> PC) --}}
-            <div class="shop-gm-subhead">Buy Price Modifiers (Shop → PC)</div>
+            <div class="shop-gm-subhead">Buy Modifiers (%)</div>
             <div class="shop-gm-grid shop-gm-grid-4">
               <label class="shop-field">
-                <span>Global Buy (%)</span>
+                <span>Global</span>
                 <input type="number" min="-90" max="300" step="5" value="{{cfg.globalModifierPct}}" data-shop-cfg="globalModifierPct" />
               </label>
               <label class="shop-field">
-                <span>Buy Consumables (%)</span>
+                <span>Consumables</span>
                 <input type="number" min="-90" max="300" step="5" value="{{cfg.consumableModifierPct}}" data-shop-cfg="consumableModifierPct" />
               </label>
               <label class="shop-field">
-                <span>Buy Gear &amp; Arms (%)</span>
+                <span>Gear &amp; Arms</span>
                 <input type="number" min="-90" max="300" step="5" value="{{cfg.gearModifierPct}}" data-shop-cfg="gearModifierPct" />
               </label>
               <label class="shop-field">
-                <span>Buy Formulas (%)</span>
+                <span>Formulas</span>
                 <input type="number" min="-90" max="300" step="5" value="{{cfg.formulaModifierPct}}" data-shop-cfg="formulaModifierPct" />
               </label>
             </div>
@@ -170,9 +169,9 @@
             {{!-- Trait-Specific Discounts / Markups --}}
             <div class="shop-trait-box">
               <div class="shop-gm-row">
-                <span class="shop-gm-row-label"><i class="fa-solid fa-tags"></i> Trait Discounts / Markups (Buy)</span>
+                <span class="shop-gm-row-label">Trait Modifiers</span>
                 <div class="shop-inline-group">
-                  <input type="text" class="shop-trait-input" list="pf2e-shop-trait-list" data-shop-trait="name" value="{{draftTrait}}" placeholder="e.g. talisman, staff, rune, potion..." />
+                  <input type="text" class="shop-trait-input" list="pf2e-shop-trait-list" data-shop-trait="name" value="{{draftTrait}}" placeholder="Trait (e.g. potion, rune)" />
                   <datalist id="pf2e-shop-trait-list">
                     {{#each commonTraits}}
                       <option value="{{this}}"></option>
@@ -183,14 +182,14 @@
                     <input type="number" min="-90" max="300" step="5" value="{{draftTraitPct}}" data-shop-trait="pct" />
                   </label>
                   <button type="button" class="shop-btn shop-btn-sm shop-btn-accent" data-action="addTraitModifier">
-                    <i class="fa-solid fa-plus"></i> Add Trait Rule
+                    Add Rule
                   </button>
                 </div>
               </div>
               {{#if hasTraitRules}}
                 <div class="shop-trait-list">
                   {{#each traitRules}}
-                    <button type="button" class="shop-trait-chip shop-badge-{{this.tone}}" data-action="removeTraitModifier" data-trait="{{this.trait}}" title="Click to remove {{this.label}} rule">
+                    <button type="button" class="shop-trait-chip shop-badge-{{this.tone}}" data-action="removeTraitModifier" data-trait="{{this.trait}}" title="Remove rule">
                       <span>{{this.label}} <strong>{{this.pctText}}</strong></span>
                       <i class="fa-solid fa-xmark"></i>
                     </button>
@@ -200,18 +199,18 @@
             </div>
 
             {{!-- Sell Payout Rates (PC -> Shop) --}}
-            <div class="shop-gm-subhead">Sell Payout Rates (PC → Shop)</div>
+            <div class="shop-gm-subhead">Sell Payout (%)</div>
             <div class="shop-gm-grid shop-gm-grid-3">
               <label class="shop-field">
-                <span>Sell Gear &amp; Arms (%)</span>
+                <span>Gear &amp; Arms</span>
                 <input type="number" min="0" max="200" step="5" value="{{cfg.sellItemPct}}" data-shop-cfg="sellItemPct" />
               </label>
               <label class="shop-field">
-                <span>Sell Consumables (%)</span>
+                <span>Consumables</span>
                 <input type="number" min="0" max="200" step="5" value="{{cfg.sellConsumablePct}}" data-shop-cfg="sellConsumablePct" />
               </label>
               <label class="shop-field">
-                <span>Sell Formulas (%)</span>
+                <span>Formulas</span>
                 <input type="number" min="0" max="200" step="5" value="{{cfg.sellFormulaPct}}" data-shop-cfg="sellFormulaPct" />
               </label>
             </div>
@@ -219,18 +218,18 @@
             {{!-- Varied Prices & Overrides --}}
             <div class="shop-gm-row shop-gm-split">
               <div class="shop-inline-group">
-                <label class="shop-inline-label">Varied Market Prices</label>
+                <label class="shop-inline-label">Price Variance</label>
                 <select class="shop-select-sm" data-shop-cfg="variedRangePct">
                   <option value="0" {{#if isVar0}}selected{{/if}}>Off (0%)</option>
-                  <option value="10" {{#if isVar10}}selected{{/if}}>±10% Variance</option>
-                  <option value="20" {{#if isVar20}}selected{{/if}}>±20% Variance</option>
-                  <option value="30" {{#if isVar30}}selected{{/if}}>±30% Variance</option>
+                  <option value="10" {{#if isVar10}}selected{{/if}}>±10%</option>
+                  <option value="20" {{#if isVar20}}selected{{/if}}>±20%</option>
+                  <option value="30" {{#if isVar30}}selected{{/if}}>±30%</option>
                 </select>
-                <button type="button" class="shop-btn shop-btn-sm" data-action="rollVariedPrices" title="Roll fresh random market discounts and markups across all stocked items and formulas">
-                  <i class="fa-solid fa-dice"></i> Roll Prices
+                <button type="button" class="shop-btn shop-btn-sm" data-action="rollVariedPrices" title="Randomize item prices">
+                  Roll Prices
                 </button>
-                <button type="button" class="shop-btn shop-btn-sm shop-btn-ghost" data-action="clearCustomPrices" title="Clear all per-item custom prices and market fluctuations">
-                  <i class="fa-solid fa-rotate-left"></i> Reset Custom / Varied
+                <button type="button" class="shop-btn shop-btn-sm shop-btn-ghost" data-action="clearCustomPrices" title="Clear custom and varied prices">
+                  Reset Overrides
                 </button>
               </div>
             </div>
@@ -239,25 +238,25 @@
             <div class="shop-gm-checks">
               <label class="shop-check-item">
                 <input type="checkbox" data-shop-cfg="unlimitedStock" {{#if cfg.unlimitedStock}}checked{{/if}} />
-                <span>Unlimited Stock (items never run out)</span>
+                <span>Unlimited stock</span>
               </label>
               <label class="shop-check-item">
                 <input type="checkbox" data-shop-cfg="offerStockAsFormulas" {{#if cfg.offerStockAsFormulas}}checked{{/if}} />
-                <span>Auto-offer stocked craftable items as Formulas</span>
+                <span>Offer stocked items as formulas</span>
               </label>
               <label class="shop-check-item">
                 <input type="checkbox" data-shop-cfg="sellFormulaKeepsCopy" {{#if cfg.sellFormulaKeepsCopy}}checked{{/if}} />
-                <span>Selling a Formula keeps original in PC's book (copy fee)</span>
+                <span>Keep formula when sold (copy fee)</span>
               </label>
               <label class="shop-check-item">
                 <input type="checkbox" data-shop-cfg="postReceipts" {{#if cfg.postReceipts}}checked{{/if}} />
-                <span>Post transaction receipts to Chat</span>
+                <span>Post receipts to chat</span>
               </label>
             </div>
 
             {{!-- Quick Auto-Stock from pf2e.equipment-srd --}}
             <div class="shop-stock-bar">
-              <span class="shop-gm-row-label"><i class="fa-solid fa-box-open"></i> Quick Stock from PF2e Equipment</span>
+              <span class="shop-gm-row-label">Quick Stock</span>
               <div class="shop-inline-group">
                 <select class="shop-select-sm" data-shop-stock="theme" aria-label="Shop Theme">
                   {{#each themes}}
@@ -282,7 +281,7 @@
                   <input type="number" min="1" max="50" value="{{stockCount}}" data-shop-stock="count" />
                 </label>
                 <button type="button" class="shop-btn shop-btn-sm shop-btn-cta" data-action="autoStockShop" {{#if isStocking}}disabled{{/if}}>
-                  <i class="fa-solid fa-box-open"></i> {{#if isStocking}}Stocking...{{else}}Stock Shop{{/if}}
+                  {{#if isStocking}}Stocking...{{else}}Stock Shop{{/if}}
                 </button>
               </div>
             </div>
@@ -344,10 +343,10 @@
                     Buy
                   </button>
                   {{#if ../isGM}}
-                    <button type="button" class="shop-icon-btn" data-action="editCustomPrice" data-price-key="item:{{this.id}}" data-item-name="{{this.name}}" data-current-price="{{this.finalPriceText}}" title="Set custom price for this item">
+                    <button type="button" class="shop-icon-btn" data-action="editCustomPrice" data-price-key="item:{{this.id}}" data-item-name="{{this.name}}" data-current-price="{{this.finalPriceText}}" title="Set custom price">
                       <i class="fa-solid fa-tag"></i>
                     </button>
-                    <button type="button" class="shop-icon-btn shop-icon-danger" data-action="removeShopItem" data-item-id="{{this.id}}" title="Remove from shop stock">
+                    <button type="button" class="shop-icon-btn shop-icon-danger" data-action="removeShopItem" data-item-id="{{this.id}}" title="Remove item">
                       <i class="fa-solid fa-trash"></i>
                     </button>
                   {{/if}}
@@ -357,12 +356,11 @@
           </div>
         {{else}}
           <div class="shop-empty-card">
-            <i class="fa-solid fa-box-open"></i>
-            <strong>No matching items in stock</strong>
+            <strong>No items in stock</strong>
             {{#if isGM}}
-              <p>Drag items from your Items sidebar or Compendium onto this window, or open <strong>GM Pricing &amp; Auto-Stock</strong> above to stock from PF2e Equipment.</p>
+              <p>Drop items here or use Quick Stock above.</p>
             {{else}}
-              <p>Try clearing your search or switching categories.</p>
+              <p>Clear filters to see more.</p>
             {{/if}}
           </div>
         {{/if}}
@@ -370,11 +368,6 @@
 
       {{!-- TAB 2: BUY FORMULAS --}}
       {{#if isFormulasTab}}
-        <div class="shop-info-banner">
-          <i class="fa-solid fa-circle-info"></i>
-          <span>Formulas follow official <strong>PF2e Remaster Table 6-13</strong> pricing by item level (plus any shop modifiers or custom prices) and are added straight to <strong>{{buyer.name}}</strong>'s Crafting tab.</span>
-        </div>
-
         {{#if hasShopFormulas}}
           <div class="shop-list">
             {{#each shopFormulas}}
@@ -418,18 +411,18 @@
 
                 <div class="shop-item-actions">
                   {{#if this.alreadyKnown}}
-                    <span class="shop-known-pill"><i class="fa-solid fa-check"></i> Known</span>
+                    <span class="shop-known-pill">Known</span>
                   {{else}}
                     <button type="button" class="shop-btn shop-btn-buy" data-action="buyFormula" data-formula-uuid="{{this.uuid}}" data-formula-name="{{this.name}}" data-level="{{this.level}}" {{#unless this.canAfford}}disabled title="Not enough coins"{{/unless}}>
-                      Buy Formula
+                      Buy
                     </button>
                   {{/if}}
                   {{#if ../isGM}}
-                    <button type="button" class="shop-icon-btn" data-action="editCustomPrice" data-price-key="formula:{{this.uuid}}" data-item-name="{{this.name}} (Formula)" data-current-price="{{this.finalPriceText}}" title="Set custom price for this formula">
+                    <button type="button" class="shop-icon-btn" data-action="editCustomPrice" data-price-key="formula:{{this.uuid}}" data-item-name="{{this.name}} (Formula)" data-current-price="{{this.finalPriceText}}" title="Set custom price">
                       <i class="fa-solid fa-tag"></i>
                     </button>
                     {{#if this.explicit}}
-                      <button type="button" class="shop-icon-btn shop-icon-danger" data-action="removeShopFormula" data-formula-uuid="{{this.uuid}}" title="Remove stocked formula">
+                      <button type="button" class="shop-icon-btn shop-icon-danger" data-action="removeShopFormula" data-formula-uuid="{{this.uuid}}" title="Remove formula">
                         <i class="fa-solid fa-trash"></i>
                       </button>
                     {{/if}}
@@ -440,12 +433,9 @@
           </div>
         {{else}}
           <div class="shop-empty-card">
-            <i class="fa-solid fa-scroll"></i>
-            <strong>No crafting formulas available</strong>
+            <strong>No formulas available</strong>
             {{#if isGM}}
-              <p>Drag any PF2e item onto this tab to stock its formula, enable <em>Auto-offer stocked craftable items as Formulas</em>, or use <strong>Quick Stock → Formula Scribe</strong>.</p>
-            {{else}}
-              <p>This merchant doesn't currently offer any matching crafting formulas.</p>
+              <p>Drop items here or use Quick Stock.</p>
             {{/if}}
           </div>
         {{/if}}
@@ -457,11 +447,11 @@
           {{!-- Section A: Sell Inventory Items --}}
           <section class="shop-sell-section">
             <div class="shop-section-head">
-              <h3><i class="fa-solid fa-sack-dollar"></i> {{buyer.name}}'s Inventory</h3>
+              <h3>{{buyer.name}}'s Inventory</h3>
               {{#if hasDiffConsumableSell}}
                 <span class="shop-chip">Gear <strong>{{cfg.sellItemPct}}%</strong> · Consumables <strong>{{cfg.sellConsumablePct}}%</strong></span>
               {{else}}
-                <span class="shop-chip">Merchant pays <strong>{{cfg.sellItemPct}}%</strong> of base value</span>
+                <span class="shop-chip">Pays <strong>{{cfg.sellItemPct}}%</strong></span>
               {{/if}}
             </div>
 
@@ -501,17 +491,17 @@
                 {{/each}}
               </div>
             {{else}}
-              <div class="shop-empty-inline">No sellable items found in {{buyer.name}}'s inventory.</div>
+              <div class="shop-empty-inline">No sellable items.</div>
             {{/if}}
           </section>
 
           {{!-- Section B: Sell Known Crafting Formulas --}}
           <section class="shop-sell-section">
             <div class="shop-section-head">
-              <h3><i class="fa-solid fa-scroll"></i> {{buyer.name}}'s Known Crafting Formulas</h3>
+              <h3>{{buyer.name}}'s Formulas</h3>
               <span class="shop-chip">
-                Pays <strong>{{cfg.sellFormulaPct}}%</strong> of Table 6-13
-                {{#if cfg.sellFormulaKeepsCopy}}· Keeps original in book{{else}}· Removes from book{{/if}}
+                Pays <strong>{{cfg.sellFormulaPct}}%</strong>
+                {{#if cfg.sellFormulaKeepsCopy}}· Keeps copy{{else}}· Removes formula{{/if}}
               </span>
             </div>
 
@@ -526,7 +516,7 @@
                       </button>
                       <div class="shop-item-meta">
                         <span class="shop-chip">Lvl {{this.level}}</span>
-                        <span class="shop-meta-muted">Table 6-13 Base: {{this.basePriceText}}</span>
+                        <span class="shop-meta-muted">Base: {{this.basePriceText}}</span>
                       </div>
                     </div>
 
@@ -536,20 +526,19 @@
 
                     <div class="shop-item-actions">
                       <button type="button" class="shop-btn shop-btn-sell" data-action="sellFormula" data-formula-uuid="{{this.uuid}}" data-formula-name="{{this.name}}" data-level="{{this.level}}">
-                        {{#if ../cfg.sellFormulaKeepsCopy}}Sell Copy{{else}}Sell Formula{{/if}}
+                        {{#if ../cfg.sellFormulaKeepsCopy}}Sell Copy{{else}}Sell{{/if}}
                       </button>
                     </div>
                   </div>
                 {{/each}}
               </div>
             {{else}}
-              <div class="shop-empty-inline">{{buyer.name}} has no matching formulas in their Crafting tab.</div>
+              <div class="shop-empty-inline">No matching formulas.</div>
             {{/if}}
           </section>
         {{else}}
           <div class="shop-empty-card">
-            <i class="fa-solid fa-user"></i>
-            <strong>Select a character to sell items or formulas</strong>
+            <strong>Select a character to sell.</strong>
           </div>
         {{/if}}
       {{/if}}
@@ -558,15 +547,14 @@
     {{!-- Empty World State (No Merchant Actors Yet) --}}
     <div class="shop-scroll-body">
       <div class="shop-empty-card shop-empty-hero">
-        <i class="fa-solid fa-store"></i>
-        <strong>No PF2e Merchant Shops Found</strong>
+        <strong>No Merchant Shops</strong>
         {{#if isGM}}
-          <p>Create a native PF2e Merchant actor in one click to configure discounts, custom consumable prices, varied market fluctuations, and crafting formulas.</p>
+          <p>Create a Merchant actor to get started.</p>
           <button type="button" class="shop-btn shop-btn-cta" data-action="createMerchant">
-            <i class="fa-solid fa-plus"></i> Create First Merchant Shop
+            Create Shop
           </button>
         {{else}}
-          <p>Ask your Gamemaster to open a merchant shop for the party.</p>
+          <p>No open shops yet.</p>
         {{/if}}
       </div>
     </div>

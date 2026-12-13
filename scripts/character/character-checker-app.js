@@ -316,7 +316,7 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
           && src.status === "incomplete"
         );
         const slotVerb = src.slotIssueKind === "outdated" ? "Sync" : "Fix";
-        let syncBtnLabel = `${slotVerb} Slots to Level ${selectedReport.level}`;
+        let syncBtnLabel = `${slotVerb} Slots (Lv ${selectedReport.level})`;
         if (src.slotsOutdated && needsFontPrep) {
           syncBtnLabel = `${slotVerb} & Prepare ${src.divineFontCount}× ${src.divineFontSpellName}`;
         } else if (src.slotsOutdated && autoCount > 0) {
@@ -329,10 +329,10 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
             : `Add ${autoCount} Auto Spell${autoCount === 1 ? "" : "s"}`;
         }
         const createBtnLabel = src.isDivineFont && src.divineFontChoice
-          ? `Add Entry & Prepare ${src.divineFontCount}× ${src.divineFontSpellName}`
+          ? `Add Font (${src.divineFontCount}× ${src.divineFontSpellName})`
           : (autoCount > 0
             ? `Add Entry + ${autoCount} Spell${autoCount === 1 ? "" : "s"}`
-            : "Add Spellcasting Entry");
+            : "Add Entry");
 
         const missingAutoSpellsDisplay = (src.missingAutoSpells || []).map(sp => ({
           ...sp,
@@ -855,45 +855,37 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
 
     const content = `
       <div class="pf2e-cc-gm-adj-form">
-        <p class="pf2e-cc-gm-adj-intro">
-          Adjust expected totals for <strong>${esc(actor.name)}</strong> when granting GM rewards, campaign boons, or homebrew bonuses.
-        </p>
-
         <div class="pf2e-cc-gm-adj-grid">
           <label class="pf2e-cc-gm-adj-field">
             <span>Bonus Trained Skills</span>
             <input type="number" name="bonusTrainedSkills" min="-10" max="20" step="1" value="${ov.bonusTrainedSkills}" />
-            <small>Adds to expected trained skills (e.g. +1 quest reward).</small>
           </label>
 
           <label class="pf2e-cc-gm-adj-field">
             <span>Bonus Skill Increases (E/M/L)</span>
             <input type="number" name="bonusSkillIncreases" min="-10" max="20" step="1" value="${ov.bonusSkillIncreases}" />
-            <small>Adds extra E/M/L skill increases beyond class/archetype.</small>
           </label>
 
           <label class="pf2e-cc-gm-adj-field">
             <span>Bonus Lore Skills</span>
             <input type="number" name="bonusLores" min="0" max="20" step="1" value="${ov.bonusLores}" />
-            <small>Extra GM-gifted Lores so they don't eat into core trained picks.</small>
+            <small>Doesn't reduce core picks.</small>
           </label>
 
           <label class="pf2e-cc-gm-adj-field">
             <span>Bonus Languages</span>
             <input type="number" name="bonusLanguages" min="-10" max="20" step="1" value="${ov.bonusLanguages}" />
-            <small>Extra languages granted by campaign or GM reward.</small>
           </label>
         </div>
 
         <label class="pf2e-cc-gm-adj-field pf2e-cc-gm-adj-full">
           <span>GM Note (Optional)</span>
-          <input type="text" name="note" maxlength="240" value="${esc(ov.note)}" placeholder="e.g., Awarded Otari Lore &amp; +1 Diplomacy increase in Ch. 2" />
+          <input type="text" name="note" maxlength="240" value="${esc(ov.note)}" placeholder="Optional note..." />
         </label>
 
         ${ackCount > 0 ? `
           <div class="pf2e-cc-gm-adj-hint">
-            <i class="fa-solid fa-check-double"></i>
-            <span>${ackCount} checklist item${ackCount === 1 ? "" : "s"} currently accepted on this character. Click <strong>Reset All</strong> below to clear both bonuses and accepted items.</span>
+            <span>${ackCount} accepted item${ackCount === 1 ? "" : "s"}. Reset All clears bonuses and accepted items.</span>
           </div>
         ` : ""}
       </div>
@@ -902,8 +894,7 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
     const buttons = [
       {
         action: "save",
-        label: "Save Adjustments",
-        icon: "fa-solid fa-check",
+        label: "Save",
         default: true,
         callback: (event, button, dialog) => {
           const root = button?.form || dialog?.element || event?.target?.closest?.(".application");
@@ -923,13 +914,11 @@ export class CharacterCheckerApp extends HandlebarsApplicationMixin(ApplicationV
       ...(hasAnySaved ? [{
         action: "reset",
         label: "Reset All",
-        icon: "fa-solid fa-rotate-left",
         callback: () => ({ action: "reset" })
       }] : []),
       {
         action: "cancel",
         label: "Cancel",
-        icon: "fa-solid fa-xmark",
         callback: () => null
       }
     ];
@@ -1049,7 +1038,7 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
         bar.className = "pf2e-cc-sheet-banner pf2e-cc-sheet-char-bar status-complete";
         bar.innerHTML = `
           <div class="pf2e-cc-sheet-banner-main">
-            <div class="pf2e-cc-sheet-banner-text"><strong>Build Planner:</strong> Plan Levels 1&ndash;20 and apply guided level-ups.</div>
+            <div class="pf2e-cc-sheet-banner-text"><strong>Level Planner</strong></div>
           </div>
           <div class="pf2e-cc-sheet-header-btns">
             ${plannerBtnHtml}
@@ -1225,11 +1214,11 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
 
       bar.innerHTML = `
         <div class="pf2e-cc-sheet-collapsible-head">
-          <div class="pf2e-cc-sheet-banner-text pf2e-cc-sheet-title-toggle" data-cc-toggle-details="1" title="Click to show or hide skills breakdown">
+          <div class="pf2e-cc-sheet-banner-text pf2e-cc-sheet-title-toggle" data-cc-toggle-details="1" title="Toggle details">
             <strong>Skills Check:</strong> ${headerSegments.join(' <span class="pf2e-cc-sheet-sep">·</span> ')}
           </div>
           <div class="pf2e-cc-sheet-header-btns">
-            <button type="button" class="pf2e-cc-sheet-btn" data-cc-toggle-details="1" data-cc-toggle-label="1" title="Expand or collapse skill counts and progression details">
+            <button type="button" class="pf2e-cc-sheet-btn" data-cc-toggle-details="1" data-cc-toggle-label="1" title="Toggle details">
               ${isExpanded ? "Hide" : "Details"}
             </button>
             ${plannerBtnHtml}
@@ -1435,16 +1424,16 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
 
       panel.innerHTML = `
         <div class="pf2e-cc-sheet-collapsible-head">
-          <div class="pf2e-cc-sheet-banner-text pf2e-cc-sheet-title-toggle" data-cc-toggle-details="1" title="Click to show or hide expected spellcasting details">
+          <div class="pf2e-cc-sheet-banner-text pf2e-cc-sheet-title-toggle" data-cc-toggle-details="1" title="Toggle details">
             <strong>Spellcasting (Lv ${report.level}):</strong> ${headerSegments.join(' <span class="pf2e-cc-sheet-sep">·</span> ')}
           </div>
           <div class="pf2e-cc-sheet-header-btns">
             ${isEditable && pendingSpellFixes > 0 ? `
-              <button type="button" class="pf2e-cc-sheet-btn is-primary" data-cc-sync-all="1" title="Create missing entries, sync outdated slots, and auto-add focus / subclass / deity spells">
+              <button type="button" class="pf2e-cc-sheet-btn is-primary" data-cc-sync-all="1" title="Create &amp; sync all spellcasting entries">
                 Auto-Add / Sync
               </button>
             ` : ""}
-            <button type="button" class="pf2e-cc-sheet-btn" data-cc-toggle-details="1" data-cc-toggle-label="1" title="Expand or collapse expected spellcasting breakdown">
+            <button type="button" class="pf2e-cc-sheet-btn" data-cc-toggle-details="1" data-cc-toggle-label="1" title="Toggle details">
               ${isExpanded ? "Hide" : "Details"}
             </button>
             ${plannerBtnHtml}
@@ -1614,11 +1603,11 @@ export function registerCharacterSheetCheckerIntegration(onOpenCheckerForActor, 
 
       bar.innerHTML = `
         <div class="pf2e-cc-sheet-collapsible-head">
-          <div class="pf2e-cc-sheet-banner-text pf2e-cc-sheet-title-toggle" data-cc-toggle-details="1" title="Click to show or hide formula breakdown">
+          <div class="pf2e-cc-sheet-banner-text pf2e-cc-sheet-title-toggle" data-cc-toggle-details="1" title="Toggle details">
             ${summaryHtml}
           </div>
           <div class="pf2e-cc-sheet-header-btns">
-            <button type="button" class="pf2e-cc-sheet-btn" data-cc-toggle-details="1" data-cc-toggle-label="1" title="Expand or collapse free formula breakdown">
+            <button type="button" class="pf2e-cc-sheet-btn" data-cc-toggle-details="1" data-cc-toggle-label="1" title="Toggle details">
               ${isExpanded ? "Hide" : "Details"}
             </button>
             ${plannerBtnHtml}

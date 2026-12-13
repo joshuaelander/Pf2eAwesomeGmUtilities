@@ -3,7 +3,6 @@
   <!-- Slim Draggable HUD Header -->
   <header class="widget-header" data-drag-handle title="{{#if isCollapsed}}{{localize "PF2E_AWESOME_GM.ResourceWidget.ExpandHint"}}{{else}}{{localize "PF2E_AWESOME_GM.ResourceWidget.CollapseHint"}}{{/if}}">
     <div class="widget-header-title">
-      <i class="fa-solid fa-layer-group widget-title-icon"></i>
       <span class="widget-title-text">{{localize "PF2E_AWESOME_GM.ResourceWidget.Title"}}</span>
       <span class="widget-count-badge">{{trackers.length}}</span>
     </div>
@@ -274,8 +273,7 @@
           {{#if isGM}}
             <p>{{localize "PF2E_AWESOME_GM.ResourceWidget.NoPinned"}}</p>
             <button type="button" class="btn-widget-open-manager" data-action="open-manager">
-              <i class="fa-solid fa-gear"></i>
-              <span>{{localize "PF2E_AWESOME_GM.ResourceTracker.Title"}}</span>
+              <span>Open Tracker</span>
             </button>
           {{else}}
             <p>{{localize "PF2E_AWESOME_GM.ResourceWidget.NoPlayerTrackers"}}</p>

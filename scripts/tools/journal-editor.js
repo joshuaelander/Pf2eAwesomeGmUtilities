@@ -18,7 +18,7 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
     classes: ["pf2e-gm-utility", "pf2e-journal-dialog"],
     window: {
       frame: true,
-      title: "PF2e AP Journal Editor & Styler",
+      title: "AP Journal Editor",
       icon: "fa-solid fa-feather-pointed",
       resizable: true,
       minimizable: true,
@@ -259,9 +259,9 @@ export class JournalTemplateDialog extends HandlebarsApplicationMixin(Applicatio
   _generatePreviewHtml(selectedEntity) {
     const html = this._resolveCurrentTabHtml({ stripSelection: true, resolvedEntity: selectedEntity });
     if (html) return html;
-    if (this.activeTab === "templates") return "<p>Select a template on the left.</p>";
+    if (this.activeTab === "templates") return "<p>Select a template.</p>";
     if (this.activeTab === "entities") {
-      return "<p style='color: var(--pf2e-gm-text-muted);'>Select an entity on the left to preview.</p>";
+      return "<p style='color: var(--pf2e-gm-text-muted);'>Select an entity.</p>";
     }
     return "<p>No preview available.</p>";
   }
@@ -806,7 +806,7 @@ export class JournalEditor {
     const existingIdx = CONFIG.TextEditor.inserts.findIndex(i => i.action === "pf2e-ap-templates-group");
     const groupInsert = {
       action: "pf2e-ap-templates-group",
-      title: "PF2e AP Adventure Templates",
+      title: "AP Templates",
       children: JOURNAL_AP_TEMPLATES.map(t => ({
         action: `pf2e-${t.id}`,
         title: t.title,
@@ -858,7 +858,7 @@ export class JournalEditor {
       const scopes = menu?.constructor?._MENU_ITEM_SCOPES || { BOTH: "", TEXT: "text", HTML: "html" };
       items.push({
         action: "pf2e-ap-templates",
-        title: "PF2e AP Styles & Entity Linker",
+        title: "AP Journal Editor",
         icon: '<i class="fa-solid fa-feather-pointed fa-fw"></i>',
         scope: scopes.TEXT,
         cmd: (state, dispatch, view) => {

@@ -194,16 +194,19 @@ function titleCase(str) {
     .trim();
 }
 
-function getFolderPath(folder) {
-  if (!folder) return "";
-  const parts = [];
+function getFolderChain(folder) {
+  const chain = [];
   let cur = folder;
   let guard = 0;
   while (cur && guard++ < 12) {
-    parts.unshift(cur.name);
+    chain.unshift(cur);
     cur = cur.folder;
   }
-  return parts.join(" / ");
+  return chain;
+}
+
+function getFolderPath(folder) {
+  return getFolderChain(folder).map(f => f.name).join(" / ");
 }
 
 function localizeLanguage(slug) {
@@ -842,6 +845,7 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
       selectAllType: PlayersGuideApp._onSelectAllType,
       clearAllType: PlayersGuideApp._onClearAllType,
       toggleFolderGroup: PlayersGuideApp._onToggleFolderGroup,
+      toggleFolderOpen: PlayersGuideApp._onToggleFolderOpen,
       runScan: PlayersGuideApp._onRunScan,
       cycleSkillTier: PlayersGuideApp._onCycleSkillTier,
       toggleDraftItem: PlayersGuideApp._onToggleDraftItem,
@@ -870,9 +874,10 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._savedScrollTop = 0;
     this._savedInnerScrolls = {};
     this._openSections = { journals: false, scenes: false, actors: false, packs: false };
+    this._openFolders = new Set();
     this._selectedJournalIds = new Set();
     this._selectedSceneIds = new Set();
-    this._selectedActorFolderIds = new Set();
+    this._selectedActorIds = new Set();
     this._selectedPackIds = new Set();
     this._resolveJournalUuids = true;
     this._showAllCompendiums = false;
@@ -921,69 +926,100 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /* Source Discovery & Template Context                                     */
   /* ----------------------------------------------------------------------- */
 
-  _groupDocumentsByFolder(collection, selectedSet, query) {
-    const groupsMap = new Map();
+  _getScannableActors() {
+    return Array.from(game.actors || []).filter(a => a.type === "npc" || a.type === "hazard");
+  }
+
+  _groupDocumentsByFolder(collection, selectedSet, query, typeKey = "doc") {
+    const rootMap = new Map();
     const q = (query || "").trim().toLowerCase();
+    const hasQuery = q.length > 0;
 
     for (const doc of collection || []) {
-      const folderPath = getFolderPath(doc.folder) || "(Ungrouped)";
-      const folderId = doc.folder?.id || "__root__";
-      if (q && !doc.name.toLowerCase().includes(q) && !folderPath.toLowerCase().includes(q)) {
+      const docName = String(doc.name || "(Unnamed)");
+      const chain = getFolderChain(doc.folder);
+      const fullPath = chain.map(f => f.name).join(" / ") || "(Ungrouped)";
+      if (hasQuery && !docName.toLowerCase().includes(q) && !fullPath.toLowerCase().includes(q)) {
         continue;
       }
-      if (!groupsMap.has(folderId)) {
-        groupsMap.set(folderId, { folderId, folderName: folderPath, items: [] });
+
+      const rootId = chain.length > 0 ? chain[0].id : "__root__";
+      const rootName = chain.length > 0 ? chain[0].name : "(Ungrouped)";
+      if (!rootMap.has(rootId)) {
+        rootMap.set(rootId, {
+          folderId: rootId,
+          folderName: rootName,
+          directItems: [],
+          subMap: new Map(),
+          allIds: []
+        });
       }
-      groupsMap.get(folderId).items.push({
+      const rootGroup = rootMap.get(rootId);
+      rootGroup.allIds.push(doc.id);
+
+      const itemObj = {
         id: doc.id,
-        name: doc.name,
+        name: docName,
         checked: selectedSet.has(doc.id)
-      });
+      };
+
+      if (chain.length <= 1) {
+        rootGroup.directItems.push(itemObj);
+      } else {
+        const leafId = chain[chain.length - 1].id;
+        const subName = chain.slice(1).map(f => f.name).join(" / ");
+        if (!rootGroup.subMap.has(leafId)) {
+          rootGroup.subMap.set(leafId, { folderId: leafId, folderName: subName, items: [] });
+        }
+        rootGroup.subMap.get(leafId).items.push(itemObj);
+      }
     }
 
-    return Array.from(groupsMap.values())
+    return Array.from(rootMap.values())
       .sort((a, b) => {
         if (a.folderId === "__root__") return 1;
         if (b.folderId === "__root__") return -1;
         return a.folderName.localeCompare(b.folderName);
       })
       .map(g => {
-        g.items.sort((a, b) => a.name.localeCompare(b.name));
-        g.selectedCount = g.items.filter(i => i.checked).length;
-        g.allSelected = g.items.length > 0 && g.selectedCount === g.items.length;
-        return g;
+        g.directItems.sort((a, b) => a.name.localeCompare(b.name));
+        const subfolders = Array.from(g.subMap.values())
+          .sort((a, b) => a.folderName.localeCompare(b.folderName))
+          .map(sf => {
+            sf.items.sort((a, b) => a.name.localeCompare(b.name));
+            const sel = sf.items.filter(i => i.checked).length;
+            const subOpenKey = `${typeKey}:sub:${sf.folderId}`;
+            return {
+              folderId: sf.folderId,
+              folderName: sf.folderName,
+              openKey: subOpenKey,
+              isOpen: hasQuery || this._openFolders.has(subOpenKey),
+              items: sf.items,
+              selectedCount: sel,
+              totalCount: sf.items.length,
+              allSelected: sf.items.length > 0 && sel === sf.items.length,
+              isPartial: sel > 0 && sel < sf.items.length
+            };
+          });
+        const totalCount = g.allIds.length;
+        const selectedCount = g.allIds.filter(id => selectedSet.has(id)).length;
+        const rootOpenKey = `${typeKey}:root:${g.folderId}`;
+        return {
+          folderId: g.folderId,
+          folderName: g.folderName,
+          openKey: rootOpenKey,
+          isOpen: hasQuery || this._openFolders.has(rootOpenKey),
+          allIds: g.allIds,
+          directItems: g.directItems,
+          hasDirectItems: g.directItems.length > 0,
+          subfolders,
+          hasSubfolders: subfolders.length > 0,
+          selectedCount,
+          totalCount,
+          allSelected: totalCount > 0 && selectedCount === totalCount,
+          isPartial: selectedCount > 0 && selectedCount < totalCount
+        };
       });
-  }
-
-  _collectActorFolders(query) {
-    const q = (query || "").trim().toLowerCase();
-    const list = [];
-
-    for (const folder of game.folders || []) {
-      if (folder.type !== "Actor") continue;
-      const path = getFolderPath(folder);
-      const count = (game.actors || []).filter(a => (a.type === "npc" || a.type === "hazard") && a.folder?.id === folder.id).length;
-      if (count === 0) continue;
-      if (q && !path.toLowerCase().includes(q)) continue;
-      list.push({
-        id: folder.id,
-        name: path,
-        count,
-        checked: this._selectedActorFolderIds.has(folder.id)
-      });
-    }
-
-    const ungroupedCount = (game.actors || []).filter(a => (a.type === "npc" || a.type === "hazard") && !a.folder).length;
-    if (ungroupedCount > 0 && (!q || "ungrouped".includes(q))) {
-      list.push({
-        id: "__ungrouped_actors__",
-        name: "(Ungrouped NPCs & Hazards)",
-        count: ungroupedCount,
-        checked: this._selectedActorFolderIds.has("__ungrouped_actors__")
-      });
-    }
-
-    return list.sort((a, b) => a.name.localeCompare(b.name));
   }
 
   _collectCompendiumPacks(query) {
@@ -1015,14 +1051,14 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async _prepareContext(_options) {
-    const journalGroups = this._groupDocumentsByFolder(game.journal, this._selectedJournalIds, this._searchQuery);
-    const sceneGroups = this._groupDocumentsByFolder(game.scenes, this._selectedSceneIds, this._searchQuery);
-    const actorFolders = this._collectActorFolders(this._searchQuery);
+    const journalGroups = this._groupDocumentsByFolder(game.journal, this._selectedJournalIds, this._searchQuery, "journal");
+    const sceneGroups = this._groupDocumentsByFolder(game.scenes, this._selectedSceneIds, this._searchQuery, "scene");
+    const actorGroups = this._groupDocumentsByFolder(this._getScannableActors(), this._selectedActorIds, this._searchQuery, "actor");
     const compendiums = this._collectCompendiumPacks(this._searchQuery);
 
     const totalSelected = this._selectedJournalIds.size
       + this._selectedSceneIds.size
-      + this._selectedActorFolderIds.size
+      + this._selectedActorIds.size
       + this._selectedPackIds.size;
 
     const draft = this._draft;
@@ -1048,15 +1084,15 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
       showAllCompendiums: this._showAllCompendiums,
       journalGroups,
       sceneGroups,
-      actorFolders,
+      actorGroups,
       compendiums,
       hasJournals: journalGroups.length > 0,
       hasScenes: sceneGroups.length > 0,
-      hasActorFolders: actorFolders.length > 0,
+      hasActors: actorGroups.length > 0,
       hasCompendiums: compendiums.length > 0,
       selectedJournalsCount: this._selectedJournalIds.size,
       selectedScenesCount: this._selectedSceneIds.size,
-      selectedActorFoldersCount: this._selectedActorFolderIds.size,
+      selectedActorsCount: this._selectedActorIds.size,
       selectedPacksCount: this._selectedPackIds.size,
       totalSelected,
       canScan: totalSelected > 0 && !this._isScanning,
@@ -1178,7 +1214,7 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
   _getSourceSet(type) {
     if (type === "journal") return this._selectedJournalIds;
     if (type === "scene") return this._selectedSceneIds;
-    if (type === "actorFolder") return this._selectedActorFolderIds;
+    if (type === "actor") return this._selectedActorIds;
     if (type === "pack") return this._selectedPackIds;
     return null;
   }
@@ -1204,14 +1240,16 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!set) return;
     if (type === "journal") {
       for (const g of this._groupDocumentsByFolder(game.journal, set, this._searchQuery)) {
-        for (const item of g.items) set.add(item.id);
+        for (const id of g.allIds) set.add(id);
       }
     } else if (type === "scene") {
       for (const g of this._groupDocumentsByFolder(game.scenes, set, this._searchQuery)) {
-        for (const item of g.items) set.add(item.id);
+        for (const id of g.allIds) set.add(id);
       }
-    } else if (type === "actorFolder") {
-      for (const f of this._collectActorFolders(this._searchQuery)) set.add(f.id);
+    } else if (type === "actor") {
+      for (const g of this._groupDocumentsByFolder(this._getScannableActors(), set, this._searchQuery)) {
+        for (const id of g.allIds) set.add(id);
+      }
     } else if (type === "pack") {
       for (const p of this._collectCompendiumPacks(this._searchQuery)) set.add(p.id);
     }
@@ -1230,16 +1268,33 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static _onToggleFolderGroup(_e, target) {
     const type = target.dataset.sourceType;
     const folderId = target.dataset.folderId;
+    const scope = target.dataset.folderScope || "leaf";
     const set = this._getSourceSet(type);
-    const collection = type === "journal" ? game.journal : (type === "scene" ? game.scenes : null);
+    const collection = type === "journal"
+      ? Array.from(game.journal || [])
+      : (type === "scene"
+        ? Array.from(game.scenes || [])
+        : (type === "actor" ? this._getScannableActors() : null));
     if (!set || !collection) return;
 
-    const docs = Array.from(collection).filter(d => (d.folder?.id || "__root__") === folderId);
+    const docs = folderId === "__root__"
+      ? collection.filter(d => !d.folder)
+      : (scope === "root"
+        ? collection.filter(d => getFolderChain(d.folder)[0]?.id === folderId)
+        : collection.filter(d => d.folder?.id === folderId));
     const allChecked = docs.length > 0 && docs.every(d => set.has(d.id));
     for (const d of docs) {
       if (allChecked) set.delete(d.id);
       else set.add(d.id);
     }
+    this.render({ force: false });
+  }
+
+  static _onToggleFolderOpen(_e, target) {
+    const key = target.dataset.folderKey;
+    if (!key) return;
+    if (this._openFolders.has(key)) this._openFolders.delete(key);
+    else this._openFolders.add(key);
     this.render({ force: false });
   }
 
@@ -1288,11 +1343,18 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
   _guessDefaultTitle() {
     for (const jId of this._selectedJournalIds) {
       const j = game.journal?.get(jId);
-      if (j?.folder?.name) return `${j.folder.name} — Player's Guide`;
+      const rootName = getFolderChain(j?.folder)[0]?.name;
+      if (rootName) return `${rootName} — Player's Guide`;
     }
     for (const sId of this._selectedSceneIds) {
       const sc = game.scenes?.get(sId);
-      if (sc?.folder?.name) return `${sc.folder.name} — Player's Guide`;
+      const rootName = getFolderChain(sc?.folder)[0]?.name;
+      if (rootName) return `${rootName} — Player's Guide`;
+    }
+    for (const aId of this._selectedActorIds) {
+      const a = game.actors?.get(aId);
+      const rootName = getFolderChain(a?.folder)[0]?.name;
+      if (rootName) return `${rootName} — Player's Guide`;
     }
     for (const pId of this._selectedPackIds) {
       const pack = game.packs?.get(pId);
@@ -1303,14 +1365,14 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async runAdventureScan() {
     if (this._isScanning || !game.user?.isGM) return;
-    const total = this._selectedJournalIds.size + this._selectedSceneIds.size + this._selectedActorFolderIds.size + this._selectedPackIds.size;
+    const total = this._selectedJournalIds.size + this._selectedSceneIds.size + this._selectedActorIds.size + this._selectedPackIds.size;
     if (total === 0) {
-      ui.notifications?.warn("Select at least one Journal, Scene, Actor Folder, or Compendium Pack to scan.");
+      ui.notifications?.warn("Select at least one Journal, Scene, Actor, or Compendium Pack to scan.");
       return;
     }
 
     this._isScanning = true;
-    this._scanStatus = "Scanning selected adventure sources...";
+    this._scanStatus = "Scanning sources...";
     this.render({ force: false });
 
     try {
@@ -1344,15 +1406,11 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
         }
       }
 
-      // 3. Scan selected World Actor Folders
-      if (this._selectedActorFolderIds.size > 0) {
-        for (const actor of game.actors || []) {
-          if (actor.type !== "npc" && actor.type !== "hazard") continue;
-          const folderKey = actor.folder?.id || "__ungrouped_actors__";
-          if (this._selectedActorFolderIds.has(folderKey)) {
-            scanActorDocument(actor, acc);
-          }
-        }
+      // 3. Scan selected World Actors (NPCs & Hazards)
+      for (const aId of this._selectedActorIds) {
+        const actor = game.actors?.get(aId);
+        if (!actor || (actor.type !== "npc" && actor.type !== "hazard")) continue;
+        scanActorDocument(actor, acc);
       }
 
       // 4. Scan selected Compendium Packs (on-demand)
@@ -1390,7 +1448,7 @@ export class PlayersGuideApp extends HandlebarsApplicationMixin(ApplicationV2) {
         const uuids = Array.from(acc.uuidActorCandidates).slice(0, 300);
         const batchSize = 15;
         for (let i = 0; i < uuids.length; i += batchSize) {
-          this._setStatus(`Inspecting creature references (${Math.min(i + batchSize, uuids.length)} / ${uuids.length})...`);
+          this._setStatus(`Resolving creatures (${Math.min(i + batchSize, uuids.length)} / ${uuids.length})...`);
           const batch = uuids.slice(i, i + batchSize);
           const resolved = await Promise.all(batch.map(u => fromUuid(u).catch(() => null)));
           for (const doc of resolved) {

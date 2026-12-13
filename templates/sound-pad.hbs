@@ -15,7 +15,7 @@
       {{/each}}
       
       {{#if isEditMode}}
-      <button type="button" class="bank-action-btn" id="add-bank-btn" title="Add New Bank">
+      <button type="button" class="bank-action-btn" id="add-bank-btn" title="Add Bank">
         <i class="fa-solid fa-plus"></i>
       </button>
       <button type="button" class="bank-action-btn" id="bank-options-btn" title="Bank Options">
@@ -33,7 +33,7 @@
       </button>
 
       {{!-- Master Volume Slider --}}
-      <div class="master-volume-group" title="Soundboard Master Volume">
+      <div class="master-volume-group" title="Master Volume">
         <button type="button" class="vol-icon-btn" id="master-mute-btn" title="{{#if isMuted}}Unmute{{else}}Mute{{/if}}">
           <i class="fa-solid {{#if isMuted}}fa-volume-xmark{{else}}fa-volume-high{{/if}}"></i>
         </button>
@@ -51,7 +51,7 @@
         <button type="button" 
                 class="tool-btn {{#if isEditMode}}active{{/if}}" 
                 id="toggle-edit-mode" 
-                title="{{#if isEditMode}}Switch to Live Pad{{else}}Edit Soundboard Layout{{/if}}">
+                title="{{#if isEditMode}}Done Editing{{else}}Edit Layout{{/if}}">
           <i class="fa-solid {{#if isEditMode}}fa-check{{else}}fa-pen-to-square{{/if}}"></i>
         </button>
 
@@ -83,7 +83,7 @@
         </div>
         {{/if}}
         {{#if this.isPreviewing}}
-        <span class="preview-badge" title="Auditioning privately"><i class="fa-solid fa-headphones"></i></span>
+        <span class="preview-badge" title="Previewing"><i class="fa-solid fa-headphones"></i></span>
         {{/if}}
       </div>
 
@@ -99,7 +99,7 @@
         <button type="button" 
                 class="slot-btn slot-preview-btn" 
                 data-slot-id="{{this.id}}" 
-                title="Sample Privately (GM Audition)">
+                title="Preview (GM only)">
           <i class="fa-solid fa-headphones"></i>
         </button>
         {{/unless}}
@@ -107,7 +107,7 @@
         <button type="button" 
                 class="slot-btn slot-edit-btn" 
                 data-slot-id="{{this.id}}" 
-                title="Configure Slot">
+                title="Edit Slot">
           <i class="fa-solid fa-gear"></i>
         </button>
 
@@ -127,9 +127,9 @@
     {{/each}}
 
     {{#if isEditMode}}
-    <button type="button" class="add-slot-btn" id="add-slot-btn" title="Add New Slot">
+    <button type="button" class="add-slot-btn" id="add-slot-btn">
       <i class="fa-solid fa-plus"></i>
-      <span>Add Sound Slot</span>
+      <span>Add Slot</span>
     </button>
     {{/if}}
   </main>
@@ -144,9 +144,9 @@
         <span class="dock-tag paused"><i class="fa-solid fa-pause"></i> Paused</span>
         {{else}}
           {{#if activeTrack.isSampling}}
-          <span class="dock-tag sampling"><i class="fa-solid fa-headphones"></i> Auditioning Privately</span>
+          <span class="dock-tag sampling"><i class="fa-solid fa-headphones"></i> Preview (GM)</span>
           {{else}}
-          <span class="dock-tag broadcasting"><i class="fa-solid fa-tower-broadcast"></i> Live to Players</span>
+          <span class="dock-tag broadcasting"><i class="fa-solid fa-tower-broadcast"></i> Live</span>
           {{/if}}
         {{/unless}}
       </div>
@@ -159,7 +159,7 @@
     {{!-- Scrubber & Transport Controls --}}
     <div class="dock-player-core">
       <div class="dock-transport-btns">
-        <button type="button" class="transport-btn" id="dock-skip-back" title="Skip -10 seconds">
+        <button type="button" class="transport-btn" id="dock-skip-back" title="-10s">
           <i class="fa-solid fa-rotate-left"></i> 10s
         </button>
         <button type="button" class="transport-btn play-pause-btn" id="dock-play-pause-btn" title="Play / Pause">
@@ -168,7 +168,7 @@
         <button type="button" class="transport-btn" id="dock-stop-btn" title="Stop">
           <i class="fa-solid fa-stop"></i>
         </button>
-        <button type="button" class="transport-btn" id="dock-skip-fwd" title="Skip +10 seconds">
+        <button type="button" class="transport-btn" id="dock-skip-fwd" title="+10s">
           <i class="fa-solid fa-rotate-right"></i> 10s
         </button>
       </div>
@@ -191,13 +191,13 @@
     {{!-- Volume & Broadcast Option --}}
     <div class="dock-side-controls">
       {{#if activeTrack.isSampling}}
-      <button type="button" class="broadcast-live-btn" id="dock-broadcast-btn" title="Send this auditioned track live to all players!">
+      <button type="button" class="broadcast-live-btn" id="dock-broadcast-btn" title="Play for all players">
         <i class="fa-solid fa-tower-broadcast"></i>
-        <span>Go Live!</span>
+        <span>Go Live</span>
       </button>
       {{/if}}
 
-      <div class="dock-volume-group" title="Active Track Volume">
+      <div class="dock-volume-group" title="Track Volume">
         <i class="fa-solid fa-volume-low"></i>
         <input type="range" 
                id="dock-volume-slider" 

@@ -71,12 +71,12 @@ function ensureRuleBuilderStylesheet() {
 /* ------------------------------------------------------------------------- */
 
 const ITEM_TYPES = [
-  { id: "equipment",  label: "Worn / Held Item", icon: "fa-solid fa-ring" },
-  { id: "weapon",     label: "Weapon",           icon: "fa-solid fa-sword", fallbackIcon: "fa-solid fa-gavel" },
-  { id: "armor",      label: "Armor",            icon: "fa-solid fa-shield-halved" },
-  { id: "consumable", label: "Consumable",       icon: "fa-solid fa-flask" },
-  { id: "effect",     label: "Effect / Buff",    icon: "fa-solid fa-sparkles", fallbackIcon: "fa-solid fa-wand-magic-sparkles" },
-  { id: "feat",       label: "Feat / Boon",      icon: "fa-solid fa-award" }
+  { id: "equipment",  label: "Equipment",  icon: "fa-solid fa-ring" },
+  { id: "weapon",     label: "Weapon",     icon: "fa-solid fa-sword", fallbackIcon: "fa-solid fa-gavel" },
+  { id: "armor",      label: "Armor",      icon: "fa-solid fa-shield-halved" },
+  { id: "consumable", label: "Consumable", icon: "fa-solid fa-flask" },
+  { id: "effect",     label: "Effect",     icon: "fa-solid fa-sparkles", fallbackIcon: "fa-solid fa-wand-magic-sparkles" },
+  { id: "feat",       label: "Feat",       icon: "fa-solid fa-award" }
 ];
 
 const RARITIES = [
@@ -118,18 +118,18 @@ const RELIC_ASPECTS = [
 ];
 
 const RULE_KIND_DEFS = [
-  { id: "FlatModifier", label: "Stat Bonus",    icon: "fa-solid fa-plus-minus",     desc: "Add an item, status, circumstance, or untyped bonus/penalty to skills, AC, saves, speed, HP, or attacks." },
-  { id: "DamageDice",   label: "Extra Dice",    icon: "fa-solid fa-dice-d6",        desc: "Add extra elemental, persistent, precision, or crit-only damage dice to strikes." },
-  { id: "Resistance",   label: "Resistance",    icon: "fa-solid fa-shield",         desc: "Grant flat or level-scaling damage resistance (with optional material/trait bypasses)." },
-  { id: "Weakness",     label: "Weakness",      icon: "fa-solid fa-heart-crack",    desc: "Add a weakness to a specific damage type (handy for cursed items or tradeoffs)." },
-  { id: "Immunity",     label: "Immunity",      icon: "fa-solid fa-ban",            desc: "Grant immunity to a damage type, trait, or condition." },
-  { id: "Sense",        label: "Sense",         icon: "fa-solid fa-eye",            desc: "Grant Darkvision, Low-Light Vision, Tremorsense, Scent, Lifesense, or other senses." },
-  { id: "BaseSpeed",    label: "Speed Type",    icon: "fa-solid fa-feather",        desc: "Grant a Fly, Swim, Climb, or Burrow speed (fixed or matching Land Speed)." },
-  { id: "RollOption",   label: "Toggle Switch", icon: "fa-solid fa-toggle-on",      desc: "Add a clickable toggle on the character sheet that activates other rules on this item." },
-  { id: "Note",         label: "Roll Note",     icon: "fa-solid fa-comment-dots",   desc: "Show a chat reminder or critical-hit effect note (supports @Check, @Damage, @Condition)." },
-  { id: "TokenLight",   label: "Token Light",   icon: "fa-solid fa-sun",            desc: "Emit light from the wielder's token (can be linked to a Toggle Switch)." },
-  { id: "GrantItem",    label: "Grant Item",    icon: "fa-solid fa-gift",           desc: "Automatically grant another PF2e feat, action, condition, or effect by drag-and-drop." },
-  { id: "Language",     label: "Language",      icon: "fa-solid fa-language",       desc: "Teach or grant an additional PF2e language while equipped/active." }
+  { id: "FlatModifier", label: "Stat Bonus",    icon: "fa-solid fa-plus-minus",     desc: "Bonus or penalty to a stat or roll" },
+  { id: "DamageDice",   label: "Extra Dice",    icon: "fa-solid fa-dice-d6",        desc: "Extra damage dice on strikes" },
+  { id: "Resistance",   label: "Resistance",    icon: "fa-solid fa-shield",         desc: "Damage resistance" },
+  { id: "Weakness",     label: "Weakness",      icon: "fa-solid fa-heart-crack",    desc: "Damage weakness" },
+  { id: "Immunity",     label: "Immunity",      icon: "fa-solid fa-ban",            desc: "Damage, trait, or condition immunity" },
+  { id: "Sense",        label: "Sense",         icon: "fa-solid fa-eye",            desc: "Grant Darkvision, Scent, Tremorsense, etc." },
+  { id: "BaseSpeed",    label: "Speed Type",    icon: "fa-solid fa-feather",        desc: "Grant Fly, Swim, Climb, or Burrow speed" },
+  { id: "RollOption",   label: "Toggle Switch", icon: "fa-solid fa-toggle-on",      desc: "Sheet toggle for conditional rules" },
+  { id: "Note",         label: "Roll Note",     icon: "fa-solid fa-comment-dots",   desc: "Chat reminder on rolls" },
+  { id: "TokenLight",   label: "Token Light",   icon: "fa-solid fa-sun",            desc: "Emit light from token" },
+  { id: "GrantItem",    label: "Grant Item",    icon: "fa-solid fa-gift",           desc: "Grant another item by UUID" },
+  { id: "Language",     label: "Language",      icon: "fa-solid fa-language",       desc: "Grant a language" }
 ];
 
 const MODIFIER_SELECTORS = [

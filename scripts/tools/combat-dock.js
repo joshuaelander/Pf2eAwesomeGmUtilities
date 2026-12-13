@@ -1251,7 +1251,7 @@ export class CombatDockApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     if (data.isDelayed) {
-      statsRows.push(`<div class="pf2e-cd-tip-stat is-delayed"><i class="fa-solid fa-hourglass-half"></i><span>Delaying Turn</span></div>`);
+      statsRows.push(`<div class="pf2e-cd-tip-stat is-delayed"><i class="fa-solid fa-hourglass-half"></i><span>Delayed</span></div>`);
     }
 
     if (data.showNumericStats && data.stats) {
@@ -1551,7 +1551,7 @@ class CombatDockController {
   _emitPlayerRejoinRequest(delayedId, afterId) {
     const activeGM = game.users?.activeGM || game.users?.find(u => u.isGM && u.active);
     if (!activeGM || !game.socket) {
-      ui.notifications?.warn("No active GM is connected to reposition your initiative.");
+      ui.notifications?.warn("No active GM connected.");
       return false;
     }
     game.socket.emit(SOCKET_EVENT, {

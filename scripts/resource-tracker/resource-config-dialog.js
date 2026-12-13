@@ -388,23 +388,28 @@ export class ResourceConfigDialog {
       { key: "countdown", label: game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Config.DirectionDown"), selected: currentTracker.direction === "countdown" }
     ];
 
-    // Presets with clean type labels
+    // Presets with clean type labels (omit suffix if already in name)
     const typeDisplayMap = {
       counter: "Counter",
       progress: "Progress",
       xp: "XP",
       clock: "Clock",
-      stage: "Affliction",
+      stage: "Stages",
       reputation: "Reputation",
       attitude: "Attitude"
     };
-    const presets = DEFAULT_RESOURCE_PRESETS.map(p => ({
-      id: p.presetId,
-      name: p.name,
-      category: p.category,
-      type: p.type,
-      typeLabel: typeDisplayMap[p.type] || p.type
-    }));
+    const presets = DEFAULT_RESOURCE_PRESETS.map(p => {
+      const typeLabel = typeDisplayMap[p.type] || p.type;
+      const alreadyNamed = p.name.toLowerCase().includes(typeLabel.toLowerCase());
+      return {
+        id: p.presetId,
+        name: p.name,
+        category: p.category,
+        type: p.type,
+        typeLabel,
+        optionLabel: alreadyNamed ? p.name : `${p.name} — ${typeLabel}`
+      };
+    });
 
     // 26 quick icons filling 2 complete 13-icon rows cleanly
     const quickIcons = [
@@ -500,7 +505,6 @@ export class ResourceConfigDialog {
         {
           action: "save",
           label: game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Config.Save"),
-          icon: "fa-solid fa-check",
           default: true,
           callback: (event, button, dialogEl) => {
             const root = ResourceConfigDialog._resolveRoot(button, event, dialogEl);
@@ -515,7 +519,6 @@ export class ResourceConfigDialog {
         ...(!isNew && onDelete ? [{
           action: "delete",
           label: game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Config.Delete"),
-          icon: "fa-solid fa-trash",
           callback: () => {
             onDelete(currentTracker.id);
             return null;
@@ -523,8 +526,7 @@ export class ResourceConfigDialog {
         }] : []),
         {
           action: "cancel",
-          label: game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Config.Cancel"),
-          icon: "fa-solid fa-xmark"
+          label: game.i18n.localize("PF2E_AWESOME_GM.ResourceTracker.Config.Cancel")
         }
       ],
       render: (event, dialogEl) => {
@@ -736,19 +738,19 @@ export class ResourceConfigDialog {
         e.preventDefault();
         const rawText = pasteInput.value.trim();
         if (!rawText) {
-          ui.notifications.warn("Please paste some affliction or monster ability text into the box first.");
+          ui.notifications.warn("Paste affliction text first.");
           return;
         }
 
         const parsed = ResourceConfigDialog.parseAfflictionFromText(rawText);
         if (!parsed) {
-          ui.notifications.warn("Could not find affliction stages (e.g. Stage 1...) in the pasted text.");
+          ui.notifications.warn("No stages found in text.");
           return;
         }
 
         ResourceConfigDialog.populateFormWithTracker(root, parsed);
         pasteInput.value = "";
-        ui.notifications.info(`Successfully parsed "${parsed.name}" with ${parsed.stages.length} stages!`);
+        ui.notifications.info(`Parsed "${parsed.name}" (${parsed.stages.length} stages).`);
       });
     }
 
@@ -767,8 +769,8 @@ export class ResourceConfigDialog {
         row.dataset.stage = String(nextNum);
         row.innerHTML = `
           <span class="stage-badge">Stage ${nextNum}</span>
-          <input type="text" name="stage_effect_${nextNum}" class="stage-effect-input" placeholder="e.g. Clumsy 1, Sickened 1, Lethal..." />
-          <button type="button" class="btn-remove-stage" data-stage="${nextNum}" title="Remove this stage">
+          <input type="text" name="stage_effect_${nextNum}" class="stage-effect-input" placeholder="Effect (e.g. Sickened 1)" />
+          <button type="button" class="btn-remove-stage" data-stage="${nextNum}" title="Remove">
             <i class="fa-solid fa-xmark"></i>
           </button>
         `;
@@ -885,7 +887,7 @@ export class ResourceConfigDialog {
 
       if (trackerData) {
         ResourceConfigDialog.populateFormWithTracker(root, trackerData);
-        ui.notifications.info(`Auto-filled tracker from: ${trackerData.name}`);
+        ui.notifications.info(`Imported "${trackerData.name}".`);
       }
     });
   }
@@ -961,8 +963,8 @@ export class ResourceConfigDialog {
       row.dataset.stage = String(stageNum);
       row.innerHTML = `
         <span class="stage-badge">Stage ${stageNum}</span>
-        <input type="text" name="stage_effect_${stageNum}" class="stage-effect-input" value="${escapeHtml(st.effect || "")}" placeholder="e.g. Carrier (1 day) / Clumsy 1, Sickened 1 / Lethal..." />
-        <button type="button" class="btn-remove-stage" data-stage="${stageNum}" title="Remove this stage">
+        <input type="text" name="stage_effect_${stageNum}" class="stage-effect-input" value="${escapeHtml(st.effect || "")}" placeholder="Effect (e.g. Sickened 1)" />
+        <button type="button" class="btn-remove-stage" data-stage="${stageNum}" title="Remove">
           <i class="fa-solid fa-xmark"></i>
         </button>
       `;

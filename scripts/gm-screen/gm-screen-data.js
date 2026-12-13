@@ -22,9 +22,9 @@ export const GM_SCREEN_TABS = [
 
 export const GM_SCREEN_CARDS = [
   // Tab 1: Core DCs
-  { id: "dc-calculator", tab: "dcs", label: "Quick DC Calculator & Simple DCs" },
+  { id: "dc-calculator", tab: "dcs", label: "DC Calculator & Simple DCs" },
   { id: "dc-by-level", tab: "dcs", label: "DC by Level (0–25)" },
-  { id: "counteract", tab: "dcs", label: "Counteract Calculator & Rules" },
+  { id: "counteract", tab: "dcs", label: "Counteract" },
   { id: "degrees-of-success", tab: "dcs", label: "Degrees of Success" },
   { id: "hero-points", tab: "dcs", label: "Hero Points" },
   { id: "flat-checks", tab: "dcs", label: "Key Flat Checks & Quick Reminders" },
@@ -42,17 +42,17 @@ export const GM_SCREEN_CARDS = [
   { id: "flying-rules", tab: "encounters", label: "Flying & Aerial Combat" },
   { id: "swimming-underwater", tab: "encounters", label: "Swimming & Underwater Combat" },
   { id: "tactical-misc", tab: "encounters", label: "Delay, Ready, Shield Block & Squeezing" },
-  { id: "hazards-haunts", tab: "encounters", label: "Hazards & Haunts (Simple & Complex)" },
+  { id: "hazards-haunts", tab: "encounters", label: "Hazards & Haunts" },
 
   // Tab 3: Afflictions
-  { id: "afflictions-core", tab: "afflictions", label: "Afflictions Core Rules (Stages & Onset)" },
+  { id: "afflictions-core", tab: "afflictions", label: "Afflictions Core Rules" },
   { id: "poison-rules", tab: "afflictions", label: "Poison Rules" },
   { id: "disease-rules", tab: "afflictions", label: "Disease Rules" },
   { id: "curse-rules", tab: "afflictions", label: "Curse Rules" },
   { id: "drugs-alcohol", tab: "afflictions", label: "Drugs, Alcohol & Addiction" },
 
   // Tab 4: Subsystems (GM Core Chapter 4)
-  { id: "subsystem-victory-points", tab: "subsystems", label: "Victory Points (Core Framework)" },
+  { id: "subsystem-victory-points", tab: "subsystems", label: "Victory Points" },
   { id: "subsystem-chases", tab: "subsystems", label: "Chases" },
   { id: "subsystem-influence", tab: "subsystems", label: "Influence (Social Encounters)" },
   { id: "subsystem-research", tab: "subsystems", label: "Research (Libraries & Archives)" },
@@ -74,15 +74,15 @@ export const GM_SCREEN_CARDS = [
   { id: "earn-income", tab: "exploration", label: "Earn Income (Per Day)" },
   { id: "downtime-niche", tab: "exploration", label: "Crafting, Identify Magic & Retraining" },
   { id: "spell-rank-dcs", tab: "exploration", label: "Spell Rank DCs & Learn a Spell" },
-  { id: "rituals-rules", tab: "exploration", label: "Rituals (Casting, DCs & Secondary Checks)" },
+  { id: "rituals-rules", tab: "exploration", label: "Rituals" },
 
   // Tab 6: Conditions
-  { id: "conditions-list", tab: "conditions", label: "PF2e Remaster Conditions" },
+  { id: "conditions-list", tab: "conditions", label: "Conditions" },
 
   // Tab 7: GM Tables (Encounter XP, Creature Scaling & Treasure)
-  { id: "encounter-builder", tab: "gm-tables", label: "Quick Encounter XP Calculator" },
+  { id: "encounter-builder", tab: "gm-tables", label: "Encounter XP" },
   { id: "accomplishment-xp", tab: "gm-tables", label: "Accomplishment XP Awards" },
-  { id: "creature-scaling", tab: "gm-tables", label: "Creature Scaling & Weak/Elite Adjustments" },
+  { id: "creature-scaling", tab: "gm-tables", label: "Creature Scaling & Weak/Elite" },
   { id: "treasure-by-level", tab: "gm-tables", label: "Party Treasure by Level" },
   { id: "treasure-by-encounter", tab: "gm-tables", label: "Treasure by Encounter (4 PCs)" },
   { id: "treasure-new-characters", tab: "gm-tables", label: "Treasure for New Characters" }

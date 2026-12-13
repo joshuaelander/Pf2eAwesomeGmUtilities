@@ -59,10 +59,10 @@ export class SoundConfigDialog {
 
     // Mode options
     const modes = [
-      { key: "loop", label: "Looping Music (Repeats continuously until stopped)", selected: slot.mode === "loop" },
-      { key: "toggle", label: "Toggle (Click to start, click again to stop)", selected: slot.mode === "toggle" },
-      { key: "oneshot", label: "One-Shot (Plays once and stops, ideal for SFX)", selected: slot.mode === "oneshot" },
-      { key: "restart", label: "Restart on Press (Re-triggers from start each click)", selected: slot.mode === "restart" }
+      { key: "loop", label: "Loop", selected: slot.mode === "loop" },
+      { key: "toggle", label: "Toggle", selected: slot.mode === "toggle" },
+      { key: "oneshot", label: "One-Shot (SFX)", selected: slot.mode === "oneshot" },
+      { key: "restart", label: "Restart", selected: slot.mode === "restart" }
     ];
 
     const currentVol = slot.volume != null ? slot.volume : audioController.getDefaultVolume();
@@ -98,12 +98,12 @@ export class SoundConfigDialog {
       let resolved = false;
 
       const dialog = new Dialog({
-        title: `Configure Sound Pad Slot: ${slot.name || "Slot"}`,
+        title: `Edit Slot: ${slot.name || "Slot"}`,
         content: content,
         buttons: {
           save: {
             icon: '<i class="fa-solid fa-floppy-disk"></i>',
-            label: "Save Slot",
+            label: "Save",
             callback: (html) => {
               const updatedSlot = SoundConfigDialog._readForm(html, slot.id);
               if (onSave) onSave(updatedSlot);
@@ -113,7 +113,7 @@ export class SoundConfigDialog {
           },
           clear: {
             icon: '<i class="fa-solid fa-trash"></i>',
-            label: "Clear Slot",
+            label: "Clear",
             callback: () => {
               const clearedSlot = {
                 id: slot.id,
@@ -236,14 +236,14 @@ export class SoundConfigDialog {
           slotNameInput.val(pl.sounds[0].name);
         }
       } else {
-        soundSelect.append('<option value="">(No sounds in this playlist)</option>');
+        soundSelect.append('<option value="">(No tracks)</option>');
       }
     });
 
     // Auto-fill name when sound changes
     soundSelect.on("change", () => {
       const selectedName = soundSelect.find("option:selected").text();
-      if (selectedName && selectedName !== "(No sounds in this playlist)") {
+      if (selectedName && selectedName !== "(No tracks)") {
         slotNameInput.val(selectedName);
       }
     });

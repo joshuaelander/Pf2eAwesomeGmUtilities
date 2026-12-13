@@ -3,9 +3,9 @@
   <!-- Left Party / Character Roster Sidebar -->
   <aside class="pf2e-cc-sidebar">
     <div class="pf2e-cc-sidebar-head">
-      <h3><i class="fa-solid fa-users"></i> {{partyHeading}}</h3>
+      <h3>{{partyHeading}}</h3>
       <button type="button" class="pf2e-cc-btn pf2e-cc-btn-icon" data-cc-action="refresh"
-        title="Refresh party &amp; character checks">
+        title="Refresh">
         <i class="fa-solid fa-arrows-rotate"></i>
       </button>
     </div>
@@ -14,7 +14,7 @@
     {{#if hasOtherWorldPCs}}
     <label class="pf2e-cc-toggle-all">
       <input type="checkbox" id="pf2e-cc-show-all" {{#if showAllWorldPCs}}checked{{/if}} />
-      <span>Show All World PCs (+{{otherWorldPcCount}})</span>
+      <span>All World PCs (+{{otherWorldPcCount}})</span>
     </label>
     {{/if}}
     {{/if}}
@@ -32,7 +32,6 @@
       </button>
       {{else}}
       <div class="pf2e-cc-empty-sidebar">
-        <i class="fa-solid fa-user-slash"></i>
         <p>No character actors found.</p>
       </div>
       {{/each}}
@@ -68,28 +67,28 @@
       <div class="pf2e-cc-hero-actions">
         {{#if levelPlannerEnabled}}
         <button type="button" class="pf2e-cc-btn pf2e-cc-btn-gold" data-cc-action="open-level-planner"
-          title="Open PF2e Level Planner">
-          <i class="fa-solid fa-stairs"></i> Level Planner
+          title="Open Level Planner">
+          Level Planner
         </button>
         {{/if}}
         <button type="button" class="pf2e-cc-btn" data-cc-action="open-sheet" title="Open Character Sheet">
-          <i class="fa-solid fa-id-card"></i> Sheet
+          Sheet
         </button>
         {{#if isGM}}
         <button type="button" class="pf2e-cc-btn {{#if report.hasAnySavedOverrides}}pf2e-cc-btn-accent{{/if}}"
           data-cc-action="gm-adjustments"
-          title="Configure GM bonus skills, skill increases, Lores, languages, or reset accepted issues">
-          <i class="fa-solid fa-scale-balanced"></i> GM Adjustments{{#if report.overrideBadgeCount}}
+          title="Edit GM bonuses &amp; accepted issues">
+          GM Adjustments{{#if report.overrideBadgeCount}}
           ({{report.overrideBadgeCount}}){{/if}}
         </button>
         <button type="button" class="pf2e-cc-btn pf2e-cc-btn-gold" data-cc-action="whisper-player"
-          title="Whisper missing items checklist directly to the owning player">
-          <i class="fa-solid fa-paper-plane"></i> Whisper Player
+          title="Whisper checklist to player">
+          Whisper
         </button>
         {{/if}}
         <button type="button" class="pf2e-cc-btn" data-cc-action="post-chat"
-          title="Post completeness checklist to Chat">
-          <i class="fa-solid fa-comment-dots"></i> Chat
+          title="Post checklist to chat">
+          Chat
         </button>
       </div>
     </header>
@@ -100,12 +99,12 @@
       <!-- 1. Missing Items / Action Summary -->
       <section class="pf2e-cc-panel">
         <div class="pf2e-cc-panel-head">
-          <h4><i class="fa-solid fa-list-check"></i> Missing Items &amp; Build Checklist</h4>
+          <h4>Build Checklist</h4>
           <span class="pf2e-cc-hint">
             {{#if report.actionableMissingCount}}
-            {{report.actionableMissingCount}} actionable item(s) to finish
+            {{report.actionableMissingCount}} missing
             {{else}}
-            No missing build requirements detected
+            Complete
             {{/if}}
           </span>
         </div>
@@ -122,8 +121,8 @@
             {{#if this.id}}
             <button type="button" class="pf2e-cc-btn pf2e-cc-btn-xs pf2e-cc-issue-action"
               data-cc-action="acknowledge-issue" data-issue-id="{{this.id}}"
-              title="Accept / acknowledge this discrepancy so it no longer flags on this character">
-              <i class="fa-solid fa-check"></i> Accept
+              title="Ignore this issue">
+              Accept
             </button>
             {{/if}}
             {{/if}}
@@ -132,17 +131,14 @@
         </div>
         {{else}}
         <div class="pf2e-cc-all-clear">
-          <i class="fa-solid fa-circle-check"></i>
-          <span><strong>All Clear!</strong> {{report.actorName}} has all core build choices, boosts, skills, feat slots,
-            and spellcasting entries accounted for at Level {{report.level}}.</span>
+          <span><strong>All Clear!</strong> No missing build items at Level {{report.level}}.</span>
         </div>
         {{/if}}
 
         {{#if report.hasAcknowledgedIssues}}
         <div class="pf2e-cc-acked-block">
           <div class="pf2e-cc-acked-head">
-            <span><i class="fa-solid fa-check-double"></i> Accepted / Acknowledged by GM
-              ({{report.acknowledgedCount}})</span>
+            <span>Accepted by GM ({{report.acknowledgedCount}})</span>
           </div>
           <div class="pf2e-cc-acked-list">
             {{#each report.acknowledgedIssues}}
@@ -155,8 +151,8 @@
               {{#if ../isGM}}
               <button type="button" class="pf2e-cc-btn pf2e-cc-btn-xs pf2e-cc-issue-action"
                 data-cc-action="restore-issue" data-issue-id="{{this.id}}"
-                title="Restore this item to the active checklist">
-                <i class="fa-solid fa-rotate-left"></i> Restore
+                title="Restore issue">
+                Restore
               </button>
               {{/if}}
             </div>
@@ -169,11 +165,11 @@
       <!-- 2. Spellcasting Entries & Expected Slots (with 1-Click Auto-Create / Sync) -->
       <section class="pf2e-cc-panel">
         <div class="pf2e-cc-panel-head">
-          <h4><i class="fa-solid fa-hat-wizard"></i> Spellcasting Entries &amp; Expected Spells</h4>
+          <h4>Spellcasting</h4>
           <div class="pf2e-cc-panel-actions">
             {{#if report.hasActionableSpells}}
             <button type="button" class="pf2e-cc-btn pf2e-cc-btn-gold pf2e-cc-btn-sm" data-cc-action="sync-all-spells">
-              <i class="fa-solid fa-wand-magic-sparkles"></i> Create / Sync All Entries
+              Sync All Entries
             </button>
             {{/if}}
           </div>
@@ -218,7 +214,6 @@
             {{#if this.hasMissingAutoSpells}}
             <div class="pf2e-cc-auto-spells">
               <span class="pf2e-cc-auto-label">
-                <i class="fa-solid fa-sparkles"></i>
                 {{#if this.entryExists}}Auto-Add Ready:{{else}}Will Auto-Add:{{/if}}
               </span>
               <div class="pf2e-cc-auto-chips">
@@ -249,8 +244,8 @@
                   <button type="button" class="pf2e-cc-choice-btn" data-cc-action="add-choice-spell"
                     data-entry-id="{{../../entryId}}" data-uuid="{{this.uuid}}"
                     data-rank="{{#if this.isCantrip}}0{{else}}{{this.rank}}{{/if}}"
-                    title="Add {{this.name}} directly to {{../../matchedEntryName}}">
-                    <i class="fa-solid fa-plus"></i> {{this.name}}{{#if this.qualifier}} ({{this.qualifier}}){{/if}}
+                    title="Add {{this.name}} to {{../../matchedEntryName}}">
+                    + {{this.name}}{{#if this.qualifier}} ({{this.qualifier}}){{/if}}
                   </button>
                   {{else}}
                   <span class="pf2e-cc-auto-chip">{{this.name}}</span>
@@ -268,7 +263,7 @@
 
             {{#if this.isOutdated}}
             <div class="pf2e-cc-spell-diff">
-              <i class="fa-solid fa-triangle-exclamation"></i> {{this.slotDiffPrefix}}: {{this.slotDiffText}}
+              {{this.slotDiffPrefix}}: {{this.slotDiffText}}
             </div>
             {{/if}}
 
@@ -287,7 +282,7 @@
               {{/if}}
               <button type="button" class="pf2e-cc-btn pf2e-cc-btn-gold pf2e-cc-btn-sm"
                 data-cc-action="create-spell-entry" data-source-key="{{this.key}}">
-                <i class="fa-solid fa-plus"></i> {{this.createBtnLabel}}
+                {{this.createBtnLabel}}
               </button>
             </div>
             {{/if}}
@@ -300,14 +295,14 @@
               <button type="button"
                 class="pf2e-cc-btn {{#if this.hasMissingAutoSpells}}pf2e-cc-btn-gold{{else}}{{#if this.needsFontPrepare}}pf2e-cc-btn-gold{{/if}}{{/if}} pf2e-cc-btn-sm"
                 data-cc-action="sync-spell-entry" data-source-key="{{this.key}}" data-entry-id="{{this.entryId}}">
-                <i class="fa-solid fa-wand-magic-sparkles"></i> {{this.syncBtnLabel}}
+                {{this.syncBtnLabel}}
               </button>
               {{/if}}
               {{/if}}
               {{#if this.canOpenSpellsTab}}
               <button type="button" class="pf2e-cc-btn pf2e-cc-btn-sm" data-cc-action="open-spells-tab"
-                title="Open the Character Sheet directly to the Spellcasting tab to add or prepare spells">
-                <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Spells Tab
+                title="Open Spellcasting tab">
+                Spells Tab
               </button>
               {{/if}}
             </div>
@@ -317,9 +312,9 @@
         </div>
         {{else}}
         <div class="pf2e-cc-muted-note">
-          No class or archetype spellcasting feats detected on {{report.actorName}}.
+          No spellcasting detected.
           {{#if report.spellcasting.focusCount}}
-          ({{report.spellcasting.focusCount}} Focus spellcasting entry found.)
+          ({{report.spellcasting.focusCount}} Focus entry found.)
           {{/if}}
         </div>
         {{/if}}
@@ -328,23 +323,22 @@
       <!-- 3. Skills & Skill Increases Breakdown -->
       <section class="pf2e-cc-panel">
         <div class="pf2e-cc-panel-head">
-          <h4><i class="fa-solid fa-graduation-cap"></i> Skills &amp; Skill Increases</h4>
+          <h4>Skills</h4>
           <div class="pf2e-cc-panel-actions">
-            <span class="pf2e-cc-hint">Based on Class{{#if report.isDualClass}} + Dual Class{{/if}}, Background &amp;
-              INT ({{report.skills.intModSigned}})</span>
+            <span class="pf2e-cc-hint">Class{{#if report.isDualClass}} + Dual{{/if}} + BG + INT ({{report.skills.intModSigned}})</span>
             {{#if isGM}}
             <button type="button"
               class="pf2e-cc-btn pf2e-cc-btn-sm {{#if report.hasGmBonuses}}pf2e-cc-btn-accent{{/if}}"
               data-cc-action="gm-adjustments"
-              title="Add GM-awarded bonus trained skills, skill increases, Lores, or languages">
-              <i class="fa-solid fa-scale-balanced"></i> GM Bonuses
+              title="Edit GM skill &amp; language bonuses">
+              GM Bonuses
             </button>
             {{/if}}
             {{#if report.canEditActor}}
             {{#if report.hasIncompleteSkills}}
             <button type="button" class="pf2e-cc-btn pf2e-cc-btn-sm" data-cc-action="open-skills-tab"
-              title="Open the Character Sheet directly to the Skills tab">
-              <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Skills Tab
+              title="Open Skills tab">
+              Skills Tab
             </button>
             {{/if}}
             {{/if}}
@@ -353,7 +347,6 @@
 
         {{#if report.hasGmBonuses}}
         <div class="pf2e-cc-gm-bonus-strip">
-          <i class="fa-solid fa-award"></i>
           <span>
             <strong>GM Bonuses Active:</strong>
             {{#if report.gmBonusesSummary}} {{report.gmBonusesSummary}}{{/if}}
@@ -415,11 +408,10 @@
         <!-- Feat Groups -->
         <section class="pf2e-cc-panel">
           <div class="pf2e-cc-panel-head">
-            <h4><i class="fa-solid fa-star"></i> Feat Slots ({{report.feats.filledSlots}} / {{report.feats.totalSlots}})
-            </h4>
+            <h4>Feats ({{report.feats.filledSlots}} / {{report.feats.totalSlots}})</h4>
             {{#if report.canSyncDualClass}}
             <button type="button" class="pf2e-cc-btn pf2e-cc-btn-gold pf2e-cc-btn-sm" data-cc-action="sync-dual-class">
-              <i class="fa-solid fa-arrows-rotate"></i> Sync Dual Features
+              Sync Dual Features
             </button>
             {{/if}}
           </div>
@@ -438,13 +430,13 @@
                 <span class="pf2e-cc-kv-actions">
                   <button type="button" class="pf2e-cc-btn pf2e-cc-btn-gold pf2e-cc-btn-xs"
                     data-cc-action="pick-live-feat" data-group-id="{{this.id}}" data-level="{{this.firstEmptyLevel}}"
-                    title="Quick Pick a feat for {{this.label}} (Lv {{this.firstEmptyLevel}})">
-                    <i class="fa-solid fa-magnifying-glass"></i> Pick
+                    title="Pick {{this.label}} (Lv {{this.firstEmptyLevel}})">
+                    Pick
                   </button>
                   <button type="button" class="pf2e-cc-btn pf2e-cc-btn-xs" data-cc-action="browse-live-feat"
                     data-group-id="{{this.id}}" data-level="{{this.firstEmptyLevel}}"
-                    title="Open PF2e Compendium Browser filtered for {{this.label}} (Lv ≤ {{this.firstEmptyLevel}})">
-                    <i class="fa-solid fa-compass"></i> Browse
+                    title="Browse {{this.label}} feats">
+                    Browse
                   </button>
                 </span>
                 {{/if}}
@@ -459,13 +451,13 @@
         <!-- Core Identity & Attribute Boosts -->
         <section class="pf2e-cc-panel">
           <div class="pf2e-cc-panel-head">
-            <h4><i class="fa-solid fa-user-shield"></i> Core Build &amp; Attribute Boosts</h4>
+            <h4>Core Build &amp; Boosts</h4>
             {{#if report.canEditActor}}
             {{#if report.hasIncompleteBoosts}}
             <button type="button" class="pf2e-cc-btn pf2e-cc-btn-gold pf2e-cc-btn-sm"
               data-cc-action="open-attribute-builder"
-              title="Open PF2e's native Attribute Builder modal on the Character Sheet">
-              <i class="fa-solid fa-sliders"></i> Attribute Builder
+              title="Open Attribute Builder">
+              Attribute Builder
             </button>
             {{/if}}
             {{/if}}
@@ -482,16 +474,16 @@
                 <span class="pf2e-cc-kv-actions">
                   <button type="button" class="pf2e-cc-btn pf2e-cc-btn-gold pf2e-cc-btn-xs"
                     data-cc-action="pick-core-item" data-item-key="{{this.key}}"
-                    title="Quick Pick {{this.label}} directly from PF2e compendiums">
-                    <i class="fa-solid fa-magnifying-glass"></i> Pick
+                    title="Pick {{this.label}}">
+                    Pick
                   </button>
                 </span>
                 {{/if}}
                 {{#if this.isMissingDualClass}}
                 <span class="pf2e-cc-kv-actions">
                   <button type="button" class="pf2e-cc-btn pf2e-cc-btn-xs" data-cc-action="open-character-tab"
-                    title="Open Character tab to select your Dual Class">
-                    <i class="fa-solid fa-id-card"></i> Sheet
+                    title="Open Character tab">
+                    Sheet
                   </button>
                 </span>
                 {{/if}}
@@ -506,8 +498,8 @@
                 {{#if report.canEditLanguages}}
                 <span class="pf2e-cc-kv-actions">
                   <button type="button" class="pf2e-cc-btn pf2e-cc-btn-xs" data-cc-action="edit-languages"
-                    title="Open PF2e's native Languages editor">
-                    <i class="fa-solid fa-pen"></i> Edit
+                    title="Edit languages">
+                    Edit
                   </button>
                 </span>
                 {{/if}}
@@ -529,8 +521,8 @@
                 {{#if report.canBrowseFormulas}}
                 <span class="pf2e-cc-kv-actions">
                   <button type="button" class="pf2e-cc-btn pf2e-cc-btn-xs" data-cc-action="browse-formulas"
-                    title="Open PF2e Compendium Browser filtered to Alchemical Formulas (Lv ≤ {{report.level}})">
-                    <i class="fa-solid fa-compass"></i> Browse
+                    title="Browse formulas (Lv ≤ {{report.level}})">
+                    Browse
                   </button>
                 </span>
                 {{/if}}
@@ -558,7 +550,7 @@
       {{#if report.hasReadinessNotes}}
       <section class="pf2e-cc-panel">
         <div class="pf2e-cc-panel-head">
-          <h4><i class="fa-solid fa-shield-halved"></i> Equipment Readiness Notes</h4>
+          <h4>Equipment Readiness</h4>
         </div>
         <ul class="pf2e-cc-notes-list">
           {{#each report.readinessNotes}}
@@ -571,10 +563,8 @@
     </div>
     {{else}}
     <div class="pf2e-cc-empty-main">
-      <i class="fa-solid fa-clipboard-check"></i>
       <h3>No Character Selected</h3>
-      <p>Select a player character from the sidebar to check missing feats, skills, boosts, and spellcasting entries.
-      </p>
+      <p>Select a character from the sidebar.</p>
     </div>
     {{/if}}
   </main>

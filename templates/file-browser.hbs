@@ -29,9 +29,9 @@
 
       {{#if pathEditMode}}
       <input type="text" class="pf2e-fb-path-input" value="{{displayTarget}}"
-        placeholder="Enter folder path and press Enter..." autocomplete="off" />
+        placeholder="Folder path..." autocomplete="off" />
       {{else}}
-      <div class="pf2e-fb-breadcrumbs" title="Click a folder to jump, or click the pencil to type a path">
+      <div class="pf2e-fb-breadcrumbs">
         <button type="button" class="pf2e-fb-crumb {{#unless breadcrumbs.length}}is-current{{/unless}}" data-fb-crumb="">
           <i class="fa-solid fa-house"></i>
         </button>
@@ -51,17 +51,17 @@
     <div class="pf2e-fb-actions">
       <button type="button" class="pf2e-fb-icon-btn {{#if isCurrentBookmarked}}is-bookmarked{{/if}}"
         data-fb-bookmark-current
-        title="{{#if isCurrentBookmarked}}Edit or remove bookmark for this folder{{else}}Bookmark this folder with a label{{/if}}">
+        title="{{#if isCurrentBookmarked}}Edit bookmark{{else}}Bookmark folder{{/if}}">
         <i class="{{#if isCurrentBookmarked}}fa-solid{{else}}fa-regular{{/if}} fa-star"></i>
       </button>
 
-      <button type="button" class="pf2e-fb-icon-btn" data-fb-new-folder title="Create New Folder"
+      <button type="button" class="pf2e-fb-icon-btn" data-fb-new-folder title="New Folder"
         {{#unless isWritable}}disabled{{/unless}}>
         <i class="fa-solid fa-folder-plus"></i>
       </button>
 
       <button type="button" class="pf2e-fb-btn pf2e-fb-btn-upload" data-fb-upload-btn
-        title="Upload one or more files into this folder (or drag & drop files anywhere)"
+        title="Upload files"
         {{#unless isWritable}}disabled{{/unless}}>
         <i class="fa-solid fa-upload"></i>
         <span>Upload</span>
@@ -69,7 +69,7 @@
 
       <button type="button" class="pf2e-fb-icon-btn {{#if scan.open}}is-active{{/if}}"
         data-fb-scan-toggle
-        title="{{#if scan.scanning}}Stop subfolder media scan{{else}}Find folders containing images, audio, or video inside this folder{{/if}}">
+        title="{{#if scan.scanning}}Stop scan{{else}}Scan subfolders for media{{/if}}">
         <i class="fa-solid {{#if scan.scanning}}fa-spinner fa-spin{{else}}fa-binoculars{{/if}}"></i>
       </button>
 
@@ -111,7 +111,7 @@
     </div>
     {{else}}
     <span class="pf2e-fb-bookmarks-empty">
-      No bookmarks yet — click <i class="fa-regular fa-star"></i> to pin this folder with a label.
+      No bookmarks
     </span>
     {{/if}}
   </section>
@@ -121,7 +121,7 @@
     <div class="pf2e-fb-search-wrap">
       <i class="fa-solid fa-magnifying-glass pf2e-fb-search-icon"></i>
       <input type="text" class="pf2e-fb-search" value="{{searchQuery}}"
-        placeholder="{{#if scan.open}}Filter discovered media folders...{{else}}Filter current folder...{{/if}}" autocomplete="off" />
+        placeholder="Filter..." autocomplete="off" />
       <button type="button" class="pf2e-fb-search-clear {{#unless searchQuery}}is-hidden{{/unless}}"
         data-fb-clear-search title="Clear filter">
         <i class="fa-solid fa-xmark"></i>
@@ -164,7 +164,7 @@
       </div>
       <div class="pf2e-fb-scan-controls">
         {{#if scan.scanning}}
-        <button type="button" class="pf2e-fb-upload-cancel" data-fb-scan-stop title="Stop scan and keep folders found so far">
+        <button type="button" class="pf2e-fb-upload-cancel" data-fb-scan-stop title="Stop scan">
           Stop
         </button>
         {{else}}
@@ -182,7 +182,7 @@
       {{#if scan.scanning}}
       <div class="pf2e-fb-state">
         <i class="fa-solid fa-spinner fa-spin"></i>
-        <span>Scanning subfolders for images, audio &amp; video… (skips code/pack folders)</span>
+        <span>Scanning subfolders…</span>
       </div>
       {{else if scan.hasResults}}
       {{#each scan.results}}
@@ -217,7 +217,7 @@
         <div class="pf2e-fb-item-actions">
           <button type="button" class="pf2e-fb-row-btn {{#if this.isBookmarked}}is-bookmarked{{/if}}"
             data-fb-bookmark-scan="{{this.path}}"
-            title="{{#if this.isBookmarked}}Edit folder bookmark{{else}}Bookmark this media folder{{/if}}">
+            title="{{#if this.isBookmarked}}Edit bookmark{{else}}Bookmark folder{{/if}}">
             <i class="{{#if this.isBookmarked}}fa-solid{{else}}fa-regular{{/if}} fa-star"></i>
           </button>
           <button type="button" class="pf2e-fb-row-btn" data-fb-copy="{{this.path}}" title="Copy folder path">
@@ -229,12 +229,12 @@
 
       <div class="pf2e-fb-state pf2e-fb-scan-filter-empty is-hidden">
         <i class="fa-solid fa-filter"></i>
-        <span>No discovered media folders match the current filter.</span>
+        <span>No matching folders.</span>
       </div>
       {{else}}
       <div class="pf2e-fb-state">
         <i class="fa-regular fa-folder-open"></i>
-        <span>No folders with images, audio, or video were found here.</span>
+        <span>No media folders found.</span>
       </div>
       {{/if}}
     </div>
@@ -256,7 +256,7 @@
       {{else if isEmpty}}
       <div class="pf2e-fb-state">
         <i class="fa-regular fa-folder-open"></i>
-        <span>This folder is empty.{{#if isWritable}} Drag &amp; drop files here or click Upload.{{/if}}</span>
+        <span>Empty folder.</span>
       </div>
 
       {{else}}
@@ -319,7 +319,7 @@
 
       <div class="pf2e-fb-state pf2e-fb-filter-empty is-hidden">
         <i class="fa-solid fa-filter"></i>
-        <span>No items match the current filter.</span>
+        <span>No matching items.</span>
       </div>
 
       {{/if}}
@@ -344,7 +344,7 @@
     <span class="pf2e-fb-audio-name" title="{{audioLabel}}">{{audioLabel}}</span>
     <input type="range" class="pf2e-fb-audio-seek" min="0" max="100" step="0.1" value="0" />
     <span class="pf2e-fb-audio-time">0:00 / 0:00</span>
-    <button type="button" class="pf2e-fb-icon-btn" data-fb-audio-stop title="Stop & Close Preview">
+    <button type="button" class="pf2e-fb-icon-btn" data-fb-audio-stop title="Close preview">
       <i class="fa-solid fa-xmark"></i>
     </button>
   </div>
@@ -354,25 +354,25 @@
     {{#if isWritable}}
     <span class="pf2e-fb-footer-hint">
       <i class="fa-solid fa-arrow-up-from-bracket"></i>
-      Drop files anywhere to batch upload &middot; Click any file to preview
+      Drop files to upload &middot; Click to preview
     </span>
     {{else}}
     <span class="pf2e-fb-footer-hint is-readonly">
       <i class="fa-solid fa-lock"></i>
-      Read-only source (Core Data) &middot; Switch to User Data to upload or create folders
+      Read-only (Core Data)
     </span>
     {{/if}}
 
     <div class="pf2e-fb-footer-actions">
       {{#if scan.hasCachedReturn}}
       <button type="button" class="pf2e-fb-footer-link pf2e-fb-footer-scan" data-fb-scan-reopen
-        title="Return to last subfolder media scan results ({{scan.rootLabel}})">
+        title="Reopen scan results">
         <i class="fa-solid fa-binoculars"></i>
         Scan Results ({{scan.cachedCount}})
       </button>
       {{/if}}
       <button type="button" class="pf2e-fb-footer-link" data-fb-native-picker
-        title="Open Foundry's built-in FilePicker at this folder">
+        title="Open native FilePicker">
         <i class="fa-solid fa-up-right-from-square"></i>
         Native Picker
       </button>
