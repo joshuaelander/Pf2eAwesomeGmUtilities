@@ -411,9 +411,10 @@
 /* Pin icon preset grid */
 .pin-icon-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-  max-height: 120px;
+  max-height: 155px;
+  overflow-x: hidden;
   overflow-y: auto;
   padding-right: 4px;
 }
@@ -424,11 +425,15 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  padding: 6px 4px;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  padding: 6px 4px !important;
   background: var(--pf2e-gm-bg-inset);
   border: 1px solid var(--pf2e-gm-border-card);
   border-radius: 4px;
   cursor: pointer;
+  overflow: hidden;
   transition: all 0.15s ease;
 }
 
