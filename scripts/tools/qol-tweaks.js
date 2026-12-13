@@ -1259,8 +1259,8 @@ function clearNpcLanguageHighlights(root) {
   }
   for (const p of parentsToNormalize) p.normalize();
 
-  for (const el of root.querySelectorAll(".pf2e-qol-lang-known, .pf2e-qol-lang-unknown")) {
-    el.classList.remove("pf2e-qol-lang-known", "pf2e-qol-lang-unknown");
+  for (const el of root.querySelectorAll(".pf2e-qol-lang-known, .pf2e-qol-lang-single, .pf2e-qol-lang-unknown")) {
+    el.classList.remove("pf2e-qol-lang-known", "pf2e-qol-lang-single", "pf2e-qol-lang-unknown");
     if (el.dataset.pf2eQolLangTip === "1") {
       delete el.dataset.tooltip;
       delete el.dataset.tooltipHtml;
@@ -1287,8 +1287,11 @@ function resolveSpeakersForLanguageText(rawSlug, rawText, langMap, npcLangNameTo
 }
 
 function applyLanguageHighlight(el, speakers, allPcNames) {
-  if (speakers && speakers.size > 0) {
+  const count = speakers?.size || 0;
+  if (count > 1) {
     el.classList.add("pf2e-qol-lang-known");
+  } else if (count === 1) {
+    el.classList.add("pf2e-qol-lang-single");
   } else {
     el.classList.add("pf2e-qol-lang-unknown");
   }
