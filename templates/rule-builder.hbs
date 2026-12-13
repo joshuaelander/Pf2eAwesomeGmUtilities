@@ -122,7 +122,7 @@
     {{!-- 3. Guided Visual Rule Element Builder --}}
     <section class="rb-card rb-builder-card">
       <div class="rb-card-head">
-        <span>{{#if isEditingRule}}Edit Rule{{else}}Add Rule{{/if}}</span>
+        <span>{{#if isEditingRule}}Edit Rule Element{{else}}Add Rule Elements{{/if}}</span>
       </div>
 
       <div class="rb-kind-grid">
@@ -488,7 +488,7 @@
 
         <div class="rb-ed-actions">
           <button type="button" class="rb-btn-primary" data-action="commitRule">
-            <span>{{#if isEditingRule}}Update Rule{{else}}Add Rule{{/if}}</span>
+            <span>{{#if isEditingRule}}Update Rule Element{{else}}Add Rule Element{{/if}}</span>
           </button>
           {{#if isEditingRule}}
           <button type="button" class="rb-btn-subtle" data-action="cancelEditRule">Cancel</button>
@@ -500,7 +500,7 @@
     {{!-- 4. Active Rules on This Item --}}
     <section class="rb-card">
       <div class="rb-card-head">
-        <span>Rules ({{rulesCount}})</span>
+        <span>Rule Elements ({{rulesCount}})</span>
         {{#if hasRules}}
         <span class="rb-head-actions">
           <button type="button" class="rb-mini-chip" data-action="copyJson" title="Copy JSON">
@@ -537,7 +537,7 @@
         {{/each}}
       </ul>
       {{else}}
-      <p class="rb-empty">No rules added yet.</p>
+      <p class="rb-empty">No rule elements added yet.</p>
       {{/if}}
 
       <details class="rb-json-details" {{#if jsonOpen}}open{{/if}}>
