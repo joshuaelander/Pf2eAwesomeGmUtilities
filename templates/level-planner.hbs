@@ -108,8 +108,8 @@
               <i class="fa-solid fa-angles-up"></i> Level Up (Lv {{roadmap.currentLevel}} &rarr; {{roadmap.nextLevel}})
             </button>
           {{/if}}
-          {{#if canDeLevel}}
-            <button type="button" class="pf2e-lp-btn pf2e-lp-btn-revert" data-lp-action="revert-to-level" data-level="{{roadmap.prevLevel}}" title="Revert to an earlier level">
+          {{#if canEdit}}
+            <button type="button" class="pf2e-lp-btn pf2e-lp-btn-revert" data-lp-action="revert-to-level" data-level="{{roadmap.prevLevel}}" {{#unless canDeLevel}}disabled{{/unless}} title="{{#if canDeLevel}}Revert to an earlier level{{else}}Already at Level 1{{/if}}">
               <i class="fa-solid fa-rotate-left"></i> De-Level
             </button>
           {{/if}}

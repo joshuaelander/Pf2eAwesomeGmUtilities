@@ -61,11 +61,9 @@
     {{!-- Mode Switcher Tabs --}}
     <nav class="ploot-tabs" role="tablist">
       <button type="button" class="ploot-tab {{#if isGenerateTab}}is-active{{/if}}" data-action="switchTab" data-tab="generate" role="tab" aria-selected="{{#if isGenerateTab}}true{{else}}false{{/if}}">
-        <i class="fa-solid fa-gem"></i>
-        <span>Generate Hoard</span>
+        <span>Generate Recommendations</span>
       </button>
       <button type="button" class="ploot-tab {{#if isSwapTab}}is-active{{/if}}" data-action="switchTab" data-tab="swap" role="tab" aria-selected="{{#if isSwapTab}}true{{else}}false{{/if}}">
-        <i class="fa-solid fa-arrows-rotate"></i>
         <span>Swap AP Loot</span>
         {{#if hasSwapRows}}
           <span class="ploot-tab-badge">{{swapTotalFound}}</span>
@@ -240,7 +238,6 @@
         {{/each}}
       {{else}}
         <div class="ploot-hero-empty">
-          <i class="fa-solid fa-gem"></i>
           <strong>Ready to Scan Your Party</strong>
           <p>Select your party members and level/rarity range above, then click <strong>Scan Party &amp; Recommend</strong> to find tailored PF2e gear (skill bonuses, caster items, property runes, shields, talismans, and consumables—skipping fundamental runes) ready to drop into a Loot Chest or Merchant Shop.</p>
         </div>
@@ -250,19 +247,17 @@
     {{!-- TAB 2: Swap AP Loot --}}
     {{#if isSwapTab}}
       <div class="ploot-guardrail-note">
-        <i class="fa-solid fa-shield-halved"></i>
         <span>Expand any AP source group below and click <strong>Scan AP Loot</strong>. <strong>Unique items</strong>, <strong>0-value story items</strong>, coins, and fundamental runes are automatically protected and never swapped.</span>
       </div>
 
       {{!-- Collapsible Source Accordions (Collapsed by Default, Grouped by Foundry Folder) --}}
       <section class="ploot-src-accordions">
-        {{!-- 1. World Loot & Merchant Actors --}}
+        {{!-- 1. Loot Actors --}}
         <details class="ploot-src-group" data-ploot-section="lootActors" {{#if swapOpenSections.lootActors}}open{{/if}}>
           <summary class="ploot-src-summary">
             <span class="ploot-src-title">
               <i class="fa-solid fa-chevron-down ploot-src-caret"></i>
-              <i class="fa-solid fa-box-open ploot-src-icon"></i>
-              <strong>World Loot &amp; Merchant Actors</strong>
+              <strong>Loot Actors</strong>
               {{#if swapLootCount}}
                 <span class="ploot-src-count">{{swapLootCount}}</span>
               {{/if}}
@@ -330,13 +325,12 @@
           </div>
         </details>
 
-        {{!-- 2. World Scenes (Placed Loot & NPC Tokens) --}}
+        {{!-- 2. Scenes --}}
         <details class="ploot-src-group" data-ploot-section="scenes" {{#if swapOpenSections.scenes}}open{{/if}}>
           <summary class="ploot-src-summary">
             <span class="ploot-src-title">
               <i class="fa-solid fa-chevron-down ploot-src-caret"></i>
-              <i class="fa-solid fa-map ploot-src-icon"></i>
-              <strong>World Scenes (Placed Loot &amp; NPC Tokens)</strong>
+              <strong>Scenes</strong>
               {{#if swapSceneCount}}
                 <span class="ploot-src-count">{{swapSceneCount}}</span>
               {{/if}}
@@ -402,13 +396,12 @@
           </div>
         </details>
 
-        {{!-- 3. NPC Actor Folders --}}
+        {{!-- 3. NPC Actors --}}
         <details class="ploot-src-group" data-ploot-section="npcFolders" {{#if swapOpenSections.npcFolders}}open{{/if}}>
           <summary class="ploot-src-summary">
             <span class="ploot-src-title">
               <i class="fa-solid fa-chevron-down ploot-src-caret"></i>
-              <i class="fa-solid fa-dragon ploot-src-icon"></i>
-              <strong>NPC Actor Folders</strong>
+              <strong>NPC Actors</strong>
               {{#if swapNpcFolderCount}}
                 <span class="ploot-src-count">{{swapNpcFolderCount}}</span>
               {{/if}}
@@ -448,13 +441,12 @@
           </div>
         </details>
 
-        {{!-- 4. World Journals (@UUID Item Links) --}}
+        {{!-- 4. Journals --}}
         <details class="ploot-src-group" data-ploot-section="journals" {{#if swapOpenSections.journals}}open{{/if}}>
           <summary class="ploot-src-summary">
             <span class="ploot-src-title">
               <i class="fa-solid fa-chevron-down ploot-src-caret"></i>
-              <i class="fa-solid fa-book-open ploot-src-icon"></i>
-              <strong>World Journals (@UUID Item Links)</strong>
+              <strong>Journals</strong>
               {{#if swapJournalCount}}
                 <span class="ploot-src-count">{{swapJournalCount}}</span>
               {{/if}}
