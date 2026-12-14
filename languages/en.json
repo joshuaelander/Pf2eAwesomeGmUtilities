@@ -242,6 +242,9 @@
     "FileBrowser": {
       "Title": "Quick File Browser"
     },
+    "MediaFinder": {
+      "Title": "Media Finder"
+    },
     "StickyNotes": {
       "Title": "GM Sticky Notes",
       "HeaderDragHint": "Drag to move \u00b7 Double-click to collapse",
@@ -347,6 +350,10 @@
       "EnableFileBrowser": {
         "Name": "Enable Quick File Browser",
         "Hint": "GM Quick File Browser & batch uploader (Shift+F)."
+      },
+      "EnableMediaFinder": {
+        "Name": "Enable Media Finder",
+        "Hint": "GM cross-module Art & Audio search (including disabled modules), cached locally in your browser."
       },
       "EnableStickyNotes": {
         "Name": "Enable GM Sticky Note",

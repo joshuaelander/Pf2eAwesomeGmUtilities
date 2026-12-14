@@ -1,0 +1,358 @@
+<div class="mf-root">
+
+  {{!-- Top Navigation & Status Bar --}}
+  <header class="mf-header">
+    <nav class="mf-tabs" role="tablist">
+      <button type="button" class="mf-tab {{#if isImagesTab}}is-active{{/if}}" data-mf-tab="images" role="tab">
+        <span>Images</span>
+        {{#if totalImagesIndexed}}<span class="mf-tab-count">{{totalImagesIndexed}}</span>{{/if}}
+      </button>
+      <button type="button" class="mf-tab {{#if isAudioTab}}is-active{{/if}}" data-mf-tab="audio" role="tab">
+        <span>Audio</span>
+        {{#if totalAudioIndexed}}<span class="mf-tab-count">{{totalAudioIndexed}}</span>{{/if}}
+      </button>
+      <button type="button" class="mf-tab {{#if isSourcesTab}}is-active{{/if}}" data-mf-tab="sources" role="tab">
+        <span>Sources</span>
+        {{#if sourceCount}}<span class="mf-tab-count">{{sourceCount}}</span>{{/if}}
+      </button>
+    </nav>
+
+    <div class="mf-cache-pill" title="Stored locally in your browser's IndexedDB (0 bytes in world DB, 0 bytes sent to players)">
+      <span>{{cacheSizeLabel}} local</span>
+    </div>
+  </header>
+
+  {{!-- Active Scan Progress Banner --}}
+  {{#if scanning}}
+  <div class="mf-scan-banner">
+    <i class="fa-solid fa-spinner fa-spin"></i>
+    <span class="mf-scan-status">{{scanStatus}}</span>
+    <button type="button" class="mf-mini-btn is-danger" id="mf-scan-stop-btn">Stop</button>
+  </div>
+  {{/if}}
+
+  {{!-- ================================================================== --}}
+  {{!-- TAB 1: IMAGES / ART SEARCH                                         --}}
+  {{!-- ================================================================== --}}
+  {{#if isImagesTab}}
+  <div class="mf-toolbar">
+    <div class="mf-search-wrap">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="text" id="mf-search-input" class="mf-input" value="{{query}}" placeholder="Search images (e.g. ghost, oni, tavern, map)..." autocomplete="off" />
+      {{#if query}}
+      <button type="button" class="mf-clear-x" id="mf-search-clear" title="Clear search">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      {{/if}}
+    </div>
+
+    <select id="mf-source-filter" class="mf-select" title="Filter by indexed source">
+      <option value="all">All Sources ({{sourceCount}})</option>
+      {{#each sourcesList}}
+      <option value="{{this.id}}" {{#if this.isSelectedFilter}}selected{{/if}}>{{this.label}} ({{this.imageCount}})</option>
+      {{/each}}
+    </select>
+  </div>
+
+  <div class="mf-subbar">
+    <div class="mf-pills">
+      <button type="button" class="mf-pill {{#if imgFilterAll}}is-active{{/if}}" data-mf-img-sub="all">All</button>
+      <button type="button" class="mf-pill {{#if imgFilterToken}}is-active{{/if}}" data-mf-img-sub="token">Tokens</button>
+      <button type="button" class="mf-pill {{#if imgFilterPortrait}}is-active{{/if}}" data-mf-img-sub="portrait">Portraits</button>
+      <button type="button" class="mf-pill {{#if imgFilterMap}}is-active{{/if}}" data-mf-img-sub="map">Maps</button>
+    </div>
+
+    <div class="mf-target-strip">
+      <span class="mf-target-kind">{{#if hasTarget}}{{targetKindLabel}}{{else}}Target{{/if}}:</span>
+      <strong class="mf-target-name {{#unless hasTarget}}is-empty{{/unless}}">{{#if hasTarget}}{{targetName}}{{else}}Select a token or open an Actor sheet{{/if}}</strong>
+      <label class="mf-inline-check" title="Also update the token texture when dropping an image onto an Actor portrait">
+        <input type="checkbox" id="mf-sync-token-cb" {{#if syncTokenOnDrop}}checked{{/if}} />
+        <span>Sync Token</span>
+      </label>
+    </div>
+  </div>
+
+  <main class="mf-body">
+    {{#unless hasIndexedSources}}
+    <div class="mf-empty">
+      <strong>No sources indexed yet</strong>
+      <p>Open the Sources tab to choose installed modules (enabled or disabled) or custom folders to index locally in your browser.</p>
+      <button type="button" class="mf-cta-btn" data-mf-tab="sources">Choose Sources</button>
+    </div>
+    {{else if images.length}}
+    <div class="mf-result-meta">
+      <span>Showing {{images.length}} of {{imageMatchTotal}} images · Drag onto Canvas (Tile) or Actor Portrait</span>
+    </div>
+    <div class="mf-img-grid">
+      {{#each images}}
+      <div class="mf-img-card" draggable="true" data-mf-src="{{this.src}}" data-mf-name="{{this.name}}" data-mf-subtype="{{this.subtype}}" title="{{this.tooltip}}">
+        <div class="mf-img-thumb-wrap" title="Click for full preview · Drag to Canvas or Actor">
+          <img src="{{this.src}}" alt="{{this.name}}" loading="lazy" decoding="async" draggable="false" />
+          <span class="mf-type-badge">{{this.subtypeLabel}}</span>
+          <button type="button" class="mf-card-copy" data-mf-copy title="Copy path">
+            <i class="fa-regular fa-copy"></i>
+          </button>
+        </div>
+        <div class="mf-img-meta">
+          <div class="mf-img-name">{{this.name}}</div>
+          <div class="mf-img-source">{{this.sourceLabel}}</div>
+        </div>
+        <div class="mf-img-actions">
+          <button type="button" class="mf-act-btn" data-mf-apply="portrait" title="Apply as Actor Portrait">Portrait</button>
+          <button type="button" class="mf-act-btn" data-mf-apply="token" title="Apply as Token Image">Token</button>
+          <button type="button" class="mf-act-btn is-accent" data-mf-apply="both" title="Apply as Portrait & Token">Both</button>
+        </div>
+      </div>
+      {{/each}}
+    </div>
+
+    {{#if hasMoreImages}}
+    <div class="mf-load-more-wrap">
+      <button type="button" class="mf-mini-btn" data-mf-load-more>Load More ({{imageRemaining}} remaining)</button>
+    </div>
+    {{/if}}
+    {{else}}
+    <div class="mf-empty">
+      <strong>No matching images</strong>
+      <p>Try fewer keywords or switch sources.</p>
+    </div>
+    {{/unless}}
+  </main>
+  {{/if}}
+
+  {{!-- ================================================================== --}}
+  {{!-- TAB 2: AUDIO / MUSIC SEARCH                                        --}}
+  {{!-- ================================================================== --}}
+  {{#if isAudioTab}}
+  <div class="mf-toolbar">
+    <div class="mf-search-wrap">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="text" id="mf-search-input" class="mf-input" value="{{query}}" placeholder="Search audio (e.g. dream, tribal drum, rain, boss)..." autocomplete="off" />
+      {{#if query}}
+      <button type="button" class="mf-clear-x" id="mf-search-clear" title="Clear search">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      {{/if}}
+    </div>
+
+    <select id="mf-source-filter" class="mf-select" title="Filter by indexed source">
+      <option value="all">All Sources ({{sourceCount}})</option>
+      {{#each sourcesList}}
+      <option value="{{this.id}}" {{#if this.isSelectedFilter}}selected{{/if}}>{{this.label}} ({{this.audioCount}})</option>
+      {{/each}}
+    </select>
+  </div>
+
+  <div class="mf-subbar">
+    <div class="mf-pills">
+      <button type="button" class="mf-pill {{#if audFilterAll}}is-active{{/if}}" data-mf-aud-sub="all">All</button>
+      <button type="button" class="mf-pill {{#if audFilterMusic}}is-active{{/if}}" data-mf-aud-sub="music">Music</button>
+      <button type="button" class="mf-pill {{#if audFilterAmbience}}is-active{{/if}}" data-mf-aud-sub="ambience">Ambience</button>
+      <button type="button" class="mf-pill {{#if audFilterSfx}}is-active{{/if}}" data-mf-aud-sub="sfx">SFX</button>
+    </div>
+    <span class="mf-hint-inline">Drag onto Sound Pad or any Playlist</span>
+  </div>
+
+  <main class="mf-body">
+    {{#unless hasIndexedSources}}
+    <div class="mf-empty">
+      <strong>No sources indexed yet</strong>
+      <p>Open the Sources tab to choose audio modules (enabled or disabled) or custom folders to index locally.</p>
+      <button type="button" class="mf-cta-btn" data-mf-tab="sources">Choose Sources</button>
+    </div>
+    {{else if audioItems.length}}
+    <div class="mf-result-meta">
+      <span>Showing {{audioItems.length}} of {{audioMatchTotal}} audio tracks</span>
+    </div>
+    <div class="mf-audio-list">
+      {{#each audioItems}}
+      <div class="mf-audio-row {{#if this.isPreviewing}}is-previewing{{/if}} {{#if this.isLive}}is-live{{/if}}"
+           draggable="true"
+           data-mf-src="{{this.src}}"
+           data-mf-name="{{this.name}}"
+           data-mf-subtype="{{this.subtype}}"
+           title="{{this.tooltip}}">
+        <button type="button" class="mf-icon-btn mf-prev-btn" data-mf-preview title="Preview (GM only)">
+          <i class="fa-solid {{#if this.isPreviewing}}fa-pause{{else}}fa-play{{/if}}"></i>
+        </button>
+
+        <div class="mf-audio-info">
+          <div class="mf-audio-name">{{this.name}}</div>
+          <div class="mf-audio-sub">
+            <span class="mf-src-chip">{{this.sourceLabel}}</span>
+            <span class="mf-sub-chip">{{this.subtypeLabel}}</span>
+            {{#if this.folder}}<span class="mf-folder-hint">{{this.folder}}</span>{{/if}}
+          </div>
+        </div>
+
+        <div class="mf-audio-actions">
+          <button type="button" class="mf-icon-btn mf-live-btn {{#if this.isLive}}is-active{{/if}}" data-mf-play-live title="Play Live for all players (stoppable, no playlist created)">
+            <i class="fa-solid fa-tower-broadcast"></i>
+          </button>
+          {{#if ../queueEnabled}}
+          <button type="button" class="mf-icon-btn" data-mf-queue title="Add to Sound Pad Up Next">
+            <i class="fa-solid fa-list-ol"></i>
+          </button>
+          {{/if}}
+          <button type="button" class="mf-icon-btn" data-mf-add-playlist title="Add track to a Foundry Playlist">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+          <button type="button" class="mf-icon-btn" data-mf-copy title="Copy path">
+            <i class="fa-regular fa-copy"></i>
+          </button>
+        </div>
+      </div>
+      {{/each}}
+    </div>
+
+    {{#if hasMoreAudio}}
+    <div class="mf-load-more-wrap">
+      <button type="button" class="mf-mini-btn" data-mf-load-more>Load More ({{audioRemaining}} remaining)</button>
+    </div>
+    {{/if}}
+    {{else}}
+    <div class="mf-empty">
+      <strong>No matching audio</strong>
+      <p>Try fewer keywords or switch sources.</p>
+    </div>
+    {{/unless}}
+  </main>
+  {{/if}}
+
+  {{!-- ================================================================== --}}
+  {{!-- TAB 3: OPT-IN SOURCES & LOCAL BROWSER INDEX MANAGER                --}}
+  {{!-- ================================================================== --}}
+  {{#if isSourcesTab}}
+  <main class="mf-body mf-sources-body">
+    <section class="mf-card mf-index-summary">
+      <div class="mf-summary-stats">
+        <strong>{{sourceCount}} Sources</strong>
+        <span>{{totalImagesIndexed}} Images</span>
+        <span>{{totalAudioIndexed}} Audio</span>
+        <span>~{{cacheSizeLabel}} {{#if idbPersistent}}(Browser IndexedDB){{else}}(Session Only){{/if}}</span>
+      </div>
+      <div class="mf-summary-btns">
+        <button type="button" class="mf-mini-btn" id="mf-add-folder-btn" {{#if scanning}}disabled{{/if}} title="Index an existing folder from User Data (read-only)">
+          <i class="fa-solid fa-folder-open"></i> Add Index Folder
+        </button>
+        {{#if hasIndexedSources}}
+        <button type="button" class="mf-mini-btn" id="mf-rescan-all-btn" {{#if scanning}}disabled{{/if}} title="Re-scan all indexed sources">
+          <i class="fa-solid fa-rotate-right"></i> Rescan All
+        </button>
+        <button type="button" class="mf-mini-btn is-danger" id="mf-clear-index-btn" {{#if scanning}}disabled{{/if}}>
+          Clear Index
+        </button>
+        {{/if}}
+      </div>
+    </section>
+
+    {{#if hasCustomFolders}}
+    <section class="mf-card">
+      <div class="mf-card-head">
+        <span>Custom Folders</span>
+      </div>
+      <div class="mf-src-list">
+        {{#each customFolders}}
+        <div class="mf-src-row">
+          <div class="mf-src-meta">
+            <strong>{{this.label}}</strong>
+            <span>{{this.storage}}://{{this.rootPath}} · {{this.imageCount}} img · {{this.audioCount}} audio</span>
+          </div>
+          <div class="mf-src-btns">
+            <button type="button" class="mf-icon-btn" data-mf-rescan-src="{{this.id}}" title="Rescan folder" {{#if ../scanning}}disabled{{/if}}>
+              <i class="fa-solid fa-rotate-right"></i>
+            </button>
+            <button type="button" class="mf-icon-btn is-danger" data-mf-remove-src="{{this.id}}" title="Remove from index" {{#if ../scanning}}disabled{{/if}}>
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </div>
+        </div>
+        {{/each}}
+      </div>
+    </section>
+    {{/if}}
+
+    <section class="mf-card mf-modules-card">
+      <div class="mf-card-head">
+        <span>Installed Modules (Enabled &amp; Disabled)</span>
+        <button type="button" class="mf-cta-btn mf-scan-sel-btn" id="mf-scan-selected-btn" {{#if scanning}}disabled{{else}}{{#unless selectedModuleCount}}disabled{{/unless}}{{/if}}>
+          Scan Selected ({{selectedModuleCount}})
+        </button>
+      </div>
+
+      <div class="mf-mod-controls">
+        <div class="mf-search-wrap">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" id="mf-mod-search" class="mf-input" value="{{moduleSearch}}" placeholder="Filter installed modules..." autocomplete="off" />
+        </div>
+        <div class="mf-pills">
+          <button type="button" class="mf-pill {{#if modFilterAll}}is-active{{/if}}" data-mf-mod-filter="all">All</button>
+          <button type="button" class="mf-pill {{#if modFilterDisabled}}is-active{{/if}}" data-mf-mod-filter="disabled">Disabled</button>
+          <button type="button" class="mf-pill {{#if modFilterIndexed}}is-active{{/if}}" data-mf-mod-filter="indexed">Indexed</button>
+        </div>
+      </div>
+
+      <div class="mf-mod-list">
+        {{#each installedModules}}
+        <div class="mf-mod-row {{#if this.isIndexed}}is-indexed{{/if}}">
+          <label class="mf-mod-check">
+            <input type="checkbox" data-mf-mod-cb="{{this.moduleId}}" {{#if this.isSelected}}checked{{/if}} {{#if ../scanning}}disabled{{/if}} />
+            <span class="mf-mod-title">{{this.title}}</span>
+          </label>
+          <div class="mf-mod-badges">
+            {{#if this.isActive}}
+            <span class="mf-badge is-active-mod">Enabled</span>
+            {{else}}
+            <span class="mf-badge is-disabled-mod">Disabled</span>
+            {{/if}}
+            {{#if this.isIndexed}}
+            <span class="mf-badge is-indexed-mod">{{this.imageCount}} img · {{this.audioCount}} aud</span>
+            <button type="button" class="mf-icon-btn" data-mf-rescan-src="{{this.sourceId}}" title="Rescan module" {{#if ../scanning}}disabled{{/if}}>
+              <i class="fa-solid fa-rotate-right"></i>
+            </button>
+            <button type="button" class="mf-icon-btn is-danger" data-mf-remove-src="{{this.sourceId}}" title="Remove from index" {{#if ../scanning}}disabled{{/if}}>
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+            {{/if}}
+          </div>
+        </div>
+        {{/each}}
+      </div>
+    </section>
+  </main>
+  {{/if}}
+
+  {{!-- ================================================================== --}}
+  {{!-- BOTTOM AUDIO DOCKS (GM PREVIEW & LIVE BROADCAST)                   --}}
+  {{!-- ================================================================== --}}
+  <footer class="mf-footer-docks">
+    <div class="mf-preview-dock {{#unless hasPreview}}is-hidden{{/unless}}">
+      <span class="mf-dock-tag is-preview">Preview</span>
+      <button type="button" class="mf-icon-btn" data-mf-prev-toggle title="Play / Pause preview">
+        <i class="fa-solid {{#if previewPlaying}}fa-pause{{else}}fa-play{{/if}}"></i>
+      </button>
+      <span class="mf-dock-name">{{previewName}}</span>
+      <input type="range" class="mf-dock-seek" min="0" max="100" step="0.1" value="0" aria-label="Preview position" />
+      <span class="mf-dock-time">0:00 / 0:00</span>
+      <input type="range" class="mf-dock-vol" min="0" max="1" step="0.02" value="{{previewVolume}}" title="Preview volume" />
+      <span class="mf-prev-vol-pct">{{previewVolPct}}%</span>
+      <button type="button" class="mf-icon-btn is-danger" data-mf-prev-stop title="Close preview">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="mf-live-dock {{#unless hasLiveAudio}}is-hidden{{/unless}}">
+      <span class="mf-dock-tag is-live">Live</span>
+      <span class="mf-live-name">{{liveAudioName}}</span>
+      <button type="button" class="mf-icon-btn {{#if liveLoop}}is-active{{/if}}" data-mf-live-loop title="Toggle loop">
+        <i class="fa-solid fa-repeat"></i>
+      </button>
+      <input type="range" class="mf-live-vol" min="0" max="1" step="0.02" value="{{liveVolume}}" title="Broadcast volume" />
+      <span class="mf-live-vol-pct">{{liveVolPct}}%</span>
+      <button type="button" class="mf-mini-btn is-danger" data-mf-live-stop title="Stop live audio for everyone">
+        Stop Live
+      </button>
+    </div>
+  </footer>
+
+</div>

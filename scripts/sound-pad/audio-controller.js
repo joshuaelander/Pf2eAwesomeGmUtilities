@@ -1420,9 +1420,10 @@ class AudioController {
    * Stop all playing audio instantly (Panic Button)
    */
   async stopAll() {
-    // 1. Stop preview & clear queue
+    // 1. Stop preview, clear queue, and notify auxiliary audio players (e.g. Media Finder live broadcast)
     this.stopPreview();
     await this.clearQueue();
+    Hooks.callAll("pf2eAwesomeGmUtilities.stopAllAudio");
 
     // 2. Stop direct sounds
     for (const entry of this.directSounds.values()) {

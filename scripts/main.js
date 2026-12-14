@@ -24,6 +24,8 @@ import {
   GM_SCREEN_MACRO_ICON,
   FILE_BROWSER_MACRO_NAME,
   FILE_BROWSER_MACRO_ICON,
+  MEDIA_FINDER_MACRO_NAME,
+  MEDIA_FINDER_MACRO_ICON,
   STICKY_NOTES_MACRO_NAME,
   STICKY_NOTES_MACRO_ICON,
   QUICK_SHAPES_MACRO_NAME,
@@ -80,6 +82,13 @@ import {
 } from "./character/browser-quick-add.js";
 import { GmScreenApp } from "./gm-screen/gm-screen-app.js";
 import { FileBrowserApp } from "./tools/file-browser.js";
+import {
+  MediaFinderApp,
+  MEDIA_FINDER_ENABLE_SETTING,
+  isMediaFinderEnabled,
+  setMediaFinderEnabled,
+  stopMediaFinderLiveAudio
+} from "./tools/media-finder.js";
 import {
   stickyNotesManager,
   STICKY_NOTE_SETTING_KEY,
@@ -166,6 +175,7 @@ let characterCheckerInstance = null;
 let levelPlannerInstance = null;
 let gmScreenInstance = null;
 let fileBrowserInstance = null;
+let mediaFinderInstance = null;
 let quickShapesInstance = null;
 let playersGuideInstance = null;
 let ruleBuilderInstance = null;
@@ -286,6 +296,13 @@ function getFileBrowser() {
     fileBrowserInstance = new FileBrowserApp();
   }
   return fileBrowserInstance;
+}
+
+function getMediaFinder() {
+  if (!mediaFinderInstance) {
+    mediaFinderInstance = new MediaFinderApp();
+  }
+  return mediaFinderInstance;
 }
 
 function getQuickShapes() {
@@ -978,6 +995,21 @@ function registerSettings() {
     }
   });
 
+  // ---- Media Finder ----
+  game.settings.register(MODULE_ID, MEDIA_FINDER_ENABLE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableMediaFinder.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableMediaFinder.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      setMediaFinderEnabled(Boolean(enabled));
+      if (!enabled && mediaFinderInstance?.rendered) mediaFinderInstance.close();
+      if (game.user?.isGM) ui.controls?.render?.({ reset: true });
+    }
+  });
+
   // ---- Quick File Browser ----
   game.settings.register(MODULE_ID, "enableFileBrowser", {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableFileBrowser.Name"),
@@ -1291,6 +1323,11 @@ function injectSettingsSectionHeaders(html) {
           id: "pf2e-gm-hdr-soundpad",
           title: "Sound Pad",
           keys: ["enableSoundPad", "autoStopOtherMusic", "defaultFadeDuration", "soundPadDefaultVolume", "soundPadUseTrackVolume", SOUND_PAD_QUEUE_SETTING, SOUND_PAD_PLAY_NEXT_MODE_SETTING, "soundPadOpacity"]
+        },
+        {
+          id: "pf2e-gm-hdr-mediafinder",
+          title: "Media Finder",
+          keys: [MEDIA_FINDER_ENABLE_SETTING]
         },
         {
           id: "pf2e-gm-hdr-sceneswitcher",
@@ -1618,6 +1655,19 @@ function registerKeybindings() {
     restricted: true,
     precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL
   });
+
+  game.keybindings.register(MODULE_ID, "toggleMediaFinder", {
+    name: "Toggle Media Finder",
+    hint: "Open or close Media Finder.",
+    editable: [],
+    onDown: () => {
+      if (!game.user?.isGM || !isMediaFinderEnabled()) return false;
+      getMediaFinder().toggle();
+      return true;
+    },
+    restricted: true,
+    precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL
+  });
 }
 
 function countVisibleTrackers(isGM) {
@@ -1791,6 +1841,14 @@ const SCENE_CONTROL_TOOLS = {
     button: true,
     onClick: () => getFileBrowser().toggle()
   },
+  mediaFinder: {
+    name: "pf2e-media-finder",
+    title: "Media Finder",
+    icon: "fa-solid fa-photo-film",
+    visible: true,
+    button: true,
+    onClick: () => getMediaFinder().toggle()
+  },
   characterChecker: {
     name: "pf2e-character-checker",
     title: "PF2e Character Checker",
@@ -1871,6 +1929,7 @@ function registerSceneControls(controls) {
   const gmScreenEnabled = isGM && isFeatureEnabled("enableGmScreen");
   const journalEditorEnabled = isGM && isFeatureEnabled("enableJournalEditor");
   const fileBrowserEnabled = isGM && isFeatureEnabled("enableFileBrowser");
+  const mediaFinderEnabled = isGM && isMediaFinderEnabled();
   const stickyNotesEnabled = isGM && isFeatureEnabled("enableStickyNotes");
   const characterCheckerEnabled = isGM && isCharacterCheckerEnabled();
   const quickShapesEnabled = isGM && isQuickShapesEnabled();
@@ -1947,6 +2006,7 @@ function registerSceneControls(controls) {
     ? [
         ...(gmScreenEnabled ? [T.gmScreen] : []),
         ...(soundPadEnabled ? [T.soundPad] : []),
+        ...(mediaFinderEnabled ? [T.mediaFinder] : []),
         ...(sceneSwitcherEnabled ? [T.sceneSwitcher] : []),
         ...(placePartyEnabled ? [T.placeParty] : []),
         ...(quickShapesEnabled ? [T.quickShapes] : []),
@@ -2079,6 +2139,11 @@ const DESIRED_MACROS = [
     command: `game.pf2eAwesomeGmUtilities.fileBrowser.toggle();`
   },
   {
+    name: MEDIA_FINDER_MACRO_NAME,
+    icon: MEDIA_FINDER_MACRO_ICON,
+    command: `game.pf2eAwesomeGmUtilities.mediaFinder.toggle();`
+  },
+  {
     name: STICKY_NOTES_MACRO_NAME,
     icon: STICKY_NOTES_MACRO_ICON,
     command: `game.pf2eAwesomeGmUtilities.stickyNotes.createNote();`
@@ -2163,6 +2228,7 @@ async function syncMacros() {
     [CHARACTER_CHECKER_MACRO_NAME]: () => isCharacterCheckerEnabled(),
     [GM_SCREEN_MACRO_NAME]: () => isFeatureEnabled("enableGmScreen"),
     [FILE_BROWSER_MACRO_NAME]: () => isFeatureEnabled("enableFileBrowser"),
+    [MEDIA_FINDER_MACRO_NAME]: () => isMediaFinderEnabled(),
     [STICKY_NOTES_MACRO_NAME]: () => isFeatureEnabled("enableStickyNotes"),
     [QUICK_SHAPES_MACRO_NAME]: () => isQuickShapesEnabled(),
     [PLAYERS_GUIDE_MACRO_NAME]: () => isPlayersGuideEnabled(),
@@ -2423,6 +2489,7 @@ Hooks.once("ready", async () => {
 
   // Performance Checker & Module Profiler API + Quick-Reference GM Screen API (Strictly GM-Only)
   performanceMonitor.onReady();
+  setMediaFinderEnabled(isMediaFinderEnabled());
   if (game.user.isGM) {
     game.pf2eAwesomeGmUtilities.gmScreen = {
       get app() { return getGmScreen(); },
@@ -2435,6 +2502,15 @@ Hooks.once("ready", async () => {
       toggle: () => getFileBrowser().toggle(),
       open: (opts) => getFileBrowser().open(opts),
       render: (options = { force: true }) => getFileBrowser().render(options)
+    };
+
+    game.pf2eAwesomeGmUtilities.mediaFinder = {
+      get app() { return getMediaFinder(); },
+      isEnabled: () => isMediaFinderEnabled(),
+      toggle: (opts) => getMediaFinder().toggle(opts),
+      open: (opts) => getMediaFinder().open(opts),
+      stopLiveAudio: () => stopMediaFinderLiveAudio({ broadcast: true }),
+      render: (options = { force: true }) => getMediaFinder().render(options)
     };
 
     game.pf2eAwesomeGmUtilities.stickyNotes = {
