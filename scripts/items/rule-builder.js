@@ -411,6 +411,14 @@ function cleanRulesForExport(rules) {
   });
 }
 
+function formatConditionTag(slug, fallback) {
+  const cond = game.pf2e?.ConditionManager?.getCondition?.(slug);
+  const uuid = cond?.sourceId || cond?._stats?.compendiumSource || "";
+  return (typeof uuid === "string" && uuid.startsWith("Compendium."))
+    ? `@UUID[${uuid}]{${cond?.name || fallback}}`
+    : fallback;
+}
+
 function defaultEditorForKind(kind, itemType) {
   const defaultDmgSel = itemType === "weapon" ? "{item|_id}-damage" : "strike-damage";
   return {
@@ -450,7 +458,7 @@ function defaultEditorForKind(kind, itemType) {
     noteSelector: "strike-attack-roll",
     noteOutcome: "criticalSuccess",
     noteTitle: "Critical Effect",
-    noteText: "Target must attempt a @Check[fortitude|dc:20] save or become @Condition[dazzled] for 1 round.",
+    noteText: `Target must attempt a @Check[fortitude|dc:20] save or become ${formatConditionTag("dazzled", "Dazzled")} for 1 round.`,
     // TokenLight
     lightBright: 20,
     lightDim: 40,
@@ -1145,7 +1153,7 @@ export class RuleBuilderApp extends HandlebarsApplicationMixin(ApplicationV2) {
         selector: "strike-attack-roll",
         outcome: ["criticalSuccess"],
         title: "Critical Effect",
-        text: "Target must attempt a @Check[fortitude|dc:20] save or become @Condition[dazzled] for 1 round."
+        text: `Target must attempt a @Check[fortitude|dc:20] save or become ${formatConditionTag("dazzled", "Dazzled")} for 1 round.`
       });
     } else if (id === "glow-toggle") {
       const opt = "item-radiance";

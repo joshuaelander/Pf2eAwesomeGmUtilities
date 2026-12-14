@@ -948,7 +948,8 @@ export class GmScreenApp extends HandlebarsApplicationMixin(ApplicationV2) {
         const checkEnricher = `@Check[type:${skill}|dc:${dcState.finalDc}${traitsPart}]`;
         const content = `
           <div class="pf2e-gs-chat-check">
-            <div><strong>${foundry.utils.escapeHTML(skillLabel)} Check</strong> — ${foundry.utils.escapeHTML(sourceNote + adjNote)}</div>
+            <div><strong>${foundry.utils.escapeHTML(skillLabel)} Check</strong></div>
+            <div data-visibility="gm">${foundry.utils.escapeHTML(sourceNote + adjNote)}</div>
             <div style="margin-top:4px;">${checkEnricher}</div>
           </div>
         `;

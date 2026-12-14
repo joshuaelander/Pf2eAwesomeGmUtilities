@@ -132,13 +132,13 @@ const DAMAGE_TRIGGERS = [
 ];
 
 const SICKNESS_CONDITIONS = [
-  { id: "sickened-1",     label: "Sickened 1",                        slug: "sickened",  value: 1,    extra: "" },
-  { id: "sickened-2",     label: "Sickened 2",                        slug: "sickened",  value: 2,    extra: "" },
-  { id: "stinking-cloud", label: "Sickened 1 + Slowed 1 (Crit Fail)", slug: "sickened",  value: 1,    extra: "@Condition[slowed|value:1] on critical failure" },
-  { id: "dazzled",        label: "Dazzled",                           slug: "dazzled",   value: null, extra: "" },
-  { id: "drained-1",      label: "Drained 1",                         slug: "drained",   value: 1,    extra: "" },
-  { id: "enfeebled-1",    label: "Enfeebled 1",                       slug: "enfeebled", value: 1,    extra: "" },
-  { id: "fatigued",       label: "Fatigued",                          slug: "fatigued",  value: null, extra: "" }
+  { id: "sickened-1",     label: "Sickened 1",                        slug: "sickened",  value: 1,    extraSlug: null,     extraValue: null, extraNote: "" },
+  { id: "sickened-2",     label: "Sickened 2",                        slug: "sickened",  value: 2,    extraSlug: null,     extraValue: null, extraNote: "" },
+  { id: "stinking-cloud", label: "Sickened 1 + Slowed 1 (Crit Fail)", slug: "sickened",  value: 1,    extraSlug: "slowed", extraValue: 1,    extraNote: "on critical failure" },
+  { id: "dazzled",        label: "Dazzled",                           slug: "dazzled",   value: null, extraSlug: null,     extraValue: null, extraNote: "" },
+  { id: "drained-1",      label: "Drained 1",                         slug: "drained",   value: 1,    extraSlug: null,     extraValue: null, extraNote: "" },
+  { id: "enfeebled-1",    label: "Enfeebled 1",                       slug: "enfeebled", value: 1,    extraSlug: null,     extraValue: null, extraNote: "" },
+  { id: "fatigued",       label: "Fatigued",                          slug: "fatigued",  value: null, extraSlug: null,     extraValue: null, extraNote: "" }
 ];
 
 const CUSTOM_CONDITIONS = [
@@ -624,6 +624,18 @@ function buildEffectBadge(meta) {
   }
 }
 
+function formatConditionLink(slug, value = null) {
+  if (!slug) return "";
+  const cond = game.pf2e?.ConditionManager?.getCondition?.(slug);
+  const baseName = cond?.name || slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const label = value ? `${baseName} ${value}` : baseName;
+  const uuid = cond?.sourceId || cond?._stats?.compendiumSource || cond?.uuid || "";
+  if (typeof uuid === "string" && uuid.startsWith("Compendium.")) {
+    return `@UUID[${uuid}]{${label}}`;
+  }
+  return `<strong>${escapeHtml(label)}</strong>`;
+}
+
 async function postQuickShapeChatCard(meta, { tokenDoc = null, triggerText = "" } = {}) {
   const title = escapeHtml(meta.name || "Tactical Area");
   const shapeInfo = escapeHtml(meta.shapeSummary || "");
@@ -636,9 +648,11 @@ async function postQuickShapeChatCard(meta, { tokenDoc = null, triggerText = "" 
 
   if (meta.effect === "darkness") {
     if (meta.darknessTier === "rank4") {
-      lines.push(`<p><strong>Darkness (Rank 4):</strong> Pitch black to normal/low-light vision. Standard <strong>darkvision</strong> treats targets inside as @Condition[concealed] (@Check[flat|dc:5]); <strong>Greater Darkvision</strong> sees clearly.</p>`);
+      lines.push(`<p><strong>Darkness (Rank 4):</strong> Pitch black to normal/low-light vision. Standard <strong>darkvision</strong> treats targets inside as ${formatConditionLink("concealed")}; <strong>Greater Darkvision</strong> sees clearly.</p>`);
+      lines.push(`<p>@Check[flat|dc:5]</p>`);
     } else {
-      lines.push(`<p><strong>Darkness (Rank 2):</strong> Suppresses non-magical light. Normal/low-light vision cannot see inside (@Condition[hidden] — @Check[flat|dc:11]); creatures with <strong>Darkvision</strong> see normally.</p>`);
+      lines.push(`<p><strong>Darkness (Rank 2):</strong> Suppresses non-magical light. Normal/low-light vision treats targets inside as ${formatConditionLink("hidden")}; creatures with <strong>Darkvision</strong> see normally.</p>`);
+      lines.push(`<p>@Check[flat|dc:11]</p>`);
     }
   } else if (meta.effect === "terrain") {
     const extra = Number(meta.terrainMultiplier) >= 3 ? "+10 ft (×3)" : "+5 ft (×2)";
@@ -656,10 +670,15 @@ async function postQuickShapeChatCard(meta, { tokenDoc = null, triggerText = "" 
     }
   } else if (meta.effect === "sickness") {
     const condObj = SICKNESS_CONDITIONS.find(c => c.id === meta.sicknessCondition) || SICKNESS_CONDITIONS[0];
-    const condTag = condObj.value ? `@Condition[${condObj.slug}|value:${condObj.value}]` : `@Condition[${condObj.slug}]`;
-    lines.push(`<p><strong>Save:</strong> @Check[fortitude|dc:${Number(meta.sicknessDC) || 20}] · <strong>Failure:</strong> ${condTag}${condObj.extra ? ` (${condObj.extra})` : ""}</p>`);
+    const condTag = formatConditionLink(condObj.slug, condObj.value);
+    const extraTag = condObj.extraSlug
+      ? ` (${formatConditionLink(condObj.extraSlug, condObj.extraValue)}${condObj.extraNote ? ` ${escapeHtml(condObj.extraNote)}` : ""})`
+      : "";
+    lines.push(`<p><strong>Save:</strong> @Check[fortitude|dc:${Number(meta.sicknessDC) || 20}]</p>`);
+    lines.push(`<p><strong>Failure:</strong> ${condTag}${extraTag}</p>`);
     if (meta.sicknessConcealed) {
-      lines.push(`<p><strong>Cloud:</strong> Creatures inside automatically gain @Condition[concealed] (@Check[flat|dc:5]).</p>`);
+      lines.push(`<p><strong>Cloud:</strong> Creatures inside automatically gain ${formatConditionLink("concealed")}.</p>`);
+      lines.push(`<p>@Check[flat|dc:5]</p>`);
     }
     if (actor && condObj?.slug) {
       lines.push(
@@ -669,9 +688,13 @@ async function postQuickShapeChatCard(meta, { tokenDoc = null, triggerText = "" 
       );
     }
   } else if (meta.effect === "fog") {
-    lines.push(meta.fogLevel === "hidden"
-      ? `<p><strong>Heavy Fog:</strong> Tokens inside automatically receive @Condition[hidden] (@Check[flat|dc:11]).</p>`
-      : `<p><strong>Obscuring Mist:</strong> Tokens inside automatically receive @Condition[concealed] (@Check[flat|dc:5]).</p>`);
+    if (meta.fogLevel === "hidden") {
+      lines.push(`<p><strong>Heavy Fog:</strong> Tokens inside automatically receive ${formatConditionLink("hidden")}.</p>`);
+      lines.push(`<p>@Check[flat|dc:11]</p>`);
+    } else {
+      lines.push(`<p><strong>Obscuring Mist:</strong> Tokens inside automatically receive ${formatConditionLink("concealed")}.</p>`);
+      lines.push(`<p>@Check[flat|dc:5]</p>`);
+    }
   } else if (meta.effect === "light") {
     const bright = Number(meta.size) || 20;
     const { units } = getGridMetrics();
@@ -679,7 +702,7 @@ async function postQuickShapeChatCard(meta, { tokenDoc = null, triggerText = "" 
   } else if (meta.effect === "custom") {
     if (meta.customSave && meta.customSave !== "none") lines.push(`<p><strong>Check:</strong> @Check[${escapeHtml(meta.customSave)}|dc:${Number(meta.customDC) || 20}]</p>`);
     const cc = CUSTOM_CONDITIONS.find(c => c.id === meta.customCondition);
-    if (cc?.slug) lines.push(`<p><strong>Condition Inside:</strong> ${cc.value ? `@Condition[${cc.slug}|value:${cc.value}]` : `@Condition[${cc.slug}]`}</p>`);
+    if (cc?.slug) lines.push(`<p><strong>Condition Inside:</strong> ${formatConditionLink(cc.slug, cc.value)}</p>`);
     if (meta.customNote) lines.push(`<p>${escapeHtml(meta.customNote)}</p>`);
   } else {
     lines.push(`<p>Measured PF2e area placed on the active scene.</p>`);
