@@ -676,7 +676,10 @@
   color: var(--pf2e-gm-text-white) !important;
   border: 1px solid var(--pf2e-gm-border-input) !important;
   border-radius: 4px !important;
-  padding: 6px 10px !important;
+  padding: 5px 10px !important;
+  height: auto !important;
+  min-height: 30px !important;
+  line-height: 1.35 !important;
   font-size: 0.9em !important;
   font-family: inherit !important;
   box-sizing: border-box !important;
@@ -753,4 +756,226 @@
   border-color: var(--pf2e-gm-yellow);
   transform: scale(1.15);
   box-shadow: 0 0 10px rgba(var(--pf2e-gm-yellow-rgb), 0.7);
+}
+
+/* ==========================================================================
+   Up Next Playback Queue (Compact & Collapsible)
+   ========================================================================== */
+
+.toolbar-toggles .tool-btn {
+  position: relative;
+}
+
+.toolbar-toggles .tool-btn.has-queue {
+  border-color: var(--pf2e-gm-cyan);
+  color: var(--pf2e-gm-cyan-bright);
+}
+
+.queue-btn-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--pf2e-gm-cyan);
+  color: var(--pf2e-gm-bg-main);
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.pad-queue-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.25);
+  border: 1px solid var(--pf2e-gm-cyan);
+  color: var(--pf2e-gm-cyan-bright);
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.up-next-bar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 10px;
+  background: var(--pf2e-gm-bg-sidebar);
+  border-top: 1px solid var(--pf2e-gm-border-card);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.up-next-bar.drag-target {
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.12);
+  border-top-color: var(--pf2e-gm-cyan);
+  box-shadow: inset 0 0 0 1px var(--pf2e-gm-cyan);
+}
+
+.up-next-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.up-next-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--pf2e-gm-text-cream);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.up-next-title i {
+  color: var(--pf2e-gm-cyan-bright);
+}
+
+.up-next-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.up-next-autoplay {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--pf2e-gm-text-secondary);
+  cursor: pointer;
+  user-select: none;
+  margin-right: 2px;
+}
+
+.up-next-autoplay input[type="checkbox"] {
+  margin: 0;
+  width: 13px;
+  height: 13px;
+  accent-color: var(--pf2e-gm-cyan);
+  cursor: pointer;
+}
+
+.up-next-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: auto !important;
+  min-height: 22px !important;
+  padding: 2px 8px !important;
+  line-height: 1.2 !important;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--pf2e-gm-bg-btn);
+  border: 1px solid var(--pf2e-gm-border-btn);
+  color: var(--pf2e-gm-text-btn);
+}
+
+.up-next-btn:hover {
+  background: var(--pf2e-gm-bg-btn-hover);
+  color: var(--pf2e-gm-text-white);
+}
+
+.up-next-play-btn {
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.18);
+  border-color: var(--pf2e-gm-cyan);
+  color: var(--pf2e-gm-text-white);
+}
+
+.up-next-play-btn:hover {
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.32);
+}
+
+.up-next-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 96px;
+  overflow-y: auto;
+}
+
+.up-next-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  font-size: 0.75rem;
+}
+
+.up-next-num {
+  flex: 0 0 16px;
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--pf2e-gm-yellow-bright);
+}
+
+.up-next-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pf2e-gm-text-primary);
+}
+
+.up-next-item-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.up-next-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px !important;
+  min-width: 20px !important;
+  height: 20px !important;
+  min-height: 20px !important;
+  padding: 0 !important;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: var(--pf2e-gm-text-subtle);
+  font-size: 0.66rem;
+  cursor: pointer;
+}
+
+.up-next-icon-btn:hover {
+  background: var(--pf2e-gm-bg-btn-hover);
+  color: var(--pf2e-gm-text-white);
+}
+
+.up-next-icon-btn.is-danger:hover {
+  color: var(--pf2e-gm-pink);
+}
+
+.up-next-empty {
+  padding: 6px 8px;
+  border: 1px dashed var(--pf2e-gm-border-subtle);
+  border-radius: 4px;
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--pf2e-gm-text-muted);
 }

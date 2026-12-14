@@ -13,16 +13,32 @@ export class SoundConfigDialog {
    * @param {Function} onSave Callback when slot is saved
    */
   static async open(slot, onSave) {
-    // Prepare playlists and sounds for dropdowns
-    const playlists = game.playlists.contents.map(p => ({
-      id: p.id,
-      name: p.name,
-      sounds: p.sounds.contents.map(s => ({
-        id: s.id,
-        name: s.name,
-        path: s.path
-      }))
-    }));
+    // Prepare playlists (with folder path for clarity) and sounds for dropdowns
+    const getPlaylistFolderPath = (folder) => {
+      const parts = [];
+      let cur = folder;
+      let guard = 0;
+      while (cur && guard++ < 10) {
+        parts.unshift(cur.name);
+        cur = cur.folder;
+      }
+      return parts.join(" / ");
+    };
+    const playlists = game.playlists.contents
+      .map(p => {
+        const folderPath = getPlaylistFolderPath(p.folder);
+        return {
+          id: p.id,
+          name: p.name,
+          displayName: folderPath ? `${folderPath} / ${p.name}` : p.name,
+          sounds: p.sounds.contents.map(s => ({
+            id: s.id,
+            name: s.name,
+            path: s.path
+          }))
+        };
+      })
+      .sort((a, b) => a.displayName.localeCompare(b.displayName));
 
     // Selected playlist
     let selectedPlaylistId = slot.playlistId || (playlists[0]?.id || "");
@@ -61,8 +77,8 @@ export class SoundConfigDialog {
     const modes = [
       { key: "loop", label: "Loop", selected: slot.mode === "loop" },
       { key: "toggle", label: "Toggle", selected: slot.mode === "toggle" },
-      { key: "oneshot", label: "One-Shot (SFX)", selected: slot.mode === "oneshot" },
-      { key: "restart", label: "Restart", selected: slot.mode === "restart" }
+      { key: "oneshot", label: "Play Once", selected: slot.mode === "oneshot" },
+      { key: "restart", label: "Restart on Click", selected: slot.mode === "restart" }
     ];
 
     const currentVol = slot.volume != null ? slot.volume : audioController.getDefaultVolume();

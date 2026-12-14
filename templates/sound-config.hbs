@@ -25,7 +25,7 @@
     <div class="form-fields">
       <select id="slot-playlist" name="playlistId">
         {{#each playlists}}
-        <option value="{{this.id}}" {{#if (eq ../slot.playlistId this.id)}}selected{{/if}}>{{this.name}}</option>
+        <option value="{{this.id}}" {{#if (eq ../slot.playlistId this.id)}}selected{{/if}}>{{this.displayName}}</option>
         {{/each}}
       </select>
     </div>

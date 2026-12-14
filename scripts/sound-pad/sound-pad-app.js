@@ -18,6 +18,8 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.activeBankId = "bank-combat";
     this.isEditMode = false;
     this.isCompactMode = false;
+    this.queuePanelState = "auto"; // "auto" | "open" | "closed"
+    this._lastQueueVersion = -1;
 
     this._subscribed = false;
     this._lastDockStatusKey = "";
@@ -115,6 +117,21 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
       isActive: b.id === this.activeBankId
     }));
 
+    const queueEnabled = audioController.isQueueEnabled();
+    const rawQueue = queueEnabled ? audioController.getQueue() : [];
+    const queueItems = rawQueue.map((q, idx) => ({
+      ...q,
+      pos: idx + 1,
+      canMoveUp: idx > 0,
+      canMoveDown: idx < rawQueue.length - 1
+    }));
+    const hasQueue = queueItems.length > 0;
+    const showQueuePanel = queueEnabled && (
+      this.queuePanelState === "open"
+      || (this.queuePanelState === "auto" && hasQueue)
+    );
+    this._lastQueueVersion = audioController.getQueueVersion();
+
     // Process slots for active bank
     const processedSlots = (activeBank?.slots || []).map(slot => {
       const isPlaying = audioController.isSlotPlaying(slot);
@@ -122,12 +139,13 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const theme = COLOR_THEMES[slot.color] || COLOR_THEMES.crimson;
 
       const fallbackVol = audioController.getDefaultVolume();
-      const modeLabels = { loop: "Loop", oneshot: "SFX", restart: "Restart", toggle: "Toggle" };
+      const modeLabels = { loop: "Loop", oneshot: "Play Once", restart: "Restart", toggle: "Toggle" };
 
       return {
         ...slot,
         isPlaying,
         isPreviewing,
+        queuePos: queueEnabled ? audioController.getQueuePositionForSlot(slot.id) : 0,
         themeColor: theme.color,
         themeBorder: theme.border,
         themeGlow: theme.glow,
@@ -161,6 +179,12 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
       slots: processedSlots,
       isEditMode: this.isEditMode,
       isCompactMode: this.isCompactMode,
+      queueEnabled,
+      queueAutoPlay: audioController.queueAutoPlay,
+      queueItems,
+      queueCount: queueItems.length,
+      hasQueue,
+      showQueuePanel,
       masterVolume: masterVol,
       masterVolumePct: Math.round(masterVol * 100),
       isMuted,
@@ -235,6 +259,14 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
     // Edit/Delete Current Bank
     html.find("#bank-options-btn").on("click", () => this._onBankOptions());
 
+    // Toggle Up Next Queue Panel
+    html.find("#toggle-queue-panel").on("click", () => {
+      const hasQueue = audioController.getQueue().length > 0;
+      const currentlyShown = this.queuePanelState === "open" || (this.queuePanelState === "auto" && hasQueue);
+      this.queuePanelState = currentlyShown ? "closed" : "open";
+      this.render({ force: false });
+    });
+
     // Toggle Edit Mode
     html.find("#toggle-edit-mode").on("click", () => {
       this.isEditMode = !this.isEditMode;
@@ -280,7 +312,7 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
     // Add Slot to Bank
     html.find("#add-slot-btn").on("click", () => this._onAddSlot());
 
-    // Sound Pad Slot Trigger (Left Click)
+    // Sound Pad Slot Trigger (Left Click; Shift+Click queues next)
     html.find(".sound-pad-btn").on("click", async (e) => {
       // Ignore if clicking on sub-buttons
       if ($(e.target).closest(".slot-actions").length) return;
@@ -291,6 +323,9 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
         const isEmpty = !slot.soundId && !slot.src && !slot.playlistId;
         if (isEmpty && this.isEditMode) {
           await this._onEditSlot(slotId);
+        } else if (e.shiftKey && !isEmpty && audioController.isQueueEnabled()) {
+          this.queuePanelState = "auto";
+          await audioController.enqueue(slot);
         } else {
           await audioController.triggerSlot(slot);
         }
@@ -309,6 +344,41 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
       e.stopPropagation();
       const slotId = $(e.currentTarget).data("slot-id");
       await this._onEditSlot(slotId);
+    });
+
+    // Queue Next button (hover action on pad)
+    html.find(".slot-queue-btn").on("click", async (e) => {
+      e.stopPropagation();
+      const slotId = $(e.currentTarget).data("slot-id");
+      const slot = this._getSlot(slotId);
+      if (slot && audioController.isQueueEnabled()) {
+        this.queuePanelState = "auto";
+        await audioController.enqueue(slot);
+      }
+    });
+
+    // Up Next Queue Controls
+    html.find("#queue-autoplay-cb").on("change", async (e) => {
+      await audioController.setQueueAutoPlay(Boolean(e.target.checked));
+    });
+    html.find("#queue-play-next-btn").on("click", async () => {
+      await audioController.playNextInQueue();
+    });
+    html.find("#queue-clear-btn").on("click", async () => {
+      this.queuePanelState = "auto";
+      await audioController.clearQueue();
+    });
+    html.find(".queue-move-up").on("click", (e) => {
+      const uid = $(e.currentTarget).data("queue-uid");
+      if (uid) audioController.moveQueueItem(uid, -1);
+    });
+    html.find(".queue-move-down").on("click", (e) => {
+      const uid = $(e.currentTarget).data("queue-uid");
+      if (uid) audioController.moveQueueItem(uid, 1);
+    });
+    html.find(".queue-remove-btn").on("click", async (e) => {
+      const uid = $(e.currentTarget).data("queue-uid");
+      if (uid) await audioController.removeFromQueue(uid);
     });
 
     // Preview / Sampling button (Headphone icon)
@@ -371,10 +441,38 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
       await this._handleDroppedAudio(slotId, data);
     });
+
+    // Drag & Drop directly onto the Up Next queue bar
+    const queueDrop = html.find("#up-next-dropzone");
+    if (queueDrop.length) {
+      queueDrop.on("dragover", (e) => {
+        e.preventDefault();
+        e.originalEvent.dataTransfer.dropEffect = "copy";
+        queueDrop.addClass("drag-target");
+      });
+      queueDrop.on("dragleave", () => {
+        queueDrop.removeClass("drag-target");
+      });
+      queueDrop.on("drop", async (e) => {
+        e.preventDefault();
+        queueDrop.removeClass("drag-target");
+        let data;
+        try {
+          data = JSON.parse(e.originalEvent.dataTransfer.getData("text/plain"));
+        } catch {
+          return;
+        }
+        const resolved = await this._resolveDroppedAudioData(data);
+        if (resolved) {
+          this.queuePanelState = "auto";
+          await audioController.enqueue(resolved);
+        }
+      });
+    }
   }
 
-  async _handleDroppedAudio(slotId, data) {
-    if (!slotId || !data) return;
+  async _resolveDroppedAudioData(data) {
+    if (!data) return null;
 
     let title = "";
     let soundId = "";
@@ -382,13 +480,13 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
     let src = "";
     let type = "playlist-sound";
     let slotVolume = null;
+    let mode = "loop";
 
     // Case 1: PlaylistSound dropped directly
     if (data.type === "PlaylistSound") {
       soundId = data.id || data.soundId;
       playlistId = data.playlistId;
 
-      // Resolve document
       let soundDoc = null;
       if (data.uuid) {
         soundDoc = await fromUuid(data.uuid);
@@ -403,8 +501,8 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
         title = soundDoc.name;
         src = soundDoc.path;
         playlistId = soundDoc.parent?.id || playlistId;
+        mode = soundDoc.repeat ? "loop" : "oneshot";
 
-        // Determine volume from track or module default setting
         const useTrackVolume = game.settings.get(MODULE_ID, "soundPadUseTrackVolume");
         if (useTrackVolume && soundDoc.volume != null) {
           slotVolume = soundDoc.volume;
@@ -431,14 +529,22 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
       type = "file";
       src = data.src || data.path;
       title = src.split("/").pop().replace(/\.[^/.]+$/, "");
+      mode = "oneshot";
     } else {
-      return;
+      return null;
     }
 
-    // Fallback to configured default volume if not determined from track
     if (slotVolume == null) {
       slotVolume = audioController.getDefaultVolume();
     }
+
+    return { name: title, type, soundId, playlistId, src, volume: slotVolume, mode };
+  }
+
+  async _handleDroppedAudio(slotId, data) {
+    if (!slotId || !data) return;
+    const resolved = await this._resolveDroppedAudioData(data);
+    if (!resolved) return;
 
     // Update cloned slot so cached settings / DEFAULT_BANKS are never mutated in-place
     const sbData = this._cloneSoundboardData();
@@ -446,16 +552,16 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const slot = bank?.slots?.find(s => s.id === slotId);
     if (!slot) return;
 
-    slot.name = title || slot.name;
-    slot.type = type;
-    slot.soundId = soundId;
-    slot.playlistId = playlistId;
-    slot.src = src;
-    slot.volume = slotVolume;
+    slot.name = resolved.name || slot.name;
+    slot.type = resolved.type;
+    slot.soundId = resolved.soundId;
+    slot.playlistId = resolved.playlistId;
+    slot.src = resolved.src;
+    slot.volume = resolved.volume;
 
     // Pick appropriate icon
-    if (type === "playlist") slot.icon = "fa-solid fa-list-music";
-    else if (type === "file") slot.icon = "fa-solid fa-music";
+    if (resolved.type === "playlist") slot.icon = "fa-solid fa-list-music";
+    else if (resolved.type === "file") slot.icon = "fa-solid fa-music";
 
     await game.settings.set(MODULE_ID, "soundboardData", sbData);
     ui.notifications.info(`Mapped "${slot.name}".`);
@@ -542,8 +648,8 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const active = audioController.activeTrack;
     const dock = html.find(".active-track-dock");
 
-    // If dock visibility needs to toggle when track starts/stops, re-render
-    if ((active && !dock.length) || (!active && dock.length)) {
+    // If queue changed or dock visibility needs to toggle when track starts/stops, re-render
+    if (audioController.getQueueVersion() !== this._lastQueueVersion || (active && !dock.length) || (!active && dock.length)) {
       this.render({ force: false });
       return;
     }

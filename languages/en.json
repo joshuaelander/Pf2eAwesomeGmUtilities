@@ -377,6 +377,10 @@
         "Name": "Use Existing Track Volume on Drop",
         "Hint": "Keep the playlist sound's existing volume when dropped onto a slot."
       },
+      "SoundPadEnableQueue": {
+        "Name": "Enable Up Next Queue",
+        "Hint": "Queue tracks to play next when the current track finishes (Shift+Click a pad, use the pad queue icon, or drop from Playlists)."
+      },
       "SoundPadOpacity": {
         "Name": "Sound Pad Opacity",
         "Hint": "Window opacity percentage for Sound Pad."

@@ -48,6 +48,16 @@
 
       {{!-- Utility Toggles --}}
       <div class="toolbar-toggles">
+        {{#if queueEnabled}}
+        <button type="button"
+                class="tool-btn {{#if showQueuePanel}}active{{/if}} {{#if hasQueue}}has-queue{{/if}}"
+                id="toggle-queue-panel"
+                title="Up Next Queue">
+          <i class="fa-solid fa-list-ol"></i>
+          {{#if queueCount}}<span class="queue-btn-badge">{{queueCount}}</span>{{/if}}
+        </button>
+        {{/if}}
+
         <button type="button" 
                 class="tool-btn {{#if isEditMode}}active{{/if}}" 
                 id="toggle-edit-mode" 
@@ -75,6 +85,9 @@
       {{!-- Slot Header Tag --}}
       <div class="pad-header-tag">
         <span class="pad-mode-badge">{{this.modeLabel}}</span>
+        {{#if this.queuePos}}
+        <span class="pad-queue-badge" title="Queued #{{this.queuePos}}">#{{this.queuePos}}</span>
+        {{/if}}
         {{#if this.isPlaying}}
         <div class="sound-eq">
           <span class="eq-bar bar-1"></span>
@@ -96,6 +109,14 @@
       {{!-- Slot Actions (Hover or Edit Mode) --}}
       <div class="slot-actions">
         {{#unless this.isEmpty}}
+        {{#if ../queueEnabled}}
+        <button type="button"
+                class="slot-btn slot-queue-btn"
+                data-slot-id="{{this.id}}"
+                title="Queue Next (or Shift+Click)">
+          <i class="fa-solid fa-list-ol"></i>
+        </button>
+        {{/if}}
         <button type="button" 
                 class="slot-btn slot-preview-btn" 
                 data-slot-id="{{this.id}}" 
@@ -133,6 +154,62 @@
     </button>
     {{/if}}
   </main>
+
+  {{!-- UP NEXT PLAYBACK QUEUE (Hidden Unless Active or Toggled) --}}
+  {{#if queueEnabled}}
+    {{#if showQueuePanel}}
+    <section class="up-next-bar" id="up-next-dropzone">
+      <div class="up-next-head">
+        <span class="up-next-title">
+          <i class="fa-solid fa-list-ol"></i>
+          <span>Up Next{{#if queueCount}} ({{queueCount}}){{/if}}</span>
+        </span>
+        <div class="up-next-actions">
+          <label class="up-next-autoplay" title="Automatically play next queued track when the current track ends">
+            <input type="checkbox" id="queue-autoplay-cb" {{#if queueAutoPlay}}checked{{/if}} />
+            <span>Auto-Play</span>
+          </label>
+          {{#if hasQueue}}
+          <button type="button" class="up-next-btn up-next-play-btn" id="queue-play-next-btn" title="Play next track now">
+            <i class="fa-solid fa-forward-step"></i>
+            <span>Play Next</span>
+          </button>
+          <button type="button" class="up-next-btn up-next-clear-btn" id="queue-clear-btn" title="Clear queue">
+            <span>Clear</span>
+          </button>
+          {{/if}}
+        </div>
+      </div>
+      {{#if hasQueue}}
+      <ol class="up-next-list">
+        {{#each queueItems}}
+        <li class="up-next-item" data-queue-uid="{{this.uid}}">
+          <span class="up-next-num">{{this.pos}}</span>
+          <span class="up-next-name" title="{{this.name}}">{{this.name}}</span>
+          <span class="up-next-item-btns">
+            {{#if this.canMoveUp}}
+            <button type="button" class="up-next-icon-btn queue-move-up" data-queue-uid="{{this.uid}}" title="Move up">
+              <i class="fa-solid fa-chevron-up"></i>
+            </button>
+            {{/if}}
+            {{#if this.canMoveDown}}
+            <button type="button" class="up-next-icon-btn queue-move-down" data-queue-uid="{{this.uid}}" title="Move down">
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+            {{/if}}
+            <button type="button" class="up-next-icon-btn is-danger queue-remove-btn" data-queue-uid="{{this.uid}}" title="Remove">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </span>
+        </li>
+        {{/each}}
+      </ol>
+      {{else}}
+      <div class="up-next-empty">Drop tracks from Playlists here, or Shift+Click any pad.</div>
+      {{/if}}
+    </section>
+    {{/if}}
+  {{/if}}
 
   {{!-- ACTIVE TRACK DOCK & SEEK SCRUBBER --}}
   {{#if activeTrack}}

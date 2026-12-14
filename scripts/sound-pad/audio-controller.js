@@ -6,6 +6,8 @@
 
 import { MODULE_ID } from "../constants.js";
 
+export const SOUND_PAD_QUEUE_SETTING = "soundPadEnableQueue";
+
 /**
  * Converts a sound gain volume [0, 1] into a linear slider input value [0, 1]
  * matching Foundry VTT's exponential curve (order = 1.5).
@@ -58,6 +60,23 @@ class AudioController {
     /** @type {number|null} Timeout handle for track volume adjustment guard */
     this._volumeAdjustTimer = null;
 
+    /** @type {Array<object>} Lightweight Up Next playback queue */
+    this.queue = [];
+    /** @type {boolean} Auto-play next queued track when current track ends (default ON) */
+    this.queueAutoPlay = true;
+    /** @type {number} Bumped on queue mutations so Sound Pad UI syncs cleanly */
+    this._queueVersion = 0;
+    /** @type {boolean} Re-entrancy guard while advancing queue */
+    this._advancingQueue = false;
+    /** @type {number} Counter guarding manual stops from triggering queue advance */
+    this._manualStopCount = 0;
+    /** @type {{ playlistId: string, soundId: string }|null} Looping sound temporarily set to repeat:false */
+    this._suppressedRepeat = null;
+    /** @type {string|null} Currently active live PlaylistSound ID */
+    this._watchedPlayingSoundId = null;
+    /** @type {WeakSet<object>} Tracks live Sound instances already bound with an `end` listener */
+    this._boundEndSounds = new WeakSet();
+
     this._initHooks();
   }
 
@@ -70,14 +89,47 @@ class AudioController {
       if (!game.user?.isGM) return;
 
       // Synchronize Sound Pad states when Foundry playlists change (GM only)
-      Hooks.on("updatePlaylistSound", (_soundDoc, changes) => {
+      Hooks.on("updatePlaylistSound", (soundDoc, changes) => {
+        if ("playing" in changes) {
+          if (changes.playing === true) {
+            this._onTrackedSoundStarted(soundDoc);
+          } else if (changes.playing === false) {
+            const wasPaused = soundDoc.pausedTime != null || changes.pausedTime != null;
+            this._onTrackedSoundStopped(soundDoc.id, { wasPaused });
+          }
+        }
         if ("playing" in changes || "volume" in changes || "pausedTime" in changes) {
           this._pollCurrentPlaybackTime();
           this._syncTimeTracker();
         }
       });
 
-      Hooks.on("updatePlaylist", (_playlistDoc, changes) => {
+      Hooks.on("updatePlaylist", (playlistDoc, changes) => {
+        if (Array.isArray(changes.sounds)) {
+          let endedId = null;
+          let startedDoc = null;
+          for (const sc of changes.sounds) {
+            if (!sc?._id) continue;
+            const doc = playlistDoc.sounds?.get?.(sc._id);
+            if (sc.playing === false) {
+              const wasPaused = (doc?.pausedTime != null) || (sc.pausedTime != null);
+              if (!wasPaused) endedId = sc._id;
+            } else if (sc.playing === true && doc) {
+              startedDoc = doc;
+            }
+          }
+          if (endedId && this._shouldAdvanceForEndedSound(endedId)) {
+            this._onTrackedSoundStopped(endedId, { wasPaused: false });
+          } else if (startedDoc) {
+            this._onTrackedSoundStarted(startedDoc);
+          }
+        } else if (changes.playing === false && this._watchedPlayingSoundId) {
+          const watched = playlistDoc.sounds?.get?.(this._watchedPlayingSoundId);
+          if (watched && !watched.playing && watched.pausedTime == null) {
+            this._onTrackedSoundStopped(watched.id, { wasPaused: false });
+          }
+        }
+
         if ("playing" in changes || "sounds" in changes) {
           this._pollCurrentPlaybackTime();
           this._syncTimeTracker();
@@ -199,6 +251,8 @@ class AudioController {
     const playingSound = this.getCurrentlyPlayingPlaylistSound();
     if (playingSound) {
       const soundDoc = playingSound.soundDoc;
+      this._watchedPlayingSoundId = soundDoc.id;
+      this._bindSoundEndListener(soundDoc);
       const soundObj = soundDoc.sound;
       let cur = 0;
       let dur = 0;
@@ -272,7 +326,14 @@ class AudioController {
       return;
     }
 
-    // 3. Nothing active or paused — stop timer so idle CPU overhead is zero
+    // 3. Nothing active or paused — check if a watched track finished naturally before stopping timer
+    if (this._watchedPlayingSoundId && this._shouldAdvanceForEndedSound(this._watchedPlayingSoundId)) {
+      const endedId = this._watchedPlayingSoundId;
+      this._watchedPlayingSoundId = null;
+      this.playNextInQueue();
+      return;
+    }
+
     this._stopTimeTracker();
     if (this.activeTrack && !this.activeTrack.isSampling) {
       this.activeTrack = null;
@@ -387,10 +448,14 @@ class AudioController {
 
     // Direct file
     if (this.directSounds.has(slot.id)) {
-      const soundInst = this.directSounds.get(slot.id);
+      const entry = this.directSounds.get(slot.id);
+      const soundInst = entry?.instance ?? entry;
+      if (entry && typeof entry === "object" && "manualStop" in entry) {
+        entry.manualStop = true;
+      }
       try {
-        if (soundInst.stop) soundInst.stop();
-        else if (soundInst.pause) soundInst.pause();
+        if (soundInst?.stop) soundInst.stop();
+        else if (soundInst?.pause) soundInst.pause();
       } catch (err) {
         console.warn("PF2e Awesome GM Utilities | Error stopping direct sound:", err);
       }
@@ -402,16 +467,27 @@ class AudioController {
     // Whole playlist
     if (slot.type === "playlist" && slot.playlistId) {
       const playlist = game.playlists.get(slot.playlistId);
-      if (playlist) await playlist.stopAll();
+      if (playlist) {
+        this._manualStopCount++;
+        try { await playlist.stopAll(); } finally { this._manualStopCount--; }
+      }
       return;
     }
 
     // Playlist sound
     const found = this.resolvePlaylistSound(slot);
     if (found) {
-      await found.playlist.stopSound(found.sound);
-      if (found.sound.pausedTime != null) {
-        await found.sound.update({ pausedTime: null });
+      this._manualStopCount++;
+      try {
+        await found.playlist.stopSound(found.sound);
+        if (found.sound.pausedTime != null) {
+          await found.sound.update({ pausedTime: null });
+        }
+      } finally {
+        this._manualStopCount--;
+      }
+      if (this._suppressedRepeat?.soundId === found.sound.id) {
+        await this._restoreSuppressedRepeat();
       }
       if (this.activeTrack?.soundId === found.sound.id) {
         this.activeTrack = null;
@@ -503,18 +579,24 @@ class AudioController {
     }
 
     const playing = this.getCurrentlyPlayingPlaylistSound();
-    if (playing) {
-      await playing.playlist.stopSound(playing.soundDoc);
-      await playing.soundDoc.update({ pausedTime: null });
-    } else if (this.activeTrack?.soundId) {
-      const pl = game.playlists.get(this.activeTrack.playlistId);
-      const snd = pl?.sounds.get(this.activeTrack.soundId);
-      if (pl && snd) {
-        await pl.stopSound(snd);
-        await snd.update({ pausedTime: null });
+    this._manualStopCount++;
+    try {
+      if (playing) {
+        await playing.playlist.stopSound(playing.soundDoc);
+        await playing.soundDoc.update({ pausedTime: null });
+      } else if (this.activeTrack?.soundId) {
+        const pl = game.playlists.get(this.activeTrack.playlistId);
+        const snd = pl?.sounds.get(this.activeTrack.soundId);
+        if (pl && snd) {
+          await pl.stopSound(snd);
+          await snd.update({ pausedTime: null });
+        }
       }
+    } finally {
+      this._manualStopCount--;
     }
 
+    await this._restoreSuppressedRepeat();
     this.activeTrack = null;
     this._notifyListeners();
   }
@@ -588,11 +670,13 @@ class AudioController {
   async playDirectFile(slot, volume) {
     try {
       // Stop any prior direct instance for this slot before starting a new one
-      const prev = this.directSounds.get(slot.id);
-      if (prev) {
+      const prevEntry = this.directSounds.get(slot.id);
+      if (prevEntry) {
+        const prev = prevEntry.instance ?? prevEntry;
+        if (typeof prevEntry === "object" && "manualStop" in prevEntry) prevEntry.manualStop = true;
         try {
-          if (typeof prev.stop === "function") prev.stop();
-          else if (typeof prev.pause === "function") prev.pause();
+          if (typeof prev?.stop === "function") prev.stop();
+          else if (typeof prev?.pause === "function") prev.pause();
         } catch { /* ignore */ }
         this.directSounds.delete(slot.id);
       }
@@ -604,11 +688,15 @@ class AudioController {
           loop: slot.mode === "loop"
         });
         if (sound) {
-          this.directSounds.set(slot.id, sound);
+          const entry = { instance: sound, manualStop: false };
+          this.directSounds.set(slot.id, entry);
           const onEnd = () => {
-            if (this.directSounds.get(slot.id) === sound) {
+            if (this.directSounds.get(slot.id) === entry) {
               this.directSounds.delete(slot.id);
               this._notifyListeners();
+              if (!entry.manualStop && this.isQueueEnabled() && this.queueAutoPlay && this.queue.length > 0 && !this._advancingQueue) {
+                this.playNextInQueue();
+              }
             }
           };
           if (typeof sound.addEventListener === "function") {
@@ -622,11 +710,15 @@ class AudioController {
         audio.volume = volume;
         audio.loop = slot.mode === "loop";
         await audio.play();
-        this.directSounds.set(slot.id, audio);
+        const entry = { instance: audio, manualStop: false };
+        this.directSounds.set(slot.id, entry);
         audio.addEventListener("ended", () => {
-          if (this.directSounds.get(slot.id) === audio) {
+          if (this.directSounds.get(slot.id) === entry) {
             this.directSounds.delete(slot.id);
             this._notifyListeners();
+            if (!entry.manualStop && this.isQueueEnabled() && this.queueAutoPlay && this.queue.length > 0 && !this._advancingQueue) {
+              this.playNextInQueue();
+            }
           }
         }, { once: true });
       }
@@ -1028,18 +1120,272 @@ class AudioController {
    * @param {string} excludeSlotId
    */
   async stopOtherMusicTracks(excludeSlotId) {
-    for (const pl of game.playlists) {
-      for (const snd of pl.sounds) {
-        if (snd.playing) {
-          const slotId = this._findSlotIdForSound(snd.id, snd.path);
-          if (slotId !== excludeSlotId) {
-            await pl.stopSound(snd);
-            if (snd.pausedTime != null) {
-              await snd.update({ pausedTime: null });
+    this._manualStopCount++;
+    try {
+      for (const pl of game.playlists) {
+        for (const snd of pl.sounds) {
+          if (snd.playing) {
+            const slotId = this._findSlotIdForSound(snd.id, snd.path);
+            if (slotId !== excludeSlotId) {
+              await pl.stopSound(snd);
+              if (snd.pausedTime != null) {
+                await snd.update({ pausedTime: null });
+              }
             }
           }
         }
       }
+    } finally {
+      this._manualStopCount--;
+    }
+  }
+
+  /* ------------------------------------------------------------------------- */
+  /* Up Next Playback Queue (Lightweight, Zero Overhead When Disabled/Empty)   */
+  /* ------------------------------------------------------------------------- */
+
+  isQueueEnabled() {
+    try {
+      return Boolean(game.settings?.get(MODULE_ID, SOUND_PAD_QUEUE_SETTING));
+    } catch {
+      return true;
+    }
+  }
+
+  getQueueVersion() {
+    return this._queueVersion;
+  }
+
+  getQueue() {
+    return this.queue.slice();
+  }
+
+  getQueuePositionForSlot(slotId) {
+    if (!slotId || !this.queue.length) return 0;
+    const idx = this.queue.findIndex((q) => q.slotId && q.slotId === slotId);
+    return idx >= 0 ? idx + 1 : 0;
+  }
+
+  _setLiveSoundLoopFlag(soundDoc, loop) {
+    const soundObj = soundDoc?.sound;
+    if (!soundObj) return;
+    try {
+      if ("loop" in soundObj) soundObj.loop = loop;
+      if (soundObj.element && "loop" in soundObj.element) soundObj.element.loop = loop;
+      if (soundObj.node && "loop" in soundObj.node) soundObj.node.loop = loop;
+      if (soundObj.container && "loop" in soundObj.container) soundObj.container.loop = loop;
+    } catch { /* ignore */ }
+  }
+
+  _bindSoundEndListener(soundDoc) {
+    const soundObj = soundDoc?.sound;
+    if (!soundObj || this._boundEndSounds.has(soundObj)) return;
+    this._boundEndSounds.add(soundObj);
+
+    const onEnded = () => {
+      if (soundDoc.repeat && !this._suppressedRepeat) return;
+      if (this._shouldAdvanceForEndedSound(soundDoc.id)) {
+        this._onTrackedSoundStopped(soundDoc.id, { wasPaused: false });
+      }
+    };
+
+    try {
+      if (typeof soundObj.addEventListener === "function") {
+        soundObj.addEventListener("end", onEnded, { once: true });
+      } else if (typeof soundObj.on === "function") {
+        soundObj.on("end", onEnded);
+      }
+      if (soundObj.element && typeof soundObj.element.addEventListener === "function") {
+        soundObj.element.addEventListener("ended", onEnded, { once: true });
+      }
+    } catch { /* ignore */ }
+  }
+
+  _shouldAdvanceForEndedSound(soundId) {
+    if (!soundId || !this.isQueueEnabled() || !this.queueAutoPlay || this.queue.length === 0) return false;
+    if (this._manualStopCount > 0 || this._advancingQueue) return false;
+    return soundId === this._watchedPlayingSoundId
+      || soundId === this._suppressedRepeat?.soundId
+      || soundId === this.activeTrack?.soundId;
+  }
+
+  _onTrackedSoundStarted(soundDoc) {
+    if (!soundDoc) return;
+    this._watchedPlayingSoundId = soundDoc.id;
+    this._bindSoundEndListener(soundDoc);
+    setTimeout(() => { if (soundDoc.playing) this._bindSoundEndListener(soundDoc); }, 350);
+    if (this.isQueueEnabled() && this.queueAutoPlay && this.queue.length > 0 && !this._advancingQueue) {
+      this._armLoopHandoffForCurrentTrack();
+    }
+  }
+
+  _onTrackedSoundStopped(soundId, { wasPaused = false } = {}) {
+    if (wasPaused) return;
+    if (this._shouldAdvanceForEndedSound(soundId)) {
+      this._watchedPlayingSoundId = null;
+      this.playNextInQueue();
+    } else if (this._suppressedRepeat?.soundId === soundId && !this._advancingQueue) {
+      this._restoreSuppressedRepeat();
+    }
+    if (this._watchedPlayingSoundId === soundId) {
+      this._watchedPlayingSoundId = null;
+    }
+  }
+
+  async setQueueAutoPlay(enabled) {
+    this.queueAutoPlay = Boolean(enabled);
+    this._queueVersion++;
+    if (this.queueAutoPlay && this.queue.length > 0) {
+      await this._armLoopHandoffForCurrentTrack();
+    } else if (!this.queueAutoPlay) {
+      await this._restoreSuppressedRepeat();
+    }
+    this._notifyListeners();
+  }
+
+  async _armLoopHandoffForCurrentTrack() {
+    if (!this.isQueueEnabled() || !this.queueAutoPlay || this.queue.length === 0) return;
+    const playing = this.getCurrentlyPlayingPlaylistSound();
+    if (!playing) return;
+
+    this._watchedPlayingSoundId = playing.soundDoc.id;
+    this._bindSoundEndListener(playing.soundDoc);
+    if (!playing.soundDoc.repeat) return;
+    if (this._suppressedRepeat?.soundId === playing.soundDoc.id) return;
+
+    if (this._suppressedRepeat) {
+      await this._restoreSuppressedRepeat();
+    }
+
+    this._suppressedRepeat = {
+      playlistId: playing.playlist.id,
+      soundId: playing.soundDoc.id
+    };
+    this._setLiveSoundLoopFlag(playing.soundDoc, false);
+    try {
+      await playing.soundDoc.update({ repeat: false });
+    } catch (err) {
+      console.warn("PF2e Awesome GM Utilities | Failed disabling repeat for queued handoff:", err);
+    }
+  }
+
+  async _restoreSuppressedRepeat() {
+    const sup = this._suppressedRepeat;
+    this._suppressedRepeat = null;
+    if (!sup) return;
+    const pl = game.playlists?.get?.(sup.playlistId);
+    const snd = pl?.sounds?.get?.(sup.soundId);
+    if (!snd) return;
+    try {
+      if (snd.playing) this._setLiveSoundLoopFlag(snd, true);
+      if (!snd.repeat) await snd.update({ repeat: true });
+    } catch (err) {
+      console.warn("PF2e Awesome GM Utilities | Failed restoring repeat flag:", err);
+    }
+  }
+
+  async enqueue(item) {
+    if (!item || !this.isQueueEnabled()) return false;
+    const hasAudio = Boolean(
+      (item.type === "file" && item.src)
+      || (item.type === "playlist" && item.playlistId)
+      || item.soundId
+      || item.src
+    );
+    if (!hasAudio) return false;
+
+    const uid = foundry?.utils?.randomID ? foundry.utils.randomID(8) : `q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    this.queue.push({
+      uid,
+      slotId: item.slotId || item.id || "",
+      name: String(item.name || "Track").trim(),
+      type: item.type || "playlist-sound",
+      playlistId: item.playlistId || "",
+      soundId: item.soundId || "",
+      src: item.src || "",
+      volume: item.volume,
+      mode: item.mode || "loop",
+      icon: item.icon || "fa-solid fa-music"
+    });
+    this._queueVersion++;
+
+    await this._armLoopHandoffForCurrentTrack();
+    this._notifyListeners();
+    return true;
+  }
+
+  async removeFromQueue(uid) {
+    const idx = this.queue.findIndex((q) => q.uid === uid);
+    if (idx < 0) return;
+    this.queue.splice(idx, 1);
+    this._queueVersion++;
+    if (this.queue.length === 0) {
+      await this._restoreSuppressedRepeat();
+    }
+    this._notifyListeners();
+  }
+
+  moveQueueItem(uid, delta) {
+    const idx = this.queue.findIndex((q) => q.uid === uid);
+    if (idx < 0) return;
+    const target = idx + delta;
+    if (target < 0 || target >= this.queue.length) return;
+    const [entry] = this.queue.splice(idx, 1);
+    this.queue.splice(target, 0, entry);
+    this._queueVersion++;
+    this._notifyListeners();
+  }
+
+  async clearQueue() {
+    if (this.queue.length === 0 && !this._suppressedRepeat) return;
+    this.queue = [];
+    this._queueVersion++;
+    await this._restoreSuppressedRepeat();
+    this._notifyListeners();
+  }
+
+  async playNextInQueue() {
+    if (this._advancingQueue || !this.isQueueEnabled() || this.queue.length === 0) return;
+    this._advancingQueue = true;
+    try {
+      const next = this.queue.shift();
+      this._queueVersion++;
+      await this._restoreSuppressedRepeat();
+
+      if (next) {
+        if (next.mode === "loop" || next.mode === "toggle") {
+          const autoStop = game.settings.get(MODULE_ID, "autoStopOtherMusic");
+          if (autoStop) {
+            await this.stopOtherMusicTracks(next.slotId || "__queued__");
+          }
+        }
+        await this.playSlot({
+          id: next.slotId || next.uid,
+          name: next.name,
+          type: next.type,
+          playlistId: next.playlistId,
+          soundId: next.soundId,
+          src: next.src,
+          volume: next.volume,
+          mode: next.mode
+        });
+
+        if (this.queue.length > 0 && this.queueAutoPlay) {
+          await this._armLoopHandoffForCurrentTrack();
+        }
+      }
+    } finally {
+      this._advancingQueue = false;
+      this._notifyListeners();
+    }
+  }
+
+  async setQueueEnabled(enabled) {
+    if (!enabled) {
+      await this.clearQueue();
+    } else {
+      this._queueVersion++;
+      this._notifyListeners();
     }
   }
 
@@ -1047,30 +1393,39 @@ class AudioController {
    * Stop all playing audio instantly (Panic Button)
    */
   async stopAll() {
-    // 1. Stop preview
+    // 1. Stop preview & clear queue
     this.stopPreview();
+    await this.clearQueue();
 
     // 2. Stop direct sounds
-    for (const sound of this.directSounds.values()) {
+    for (const entry of this.directSounds.values()) {
+      const sound = entry?.instance ?? entry;
+      if (entry && typeof entry === "object" && "manualStop" in entry) entry.manualStop = true;
       try {
-        if (sound.stop) sound.stop();
-        else if (sound.pause) sound.pause();
+        if (sound?.stop) sound.stop();
+        else if (sound?.pause) sound.pause();
       } catch (err) {}
     }
     this.directSounds.clear();
 
     // 3. Stop all Foundry playlists and clear any paused tracks
-    for (const pl of game.playlists) {
-      if (pl.playing) {
-        await pl.stopAll();
-      }
-      for (const snd of pl.sounds) {
-        if (snd.pausedTime != null) {
-          await snd.update({ pausedTime: null });
+    this._manualStopCount++;
+    try {
+      for (const pl of game.playlists) {
+        if (pl.playing) {
+          await pl.stopAll();
+        }
+        for (const snd of pl.sounds) {
+          if (snd.pausedTime != null) {
+            await snd.update({ pausedTime: null });
+          }
         }
       }
+    } finally {
+      this._manualStopCount--;
     }
 
+    this._watchedPlayingSoundId = null;
     this.activeTrack = null;
     this._notifyListeners();
     ui.notifications.info("Sound Pad: All sounds stopped.");
