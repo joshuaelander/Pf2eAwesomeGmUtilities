@@ -1313,8 +1313,7 @@ class AudioController {
       soundId: item.soundId || "",
       src: item.src || "",
       volume: item.volume,
-      mode: item.mode || "loop",
-      icon: item.icon || "fa-solid fa-music"
+      mode: item.mode || "loop"
     });
     this._queueVersion++;
 

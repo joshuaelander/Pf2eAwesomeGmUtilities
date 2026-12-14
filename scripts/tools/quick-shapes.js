@@ -71,11 +71,11 @@ function ensureQuickShapesStylesheet() {
 /* ------------------------------------------------------------------------- */
 
 const SHAPE_DEFS = [
-  { id: "burst",     label: "Burst",     icon: "fa-regular fa-circle",        defaultSize: 20, presets: [5, 10, 15, 20, 30, 40, 60], hint: "Grid-corner burst" },
-  { id: "emanation", label: "Emanation", icon: "fa-solid fa-bullseye",        defaultSize: 10, presets: [5, 10, 15, 20, 30, 60],     hint: "Radiates from creature space" },
-  { id: "cone",      label: "Cone",      icon: "fa-solid fa-location-arrow",  defaultSize: 15, presets: [15, 30, 60],                hint: "Grid cone · Scroll to rotate" },
-  { id: "line",      label: "Line",      icon: "fa-solid fa-arrows-left-right", defaultSize: 30, presets: [30, 60, 100, 120],        hint: "Grid line · Scroll to rotate" },
-  { id: "square",    label: "Square",    icon: "fa-regular fa-square",        defaultSize: 15, presets: [5, 10, 15, 20, 30],         hint: "Grid-aligned square or rectangle" }
+  { id: "burst",     label: "Burst",     defaultSize: 20, presets: [5, 10, 15, 20, 30, 40, 60], hint: "Grid-corner burst" },
+  { id: "emanation", label: "Emanation", defaultSize: 10, presets: [5, 10, 15, 20, 30, 60],     hint: "Radiates from creature space" },
+  { id: "cone",      label: "Cone",      defaultSize: 15, presets: [15, 30, 60],                hint: "Grid cone · Scroll to rotate" },
+  { id: "line",      label: "Line",      defaultSize: 30, presets: [30, 60, 100, 120],          hint: "Grid line · Scroll to rotate" },
+  { id: "square",    label: "Square",    defaultSize: 15, presets: [5, 10, 15, 20, 30],         hint: "Grid-aligned square or rectangle" }
 ];
 
 const COLOR_PRESETS = [
@@ -90,14 +90,14 @@ const COLOR_PRESETS = [
 ];
 
 const EFFECT_PRESETS = [
-  { id: "none",     shortLabel: "Plain",    iconClass: "fa-solid fa-draw-polygon",       defaultColor: null,       summary: "Measured shape with no automation." },
-  { id: "darkness", shortLabel: "Darkness", iconClass: "fa-solid fa-moon",               defaultColor: "obsidian", recommendedShape: "burst", recommendedSize: 20, summary: "Region darkness (Rank 2 or Rank 4)." },
-  { id: "terrain",  shortLabel: "Terrain",  iconClass: "fa-solid fa-mountain",           defaultColor: "gold",     summary: "Difficult (×2) or Greater (×3) ground movement." },
-  { id: "damage",   shortLabel: "Damage",   iconClass: "fa-solid fa-fire",               defaultColor: "ember",    summary: "Auto-prompts save & damage card in chat." },
-  { id: "sickness", shortLabel: "Sickness", iconClass: "fa-solid fa-skull-crossbones",   defaultColor: "rose",     recommendedShape: "burst", recommendedSize: 20, summary: "Fortitude save / condition cloud." },
-  { id: "fog",      shortLabel: "Fog",      iconClass: "fa-solid fa-smog",               defaultColor: "slate",    recommendedShape: "burst", recommendedSize: 20, summary: "Auto-applies Concealed or Hidden inside." },
-  { id: "light",    shortLabel: "Light",    iconClass: "fa-solid fa-sun",                defaultColor: "gold",     recommendedShape: "burst", recommendedSize: 20, summary: "Paired Bright / 2× Dim Ambient Light." },
-  { id: "custom",   shortLabel: "Custom",   iconClass: "fa-solid fa-wand-magic-sparkles",defaultColor: "purple",   summary: "Named zone with optional condition or save." }
+  { id: "none",     shortLabel: "Plain",    defaultColor: null,       summary: "Measured shape with no automation." },
+  { id: "darkness", shortLabel: "Darkness", defaultColor: "obsidian", recommendedShape: "burst", recommendedSize: 20, summary: "Region darkness (Rank 2 or Rank 4)." },
+  { id: "terrain",  shortLabel: "Terrain",  defaultColor: "gold",     summary: "Difficult (×2) or Greater (×3) ground movement." },
+  { id: "damage",   shortLabel: "Damage",   defaultColor: "ember",    summary: "Auto-prompts save & damage card in chat." },
+  { id: "sickness", shortLabel: "Sickness", defaultColor: "rose",     recommendedShape: "burst", recommendedSize: 20, summary: "Fortitude save / condition cloud." },
+  { id: "fog",      shortLabel: "Fog",      defaultColor: "slate",    recommendedShape: "burst", recommendedSize: 20, summary: "Auto-applies Concealed or Hidden inside." },
+  { id: "light",    shortLabel: "Light",    defaultColor: "gold",     recommendedShape: "burst", recommendedSize: 20, summary: "Paired Bright / 2× Dim Ambient Light." },
+  { id: "custom",   shortLabel: "Custom",   defaultColor: "purple",   summary: "Named zone with optional condition or save." }
 ];
 
 const DAMAGE_TYPES = [
@@ -624,14 +624,9 @@ function buildEffectBadge(meta) {
   }
 }
 
-function getEffectIcon(effectId) {
-  return EFFECT_PRESETS.find(p => p.id === effectId)?.iconClass || "fa-solid fa-draw-polygon";
-}
-
 async function postQuickShapeChatCard(meta, { tokenDoc = null, triggerText = "" } = {}) {
   const title = escapeHtml(meta.name || "Tactical Area");
   const shapeInfo = escapeHtml(meta.shapeSummary || "");
-  const icon = getEffectIcon(meta.effect);
   const lines = [];
   const actor = tokenDoc?.actor || null;
 
@@ -1054,7 +1049,6 @@ export class QuickShapesApp extends HandlebarsApplicationMixin(ApplicationV2) {
       state: s,
       units,
       shapes,
-      activeShapeDef,
       sizePresets,
       colors,
       effects,
@@ -1095,7 +1089,6 @@ export class QuickShapesApp extends HandlebarsApplicationMixin(ApplicationV2) {
       sicknessConditions,
       hasScene: Boolean(canvas?.ready && canvas?.scene),
       hasSelectedToken: Boolean(selectedToken),
-      selectedTokenName: selectedToken?.name || "",
       supportsTokenPlacement,
       supportsTokenAttach: Boolean(
         supportsTokenPlacement
@@ -1126,7 +1119,6 @@ export class QuickShapesApp extends HandlebarsApplicationMixin(ApplicationV2) {
         lightId: qs.linkedLightId || null,
         name: region.name || qs.name || "Quick Shape",
         effect: qs.effect || "none",
-        icon: getEffectIcon(qs.effect || "none"),
         color: region.color?.toString?.() || qs.color || "#c93b4b",
         badge: buildEffectBadge(qs),
         isGmOnly,
@@ -1150,7 +1142,6 @@ export class QuickShapesApp extends HandlebarsApplicationMixin(ApplicationV2) {
         lightId: light.id,
         name: qs.name || "Light Source",
         effect: qs.effect || "light",
-        icon: getEffectIcon(qs.effect || "light"),
         color: qs.color || "#d8aa4b",
         badge: buildEffectBadge(qs),
         isGmOnly: false,

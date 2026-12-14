@@ -722,23 +722,6 @@
   font-size: 0.76rem !important;
 }
 
-.shop-info-banner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  border-radius: 6px;
-  background: rgba(var(--pf2e-gm-cyan-rgb), 0.1);
-  border: 1px solid rgba(var(--pf2e-gm-cyan-rgb), 0.32);
-  color: var(--pf2e-gm-cyan-soft);
-  font-size: 0.78rem;
-}
-
-.shop-info-banner i {
-  color: var(--pf2e-gm-cyan-bright);
-  flex: 0 0 auto;
-}
-
 /* ------------------------------------------------------------------------- */
 /* Item & Formula Rows                                                       */
 /* ------------------------------------------------------------------------- */
@@ -1019,11 +1002,6 @@
   border: 1px dashed var(--pf2e-gm-border-card);
   border-radius: 8px;
   color: var(--pf2e-gm-text-subtle);
-}
-
-.shop-empty-card i {
-  font-size: 1.8rem;
-  color: var(--pf2e-gm-yellow);
 }
 
 .shop-empty-card strong {

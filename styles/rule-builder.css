@@ -60,10 +60,6 @@
   color: var(--pf2e-gm-text-cream);
 }
 
-.rb-card-head i {
-  color: var(--pf2e-gm-yellow);
-}
-
 .rb-head-hint {
   margin-left: auto;
   font-size: 0.7rem;
@@ -150,10 +146,6 @@
   background: var(--pf2e-gm-crimson-btn-bg);
   border-color: rgba(var(--pf2e-gm-yellow-rgb), 0.72);
   color: var(--pf2e-gm-text-white);
-}
-
-.rb-type-btn.is-active i {
-  color: var(--pf2e-gm-yellow-bright);
 }
 
 .rb-item-grid {
@@ -272,11 +264,6 @@
   cursor: pointer;
 }
 
-.rb-recipe-btn i {
-  color: var(--pf2e-gm-yellow);
-  font-size: 0.74rem;
-}
-
 .rb-recipe-btn:hover {
   background: var(--pf2e-gm-bg-btn-hover);
   border-color: rgba(var(--pf2e-gm-yellow-rgb), 0.65);
@@ -319,16 +306,6 @@
   background: rgba(var(--pf2e-gm-cyan-rgb), 0.22);
   border-color: var(--pf2e-gm-cyan);
   color: var(--pf2e-gm-text-white);
-}
-
-.rb-kind-btn.is-active i {
-  color: var(--pf2e-gm-yellow-bright);
-}
-
-.rb-kind-desc {
-  margin: 0;
-  font-size: 0.73rem;
-  color: var(--pf2e-gm-text-muted);
 }
 
 .rb-ed-body {
@@ -407,11 +384,6 @@
   color: var(--pf2e-gm-text-muted);
 }
 
-.rb-hint-line i {
-  color: var(--pf2e-gm-yellow);
-  margin-right: 4px;
-}
-
 .rb-grant-drop {
   display: flex;
   align-items: center;
@@ -422,11 +394,6 @@
   background: var(--pf2e-gm-bg-sidebar);
   font-size: 0.75rem;
   color: var(--pf2e-gm-text-secondary);
-}
-
-.rb-grant-drop i {
-  font-size: 1.1rem;
-  color: var(--pf2e-gm-yellow);
 }
 
 .rb-grant-loaded {

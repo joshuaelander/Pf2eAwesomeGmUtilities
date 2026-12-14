@@ -71,12 +71,12 @@ function ensureRuleBuilderStylesheet() {
 /* ------------------------------------------------------------------------- */
 
 const ITEM_TYPES = [
-  { id: "equipment",  label: "Equipment",  icon: "fa-solid fa-ring" },
-  { id: "weapon",     label: "Weapon",     icon: "fa-solid fa-sword", fallbackIcon: "fa-solid fa-gavel" },
-  { id: "armor",      label: "Armor",      icon: "fa-solid fa-shield-halved" },
-  { id: "consumable", label: "Consumable", icon: "fa-solid fa-flask" },
-  { id: "effect",     label: "Effect",     icon: "fa-solid fa-sparkles", fallbackIcon: "fa-solid fa-wand-magic-sparkles" },
-  { id: "feat",       label: "Feat",       icon: "fa-solid fa-award" }
+  { id: "equipment",  label: "Equipment" },
+  { id: "weapon",     label: "Weapon" },
+  { id: "armor",      label: "Armor" },
+  { id: "consumable", label: "Consumable" },
+  { id: "effect",     label: "Effect" },
+  { id: "feat",       label: "Feat" }
 ];
 
 const RARITIES = [
@@ -118,18 +118,18 @@ const RELIC_ASPECTS = [
 ];
 
 const RULE_KIND_DEFS = [
-  { id: "FlatModifier", label: "Stat Bonus",    icon: "fa-solid fa-plus-minus",     desc: "Bonus or penalty to a stat or roll" },
-  { id: "DamageDice",   label: "Extra Dice",    icon: "fa-solid fa-dice-d6",        desc: "Extra damage dice on strikes" },
-  { id: "Resistance",   label: "Resistance",    icon: "fa-solid fa-shield",         desc: "Damage resistance" },
-  { id: "Weakness",     label: "Weakness",      icon: "fa-solid fa-heart-crack",    desc: "Damage weakness" },
-  { id: "Immunity",     label: "Immunity",      icon: "fa-solid fa-ban",            desc: "Damage, trait, or condition immunity" },
-  { id: "Sense",        label: "Sense",         icon: "fa-solid fa-eye",            desc: "Grant Darkvision, Scent, Tremorsense, etc." },
-  { id: "BaseSpeed",    label: "Speed Type",    icon: "fa-solid fa-feather",        desc: "Grant Fly, Swim, Climb, or Burrow speed" },
-  { id: "RollOption",   label: "Toggle Switch", icon: "fa-solid fa-toggle-on",      desc: "Sheet toggle for conditional rules" },
-  { id: "Note",         label: "Roll Note",     icon: "fa-solid fa-comment-dots",   desc: "Chat reminder on rolls" },
-  { id: "TokenLight",   label: "Token Light",   icon: "fa-solid fa-sun",            desc: "Emit light from token" },
-  { id: "GrantItem",    label: "Grant Item",    icon: "fa-solid fa-gift",           desc: "Grant another item by UUID" },
-  { id: "Language",     label: "Language",      icon: "fa-solid fa-language",       desc: "Grant a language" }
+  { id: "FlatModifier", label: "Stat Bonus",    desc: "Bonus or penalty to a stat or roll" },
+  { id: "DamageDice",   label: "Extra Dice",    desc: "Extra damage dice on strikes" },
+  { id: "Resistance",   label: "Resistance",    desc: "Damage resistance" },
+  { id: "Weakness",     label: "Weakness",      desc: "Damage weakness" },
+  { id: "Immunity",     label: "Immunity",      desc: "Damage, trait, or condition immunity" },
+  { id: "Sense",        label: "Sense",         desc: "Grant Darkvision, Scent, Tremorsense, etc." },
+  { id: "BaseSpeed",    label: "Speed Type",    desc: "Grant Fly, Swim, Climb, or Burrow speed" },
+  { id: "RollOption",   label: "Toggle Switch", desc: "Sheet toggle for conditional rules" },
+  { id: "Note",         label: "Roll Note",     desc: "Chat reminder on rolls" },
+  { id: "TokenLight",   label: "Token Light",   desc: "Emit light from token" },
+  { id: "GrantItem",    label: "Grant Item",    desc: "Grant another item by UUID" },
+  { id: "Language",     label: "Language",      desc: "Grant a language" }
 ];
 
 const MODIFIER_SELECTORS = [
@@ -275,15 +275,15 @@ const LIGHT_COLORS = [
 ];
 
 const QUICK_RECIPES = [
-  { id: "skill-bonus",     label: "+1 Skill Bonus",     icon: "fa-solid fa-arrow-up" },
-  { id: "speed-bonus",     label: "+5 ft Speed",        icon: "fa-solid fa-person-running" },
-  { id: "flaming-dice",    label: "+1d6 Fire Damage",   icon: "fa-solid fa-fire" },
-  { id: "scale-resist",    label: "Scaling Resistance", icon: "fa-solid fa-shield" },
-  { id: "darkvision",      label: "Darkvision",         icon: "fa-solid fa-eye" },
-  { id: "fly-speed",       label: "Fly Speed",          icon: "fa-solid fa-feather" },
-  { id: "crit-note",       label: "Crit Effect Note",   icon: "fa-solid fa-burst" },
-  { id: "glow-toggle",     label: "Toggleable Glow",    icon: "fa-solid fa-sun" },
-  { id: "relic-starter",   label: "Relic Gift Starter", icon: "fa-solid fa-gem" }
+  { id: "skill-bonus",     label: "+1 Skill Bonus" },
+  { id: "speed-bonus",     label: "+5 ft Speed" },
+  { id: "flaming-dice",    label: "+1d6 Fire Damage" },
+  { id: "scale-resist",    label: "Scaling Resistance" },
+  { id: "darkvision",      label: "Darkvision" },
+  { id: "fly-speed",       label: "Fly Speed" },
+  { id: "crit-note",       label: "Crit Effect Note" },
+  { id: "glow-toggle",     label: "Toggleable Glow" },
+  { id: "relic-starter",   label: "Relic Gift Starter" }
 ];
 
 /* ------------------------------------------------------------------------- */
@@ -594,7 +594,6 @@ export class RuleBuilderApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const itemTypes = ITEM_TYPES.map(t => ({
       ...t,
-      iconClass: t.fallbackIcon || t.icon,
       active: t.id === this._item.type
     }));
 
@@ -603,7 +602,6 @@ export class RuleBuilderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const relicAspects = RELIC_ASPECTS.map(a => ({ ...a, selected: a.id === this._item.relicAspect }));
 
     const ruleKinds = RULE_KIND_DEFS.map(k => ({ ...k, active: k.id === ed.kind }));
-    const activeKindDef = RULE_KIND_DEFS.find(k => k.id === ed.kind) || RULE_KIND_DEFS[0];
 
     // Combine item's own RollOption toggles + standard PF2e predicates for 1-click wiring
     const itemTogglePredicates = this._rules
@@ -654,7 +652,6 @@ export class RuleBuilderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       relicAspects,
       recipes: QUICK_RECIPES,
       ruleKinds,
-      activeKindDef,
       ed,
       isEditingRule: this._editingRuleIndex !== null,
       predicateOptions,

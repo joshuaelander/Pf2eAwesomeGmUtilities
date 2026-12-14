@@ -162,7 +162,6 @@
         "Friendly": "Friendly",
         "Helpful": "Helpful",
         "Default": "Default",
-        "Hint": "Shift attitude using Diplomacy (Make an Impression) or Intimidation (Coerce).",
         "MakeWorse": "Worsen attitude",
         "MakeBetter": "Improve attitude",
         "Worse": "Worse",
@@ -263,7 +262,6 @@
       "ResizeHint": "Drag to resize"
     },
     "CombatDock": {
-      "Title": "PF2e Combat Tracker",
       "Start": "Start",
       "StartCombat": "Begin Combat",
       "Next": "Next",
@@ -300,10 +298,7 @@
       "CancelDelayTooltip": "Cancel Delay"
     },
     "QuickShapes": {
-      "Title": "Quick Shapes",
-      "PlaceOnCanvas": "Place on Canvas",
-      "PlaceOnToken": "On Token",
-      "ClearAll": "Clear All"
+      "Title": "Quick Shapes"
     },
     "PlayersGuide": {
       "Title": "Player's Guide Generator"

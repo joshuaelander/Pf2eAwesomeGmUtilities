@@ -1107,11 +1107,6 @@
   border-bottom: 1px solid var(--pf2e-gm-border-subtle) !important;
 }
 
-.resource-config-form .config-section-title i {
-  color: var(--pf2e-gm-cyan) !important;
-  font-size: 12px !important;
-}
-
 .resource-config-form .import-tools-details {
   border-top: 1px solid var(--pf2e-gm-border-subtle) !important;
   padding-top: 6px !important;
@@ -1147,10 +1142,6 @@
 
 .resource-config-form .import-tools-summary:hover {
   color: var(--pf2e-gm-cyan-bright) !important;
-}
-
-.resource-config-form .import-tools-summary i {
-  color: var(--pf2e-gm-yellow) !important;
 }
 
 .resource-config-form .import-tools-body {
@@ -1337,12 +1328,6 @@
   font-size: 11px !important;
   line-height: 1.4 !important;
   color: var(--pf2e-gm-text-secondary) !important;
-}
-
-.resource-config-form .xp-info-box i {
-  color: var(--pf2e-gm-yellow-bright) !important;
-  font-size: 13px !important;
-  flex-shrink: 0 !important;
 }
 
 /* Guaranteed hiding utility that overrides .form-group / .form-row !important rules */
@@ -1596,12 +1581,6 @@
   line-height: 1.35;
 }
 
-.affliction-drop-hint i {
-  font-size: 14px;
-  color: var(--pf2e-gm-yellow);
-  flex-shrink: 0;
-}
-
 /* ==========================================================================
    Affliction Stages Grid & Dynamic Stage Rows (Compact & Elegant)
    ========================================================================== */
@@ -1754,10 +1733,6 @@
   margin-bottom: 6px !important;
 }
 
-.quick-paste-header i {
-  color: var(--pf2e-gm-cyan) !important;
-}
-
 .quick-paste-row {
   display: flex !important;
   gap: 8px !important;
@@ -1825,13 +1800,6 @@
   line-height: 1.4 !important;
 }
 
-.reputation-info-box i {
-  color: var(--pf2e-gm-cyan) !important;
-  font-size: 13px !important;
-  margin-top: 2px !important;
-  flex-shrink: 0 !important;
-}
-
 .reputation-info-box strong {
   color: var(--pf2e-gm-cyan-bright) !important;
 }
@@ -1867,10 +1835,6 @@
   gap: 6px !important;
   white-space: nowrap !important;
   transition: all 0.15s ease !important;
-}
-
-.btn-toggle-widget i {
-  color: var(--pf2e-gm-cyan);
 }
 
 .btn-toggle-widget:hover {

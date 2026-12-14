@@ -628,11 +628,6 @@
   color: var(--pf2e-gm-text-subtle);
 }
 
-.ploot-hero-empty > i {
-  font-size: 1.75rem;
-  color: var(--pf2e-gm-yellow);
-}
-
 .ploot-hero-empty strong {
   font-size: 1rem;
   color: var(--pf2e-gm-text-cream);
@@ -744,10 +739,6 @@
   border-color: var(--pf2e-gm-border-red-strong) !important;
 }
 
-.ploot-tab.is-active i {
-  color: var(--pf2e-gm-yellow-bright);
-}
-
 .ploot-tab-badge {
   display: inline-flex;
   align-items: center;
@@ -811,12 +802,6 @@
   border: 1px solid rgba(var(--pf2e-gm-yellow-rgb), 0.36);
 }
 
-.ploot-guardrail-note > i {
-  color: var(--pf2e-gm-yellow-bright);
-  font-size: 0.9rem;
-  flex: 0 0 auto;
-}
-
 /* Collapsible Source Accordions */
 .ploot-src-accordions {
   display: flex;
@@ -869,11 +854,6 @@
 
 .ploot-src-group[open] .ploot-src-caret {
   transform: rotate(0deg);
-}
-
-.ploot-src-icon {
-  color: var(--pf2e-gm-yellow);
-  font-size: 0.82rem;
 }
 
 .ploot-src-count {

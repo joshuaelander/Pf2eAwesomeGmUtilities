@@ -619,11 +619,6 @@
   color: var(--pf2e-gm-text-secondary);
 }
 
-.pf2e-lp-container .pf2e-lp-banner-hint {
-  font-size: 0.77em;
-  color: var(--pf2e-gm-text-muted);
-}
-
 .pf2e-lp-container .pf2e-lp-lv1-callout {
   display: flex;
   align-items: center;
@@ -1723,11 +1718,6 @@
   color: var(--pf2e-gm-text-muted);
   height: 100%;
   gap: 8px;
-}
-
-.pf2e-lp-container .pf2e-lp-empty-main i {
-  font-size: 2.2em;
-  color: rgba(var(--pf2e-gm-cream-rgb), 0.45);
 }
 
 /* ------------------------------------------------------------------------- */

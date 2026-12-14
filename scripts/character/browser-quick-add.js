@@ -203,13 +203,6 @@ function getOpenCharacterSheets() {
   return sheets;
 }
 
-function getOpenEditableCharacterSheetActor() {
-  const sheets = getOpenCharacterSheets();
-  if (!sheets.length) return null;
-  sheets.sort((a, b) => Number(b.app.position?.zIndex ?? 0) - Number(a.app.position?.zIndex ?? 0));
-  return sheets[0].actor;
-}
-
 function isActorCraftingTabActive(actor) {
   if (!actor) return false;
   for (const { app, actor: a } of getOpenCharacterSheets()) {

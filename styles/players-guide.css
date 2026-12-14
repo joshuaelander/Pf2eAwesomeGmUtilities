@@ -457,11 +457,6 @@
   color: var(--pf2e-gm-text-cream);
 }
 
-.pg-stats-strip i {
-  color: var(--pf2e-gm-yellow);
-  margin-right: 4px;
-}
-
 .pg-card {
   background: var(--pf2e-gm-bg-card);
   border: 1px solid var(--pf2e-gm-border-card);

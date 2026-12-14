@@ -188,8 +188,6 @@ export function setCompactSheetHeadersEnabled(enabled) {
 /* 2. RIGHT-CLICK "MOVE TO FOLDER..." + BULK MOVE                            */
 /* ------------------------------------------------------------------------- */
 
-const _moveFolderHookIds = [];
-
 function resolveContextElement(li) {
   if (!li) return null;
   if (li instanceof HTMLElement) return li;
@@ -235,8 +233,7 @@ function getFolderHierarchyList(docType) {
         id: f.id,
         name: f.name,
         depth,
-        fullPath,
-        indentLabel: depth > 0 ? `${"— ".repeat(depth)}${f.name}` : f.name
+        fullPath
       });
       walk(f.id, depth + 1, fullPath);
     }
@@ -510,7 +507,7 @@ function resolveHookArgs(arg1, arg2, arg3) {
 }
 
 function registerDirectoryContextHook(cfg) {
-  const id = Hooks.on(cfg.hook, (arg1, arg2, arg3) => {
+  Hooks.on(cfg.hook, (arg1, arg2, arg3) => {
     const { app, options } = resolveHookArgs(arg1, arg2, arg3);
     if (!Array.isArray(options)) return;
     if (isCompendiumDirectoryApp(app)) return;
@@ -536,11 +533,10 @@ function registerDirectoryContextHook(cfg) {
       }
     });
   });
-  _moveFolderHookIds.push([cfg.hook, id]);
 }
 
 function registerFolderContextHook() {
-  const id = Hooks.on("getFolderContextOptions", (arg1, arg2, arg3) => {
+  Hooks.on("getFolderContextOptions", (arg1, arg2, arg3) => {
     const { app, options } = resolveHookArgs(arg1, arg2, arg3);
     if (!Array.isArray(options)) return;
     if (isCompendiumDirectoryApp(app)) return;
@@ -570,7 +566,6 @@ function registerFolderContextHook() {
       }
     });
   });
-  _moveFolderHookIds.push(["getFolderContextOptions", id]);
 }
 
 /**

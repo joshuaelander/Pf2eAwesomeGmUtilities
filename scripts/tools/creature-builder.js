@@ -10,8 +10,6 @@
 import { MODULE_ID } from "../constants.js";
 import { escapeHtml } from "../utils.js";
 import {
-  CREATURE_TABLES,
-  HAZARD_TABLES,
   getCreatureRow,
   getHazardRow,
   getRecommendedProficiency,
@@ -1287,7 +1285,7 @@ export class CreatureBuilderApp extends HandlebarsApplicationMixin(ApplicationV2
     tag: "div",
     classes: ["pf2e-gm-utility", "pf2e-cb-window"],
     window: {
-      title: "Monster & Hazard Builder",
+      title: "PF2E_AWESOME_GM.CreatureBuilder.Title",
       resizable: true,
       minimizable: true
     },
