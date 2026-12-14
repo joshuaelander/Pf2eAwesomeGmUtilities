@@ -87,7 +87,8 @@ import {
   MEDIA_FINDER_ENABLE_SETTING,
   isMediaFinderEnabled,
   setMediaFinderEnabled,
-  stopMediaFinderLiveAudio
+  stopMediaFinderLiveAudio,
+  promptClearMediaFinderIndexOnDisable
 } from "./tools/media-finder.js";
 import {
   stickyNotesManager,
@@ -1005,7 +1006,10 @@ function registerSettings() {
     default: true,
     onChange: (enabled) => {
       setMediaFinderEnabled(Boolean(enabled));
-      if (!enabled && mediaFinderInstance?.rendered) mediaFinderInstance.close();
+      if (!enabled) {
+        if (mediaFinderInstance?.rendered) mediaFinderInstance.close();
+        if (game.user?.isGM) promptClearMediaFinderIndexOnDisable();
+      }
       if (game.user?.isGM) ui.controls?.render?.({ reset: true });
     }
   });

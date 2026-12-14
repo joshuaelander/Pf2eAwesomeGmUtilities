@@ -510,6 +510,62 @@ async function createCanvasTileFromDrop(canvasObj, dropData) {
   }
 }
 
+export async function clearMediaFinderIndex() {
+  await idbClearAllSources();
+  if (_activeFinderApp) {
+    _activeFinderApp._sourcesMap.clear();
+    _activeFinderApp._selectedModuleIds.clear();
+    _activeFinderApp._allImages = [];
+    _activeFinderApp._allAudio = [];
+    _activeFinderApp._estimatedBytes = 0;
+    _activeFinderApp._indexLoaded = false;
+    _activeFinderApp._sourceFilter = "all";
+  }
+}
+
+export async function promptClearMediaFinderIndexOnDisable() {
+  const records = await idbLoadAllSources();
+  if (!records.length) return;
+
+  let bytes = 0;
+  let totalFiles = 0;
+  for (const src of records) {
+    const entries = Array.isArray(src.entries) ? src.entries : [];
+    totalFiles += entries.length;
+    bytes += 180;
+    for (const e of entries) {
+      bytes += (e.p?.length || 0) + (e.n?.length || 0) + (e.s?.length || 0) + 48;
+    }
+  }
+
+  const sizeLabel = formatBytesEstimate(bytes);
+  const srcWord = records.length === 1 ? "source" : "sources";
+  const choice = await DialogV2.wait({
+    window: { title: "Clear Media Finder Cache?" },
+    classes: ["pf2e-gm-utility", "pf2e-mf-dialog"],
+    content: `<p>Media Finder has <strong>${records.length} ${srcWord}</strong> (${totalFiles} files, ~${escapeHtml(sizeLabel)}) cached in this browser.</p><p>Clear it now, or keep it for other worlds?</p>`,
+    buttons: [
+      {
+        action: "keep",
+        label: "Keep Cache",
+        default: true,
+        callback: () => "keep"
+      },
+      {
+        action: "clear",
+        label: "Clear Cache",
+        callback: () => "clear"
+      }
+    ],
+    rejectClose: false
+  });
+
+  if (choice === "clear") {
+    await clearMediaFinderIndex();
+    ui.notifications?.info("Media Finder browser cache cleared.");
+  }
+}
+
 export function setMediaFinderEnabled(enabled) {
   const on = Boolean(enabled);
 
@@ -532,7 +588,7 @@ export function setMediaFinderEnabled(enabled) {
   }
 
   if (!on) {
-    stopMediaFinderLiveAudio({ broadcast: false });
+    stopMediaFinderLiveAudio({ broadcast: Boolean(game.user?.isGM) });
     if (_activeFinderApp?.rendered) {
       _activeFinderApp.close();
     }
