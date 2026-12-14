@@ -850,19 +850,21 @@
 .up-next-autoplay {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   font-size: 0.72rem;
   font-weight: 600;
   color: var(--pf2e-gm-text-secondary);
   cursor: pointer;
   user-select: none;
-  margin-right: 2px;
+  margin-right: 4px;
 }
 
 .up-next-autoplay input[type="checkbox"] {
-  margin: 0;
-  width: 13px;
-  height: 13px;
+  --checkbox-size: 14px;
+  margin: 0 !important;
+  width: 14px !important;
+  height: 14px !important;
+  flex: 0 0 14px !important;
   accent-color: var(--pf2e-gm-cyan);
   cursor: pointer;
 }

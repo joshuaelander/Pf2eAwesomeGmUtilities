@@ -381,6 +381,12 @@
         "Name": "Enable Up Next Queue",
         "Hint": "Queue tracks to play next when the current track finishes (Shift+Click a pad, use the pad queue icon, or drop from Playlists)."
       },
+      "SoundPadPlayNextBehavior": {
+        "Name": "Play Next Button Behavior",
+        "Hint": "Choose whether clicking Play Next follows Sound Pad playback settings or stops the current track first.",
+        "Settings": "Follow Sound Pad Settings",
+        "StopCurrent": "Stop Current & Play Next"
+      },
       "SoundPadOpacity": {
         "Name": "Sound Pad Opacity",
         "Hint": "Window opacity percentage for Sound Pad."

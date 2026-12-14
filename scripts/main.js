@@ -46,7 +46,7 @@ import {
   DEFAULT_SESSION_SCENES,
   DEFAULT_RESOURCE_TRACKERS
 } from "./constants.js";
-import { audioController, SOUND_PAD_QUEUE_SETTING } from "./sound-pad/audio-controller.js";
+import { audioController, SOUND_PAD_QUEUE_SETTING, SOUND_PAD_PLAY_NEXT_MODE_SETTING } from "./sound-pad/audio-controller.js";
 import { SoundPadApp } from "./sound-pad/sound-pad-app.js";
 import { SceneSwitcherApp } from "./scenes/scene-switcher.js";
 import { ResourceTrackerApp } from "./resource-tracker/resource-tracker-app.js";
@@ -477,6 +477,25 @@ function registerSettings() {
     default: true,
     onChange: async (enabled) => {
       await audioController.setQueueEnabled(Boolean(enabled));
+      if (soundPadInstance?.rendered) {
+        soundPadInstance.render({ force: false });
+      }
+    }
+  });
+
+  // Sound Pad: Play Next Button Behavior
+  game.settings.register(MODULE_ID, SOUND_PAD_PLAY_NEXT_MODE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.SoundPadPlayNextBehavior.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.SoundPadPlayNextBehavior.Hint"),
+    scope: "world",
+    config: true,
+    type: String,
+    choices: {
+      settings: game.i18n.localize("PF2E_AWESOME_GM.Settings.SoundPadPlayNextBehavior.Settings"),
+      stopCurrent: game.i18n.localize("PF2E_AWESOME_GM.Settings.SoundPadPlayNextBehavior.StopCurrent")
+    },
+    default: "settings",
+    onChange: () => {
       if (soundPadInstance?.rendered) {
         soundPadInstance.render({ force: false });
       }
@@ -1271,7 +1290,7 @@ function injectSettingsSectionHeaders(html) {
         {
           id: "pf2e-gm-hdr-soundpad",
           title: "Sound Pad",
-          keys: ["enableSoundPad", "autoStopOtherMusic", "defaultFadeDuration", "soundPadDefaultVolume", "soundPadUseTrackVolume", SOUND_PAD_QUEUE_SETTING, "soundPadOpacity"]
+          keys: ["enableSoundPad", "autoStopOtherMusic", "defaultFadeDuration", "soundPadDefaultVolume", "soundPadUseTrackVolume", SOUND_PAD_QUEUE_SETTING, SOUND_PAD_PLAY_NEXT_MODE_SETTING, "soundPadOpacity"]
         },
         {
           id: "pf2e-gm-hdr-sceneswitcher",

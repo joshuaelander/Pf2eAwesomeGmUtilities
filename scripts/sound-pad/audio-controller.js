@@ -7,6 +7,7 @@
 import { MODULE_ID } from "../constants.js";
 
 export const SOUND_PAD_QUEUE_SETTING = "soundPadEnableQueue";
+export const SOUND_PAD_PLAY_NEXT_MODE_SETTING = "soundPadPlayNextBehavior";
 
 /**
  * Converts a sound gain volume [0, 1] into a linear slider input value [0, 1]
@@ -1152,6 +1153,14 @@ class AudioController {
     }
   }
 
+  getPlayNextBehavior() {
+    try {
+      return game.settings?.get(MODULE_ID, SOUND_PAD_PLAY_NEXT_MODE_SETTING) || "settings";
+    } catch {
+      return "settings";
+    }
+  }
+
   getQueueVersion() {
     return this._queueVersion;
   }
@@ -1344,7 +1353,7 @@ class AudioController {
     this._notifyListeners();
   }
 
-  async playNextInQueue() {
+  async playNextInQueue({ manual = false, stopCurrent = null } = {}) {
     if (this._advancingQueue || !this.isQueueEnabled() || this.queue.length === 0) return;
     this._advancingQueue = true;
     try {
@@ -1352,8 +1361,27 @@ class AudioController {
       this._queueVersion++;
       await this._restoreSuppressedRepeat();
 
+      const shouldStopCurrent = stopCurrent != null
+        ? Boolean(stopCurrent)
+        : (manual && this.getPlayNextBehavior() === "stopCurrent");
+
+      if (shouldStopCurrent) {
+        this._manualStopCount++;
+        try {
+          const playing = this.getCurrentlyPlayingPlaylistSound();
+          if (playing) {
+            await playing.playlist.stopSound(playing.soundDoc);
+            if (playing.soundDoc.pausedTime != null) {
+              await playing.soundDoc.update({ pausedTime: null });
+            }
+          }
+        } finally {
+          this._manualStopCount--;
+        }
+      }
+
       if (next) {
-        if (next.mode === "loop" || next.mode === "toggle") {
+        if (!shouldStopCurrent && (next.mode === "loop" || next.mode === "toggle")) {
           const autoStop = game.settings.get(MODULE_ID, "autoStopOtherMusic");
           if (autoStop) {
             await this.stopOtherMusicTracks(next.slotId || "__queued__");

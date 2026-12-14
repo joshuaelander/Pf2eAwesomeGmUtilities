@@ -181,6 +181,9 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
       isCompactMode: this.isCompactMode,
       queueEnabled,
       queueAutoPlay: audioController.queueAutoPlay,
+      playNextTooltip: audioController.getPlayNextBehavior() === "stopCurrent"
+        ? "Stop current track & play next"
+        : "Play next track now",
       queueItems,
       queueCount: queueItems.length,
       hasQueue,
@@ -362,7 +365,7 @@ export class SoundPadApp extends HandlebarsApplicationMixin(ApplicationV2) {
       await audioController.setQueueAutoPlay(Boolean(e.target.checked));
     });
     html.find("#queue-play-next-btn").on("click", async () => {
-      await audioController.playNextInQueue();
+      await audioController.playNextInQueue({ manual: true });
     });
     html.find("#queue-clear-btn").on("click", async () => {
       this.queuePanelState = "auto";
