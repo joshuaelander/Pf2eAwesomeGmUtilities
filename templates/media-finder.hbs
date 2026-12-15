@@ -59,12 +59,17 @@
       <button type="button" class="mf-pill {{#if imgFilterAll}}is-active{{/if}}" data-mf-img-sub="all">All</button>
       <button type="button" class="mf-pill {{#if imgFilterToken}}is-active{{/if}}" data-mf-img-sub="token">Tokens</button>
       <button type="button" class="mf-pill {{#if imgFilterPortrait}}is-active{{/if}}" data-mf-img-sub="portrait">Portraits</button>
+      <button type="button" class="mf-pill {{#if imgFilterArt}}is-active{{/if}}" data-mf-img-sub="art">Art</button>
       <button type="button" class="mf-pill {{#if imgFilterMap}}is-active{{/if}}" data-mf-img-sub="map">Maps</button>
+      <label class="mf-inline-check" title="Hide Map images from results">
+        <input type="checkbox" id="mf-hide-maps-cb" {{#if hideMaps}}checked{{/if}} />
+        <span>Hide Maps</span>
+      </label>
     </div>
 
     <div class="mf-target-strip">
-      <span class="mf-target-kind">{{#if hasTarget}}{{targetKindLabel}}{{else}}Target{{/if}}:</span>
-      <strong class="mf-target-name {{#unless hasTarget}}is-empty{{/unless}}">{{#if hasTarget}}{{targetName}}{{else}}Select a token or open an Actor sheet{{/if}}</strong>
+      <span class="mf-target-kind">Replacement Target:</span>
+      <strong class="mf-target-name {{#unless hasTarget}}is-empty{{/unless}}" title="{{#if hasTarget}}{{targetKindLabel}}{{else}}Select a token on the canvas or open an Actor sheet{{/if}}">{{#if hasTarget}}{{targetName}}{{else}}Select a token or open an Actor sheet{{/if}}</strong>
       <label class="mf-inline-check" title="Also update the token texture when dropping an image onto an Actor portrait">
         <input type="checkbox" id="mf-sync-token-cb" {{#if syncTokenOnDrop}}checked{{/if}} />
         <span>Sync Token</span>
@@ -98,9 +103,9 @@
           <div class="mf-img-source">{{this.sourceLabel}}</div>
         </div>
         <div class="mf-img-actions">
-          <button type="button" class="mf-act-btn" data-mf-apply="portrait" title="Apply as Actor Portrait">Portrait</button>
-          <button type="button" class="mf-act-btn" data-mf-apply="token" title="Apply as Token Image">Token</button>
-          <button type="button" class="mf-act-btn is-accent" data-mf-apply="both" title="Apply as Portrait & Token">Both</button>
+          <button type="button" class="mf-act-btn {{#unless ../hasTarget}}is-disabled{{/unless}}" data-mf-apply="portrait" {{#unless ../hasTarget}}aria-disabled="true"{{/unless}} title="{{../portraitApplyTitle}}">Portrait</button>
+          <button type="button" class="mf-act-btn {{#unless ../hasTarget}}is-disabled{{/unless}}" data-mf-apply="token" {{#unless ../hasTarget}}aria-disabled="true"{{/unless}} title="{{../tokenApplyTitle}}">Token</button>
+          <button type="button" class="mf-act-btn {{#unless ../hasTarget}}is-disabled{{/unless}}" data-mf-apply="both" {{#unless ../hasTarget}}aria-disabled="true"{{/unless}} title="{{../bothApplyTitle}}">Both</button>
         </div>
       </div>
       {{/each}}

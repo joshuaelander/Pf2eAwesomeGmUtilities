@@ -957,7 +957,8 @@ export class MediaFinderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._tab = "images"; // "images" | "audio" | "sources"
     this._query = "";
     this._sourceFilter = "all";
-    this._imageSubtype = "all"; // "all" | "token" | "portrait" | "map"
+    this._imageSubtype = "all"; // "all" | "token" | "portrait" | "art" | "map"
+    this._hideMaps = true;
     this._audioSubtype = "all"; // "all" | "music" | "ambience" | "sfx"
     this._syncTokenOnDrop = true;
     this._pageLimit = IMAGE_PAGE_SIZE;
@@ -1082,10 +1083,21 @@ export class MediaFinderApp extends HandlebarsApplicationMixin(ApplicationV2) {
   _bindUiHooks() {
     if (this._uiHooks.length > 0) return;
     const refreshTarget = () => this._syncTargetBarDom();
+    const refreshOnActorClose = (app) => {
+      if (app?.actor || app?.document?.documentName === "Actor") {
+        // Defer one tick so closed app is removed from ui.windows / foundry.applications.instances
+        setTimeout(() => this._syncTargetBarDom(), 0);
+      }
+    };
     this._uiHooks.push(
       ["controlToken", Hooks.on("controlToken", refreshTarget)],
       ["renderActorSheet", Hooks.on("renderActorSheet", refreshTarget)],
-      ["renderActorSheetPF2e", Hooks.on("renderActorSheetPF2e", refreshTarget)]
+      ["renderActorSheetPF2e", Hooks.on("renderActorSheetPF2e", refreshTarget)],
+      ["renderActorSheetV2", Hooks.on("renderActorSheetV2", refreshTarget)],
+      ["closeActorSheet", Hooks.on("closeActorSheet", refreshOnActorClose)],
+      ["closeActorSheetPF2e", Hooks.on("closeActorSheetPF2e", refreshOnActorClose)],
+      ["closeActorSheetV2", Hooks.on("closeActorSheetV2", refreshOnActorClose)],
+      ["closeApplicationV2", Hooks.on("closeApplicationV2", refreshOnActorClose)]
     );
   }
 
@@ -1329,6 +1341,7 @@ export class MediaFinderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     for (let i = 0; i < pool.length; i++) {
       const it = pool[i];
       if (srcFilter !== "all" && it.srcId !== srcFilter) continue;
+      if (kind === "i" && this._hideMaps && it.c === "map") continue;
       if (subtypeFilter !== "all" && it.c !== subtypeFilter) continue;
 
       if (tokens.length === 0) {
@@ -1562,7 +1575,9 @@ export class MediaFinderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       imgFilterAll: this._imageSubtype === "all",
       imgFilterToken: this._imageSubtype === "token",
       imgFilterPortrait: this._imageSubtype === "portrait",
+      imgFilterArt: this._imageSubtype === "art",
       imgFilterMap: this._imageSubtype === "map",
+      hideMaps: this._hideMaps,
       images,
       imageMatchTotal: imageQuery.total,
       imageRemaining: imageQuery.remaining,
@@ -1570,6 +1585,9 @@ export class MediaFinderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       hasTarget: Boolean(target),
       targetName: target?.name || "",
       targetKindLabel: target?.kind === "token" ? "Selected Token" : "Open Actor Sheet",
+      portraitApplyTitle: target ? `Replace ${target.name}'s Portrait` : "Select a token or open an Actor sheet to apply",
+      tokenApplyTitle: target ? `Replace ${target.name}'s Token` : "Select a token or open an Actor sheet to apply",
+      bothApplyTitle: target ? `Replace ${target.name}'s Portrait & Token` : "Select a token or open an Actor sheet to apply",
       syncTokenOnDrop: this._syncTokenOnDrop,
 
       // Audio view
@@ -1614,18 +1632,36 @@ export class MediaFinderApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /* ----------------------------------------------------------------------- */
 
   _syncTargetBarDom() {
-    const root = this.element?.querySelector?.(".mf-target-name");
-    if (!root) return;
+    const el = this.element;
+    if (!el) return;
+    const nameEl = el.querySelector(".mf-target-name");
     const target = resolveArtTarget();
-    const kindEl = this.element.querySelector(".mf-target-kind");
-    if (target) {
-      root.textContent = target.name;
-      root.classList.remove("is-empty");
-      if (kindEl) kindEl.textContent = target.kind === "token" ? "Selected Token" : "Open Actor Sheet";
-    } else {
-      root.textContent = "Select a token or open an Actor sheet";
-      root.classList.add("is-empty");
-      if (kindEl) kindEl.textContent = "Target";
+    if (nameEl) {
+      if (target) {
+        nameEl.textContent = target.name;
+        nameEl.classList.remove("is-empty");
+        nameEl.title = target.kind === "token" ? "Selected Token" : "Open Actor Sheet";
+      } else {
+        nameEl.textContent = "Select a token or open an Actor sheet";
+        nameEl.classList.add("is-empty");
+        nameEl.title = "Select a token on the canvas or open an Actor sheet";
+      }
+    }
+
+    const noTargetTip = "Select a token or open an Actor sheet to apply";
+    for (const btn of el.querySelectorAll("[data-mf-apply]")) {
+      const mode = btn.dataset.mfApply || "both";
+      if (target) {
+        btn.classList.remove("is-disabled");
+        btn.removeAttribute("aria-disabled");
+        if (mode === "portrait") btn.title = `Replace ${target.name}'s Portrait`;
+        else if (mode === "token") btn.title = `Replace ${target.name}'s Token`;
+        else btn.title = `Replace ${target.name}'s Portrait & Token`;
+      } else {
+        btn.classList.add("is-disabled");
+        btn.setAttribute("aria-disabled", "true");
+        btn.title = noTargetTip;
+      }
     }
   }
 
@@ -1735,11 +1771,21 @@ export class MediaFinderApp extends HandlebarsApplicationMixin(ApplicationV2) {
     // Subtype pills
     for (const pill of root.querySelectorAll("[data-mf-img-sub]")) {
       pill.addEventListener("click", () => {
-        this._imageSubtype = pill.dataset.mfImgSub || "all";
+        const nextSub = pill.dataset.mfImgSub || "all";
+        this._imageSubtype = nextSub;
+        if (nextSub === "map") this._hideMaps = false;
         this._pageLimit = IMAGE_PAGE_SIZE;
         this.render({ force: false });
       });
     }
+    root.querySelector("#mf-hide-maps-cb")?.addEventListener("change", (ev) => {
+      this._hideMaps = Boolean(ev.currentTarget.checked);
+      if (this._hideMaps && this._imageSubtype === "map") {
+        this._imageSubtype = "all";
+      }
+      this._pageLimit = IMAGE_PAGE_SIZE;
+      this.render({ force: false });
+    });
     for (const pill of root.querySelectorAll("[data-mf-aud-sub]")) {
       pill.addEventListener("click", () => {
         this._audioSubtype = pill.dataset.mfAudSub || "all";
@@ -1788,6 +1834,10 @@ export class MediaFinderApp extends HandlebarsApplicationMixin(ApplicationV2) {
       for (const applyBtn of card.querySelectorAll("[data-mf-apply]")) {
         applyBtn.addEventListener("click", async (ev) => {
           ev.stopPropagation();
+          if (applyBtn.classList.contains("is-disabled") || !resolveArtTarget()) {
+            this._syncTargetBarDom();
+            return;
+          }
           await applyImageToTarget(src, applyBtn.dataset.mfApply || "both");
         });
       }
