@@ -363,6 +363,12 @@
         "Name": "Enable Roll Prompter",
         "Hint": "Send multi-choice PF2e skill/save/Lore/flat check prompts to players, save challenges to Journals, and pull inline @Check links from AP journals."
       },
+      "RollPrompterDefaultPrompt": {
+        "Name": "Roll Prompter: Default Prompt Toggle",
+        "Hint": "Choose whether the Prompt title/text toggle starts set to Hide or Show.",
+        "Hide": "Hide",
+        "Show": "Show"
+      },
       "EnableStickyNotes": {
         "Name": "Enable GM Sticky Note",
         "Hint": "Floating GM Sticky Notes (Shift+N)."

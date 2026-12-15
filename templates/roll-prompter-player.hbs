@@ -18,6 +18,38 @@
 
   <div class="rp-player-options">
     {{#each options}}
+    {{#if this.isAnyLore}}
+      {{#if this.hasLoreChoices}}
+      <div class="rp-player-lore-row">
+        <div class="rp-player-lore-head">
+          <span class="rp-player-opt-label">Relevant Lore</span>
+          <span class="rp-player-opt-right">
+            {{#if this.secret}}
+            <span class="rp-player-opt-tag is-secret">Secret</span>
+            {{/if}}
+            {{#if this.showDcBadge}}
+            <span class="rp-player-opt-dc">DC {{this.dc}}</span>
+            {{/if}}
+          </span>
+        </div>
+        <div class="rp-player-lore-controls">
+          <select class="rp-select rp-player-lore-sel" aria-label="Choose a Lore skill">
+            {{#each this.loreChoices}}
+            <option value="{{this.slug}}">{{this.label}} ({{this.modText}})</option>
+            {{/each}}
+          </select>
+          <button type="button" class="rp-cta-btn rp-player-lore-btn" data-rp-opt-id="{{this.id}}" {{#if ../rolling}}disabled{{/if}}>
+            Roll
+          </button>
+        </div>
+      </div>
+      {{else}}
+      <div class="rp-player-lore-empty">
+        <span class="rp-player-opt-label">Any Relevant Lore</span>
+        <span class="rp-player-opt-tag is-untrained">No Lore skills</span>
+      </div>
+      {{/if}}
+    {{else}}
     <button type="button" class="rp-player-opt-btn" data-rp-opt-id="{{this.id}}" {{#if ../rolling}}disabled{{/if}}>
       <span class="rp-player-opt-left">
         <span class="rp-player-opt-label">{{this.label}}</span>
@@ -35,6 +67,7 @@
         <span class="rp-player-opt-mod">{{this.modText}}</span>
       </span>
     </button>
+    {{/if}}
     {{/each}}
   </div>
 

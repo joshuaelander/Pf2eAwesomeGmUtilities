@@ -19,6 +19,7 @@ import { escapeHtml, resolveHtmlRoot } from "../utils.js";
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
 export const ROLL_PROMPTER_ENABLE_SETTING = "enableRollPrompter";
+export const ROLL_PROMPTER_DEFAULT_PROMPT_SETTING = "rollPrompterDefaultPrompt";
 
 const GM_TEMPLATE = `modules/${MODULE_ID}/templates/roll-prompter.hbs`;
 const PLAYER_TEMPLATE = `modules/${MODULE_ID}/templates/roll-prompter-player.hbs`;
@@ -31,11 +32,12 @@ const LEVEL_DCS = [
 ];
 
 const SIMPLE_DCS = [
-  { label: "Untrained", dc: 10 },
-  { label: "Trained", dc: 15 },
-  { label: "Expert", dc: 20 },
-  { label: "Master", dc: 30 },
-  { label: "Legendary", dc: 40 }
+  { label: "Untrained Simple DC", dc: 10 },
+  { label: "Trained Simple DC", dc: 15 },
+  { label: "Expert Simple DC", dc: 20 },
+  { label: "DC 25", dc: 25 },
+  { label: "Master Simple DC", dc: 30 },
+  { label: "Legendary Simple DC", dc: 40 }
 ];
 
 const PF2E_SKILLS = [
@@ -85,6 +87,14 @@ export function isRollPrompterEnabled() {
     return Boolean(game.settings?.get(MODULE_ID, ROLL_PROMPTER_ENABLE_SETTING));
   } catch {
     return true;
+  }
+}
+
+function getDefaultIncludePrompt() {
+  try {
+    return game.settings?.get(MODULE_ID, ROLL_PROMPTER_DEFAULT_PROMPT_SETTING) === "show";
+  } catch {
+    return false;
   }
 }
 
@@ -208,6 +218,10 @@ function normalizeOptionForPayload(opt) {
     kind = "flat";
     slug = "flat";
     label = "Flat Check";
+  } else if (rawType === "any-lore" || opt?.kind === "any-lore") {
+    kind = "any-lore";
+    slug = "any-lore";
+    label = "Any Relevant Lore";
   } else if (rawType === "perception") {
     kind = "perception";
     slug = "perception";
@@ -279,6 +293,20 @@ function resolveActorOptionPreview(actor, opt) {
     return { modText: formatSignedMod(intMod), trained: false, note: "Untrained" };
   }
   return { modText: "", trained: true, note: "" };
+}
+
+function getActorLoreList(actor) {
+  if (!actor?.skills) return [];
+  const out = [];
+  for (const [key, stat] of Object.entries(actor.skills)) {
+    if (!stat?.lore) continue;
+    const slug = String(stat.slug || key || "").trim();
+    const label = String(stat.label || titleCaseSlug(slug)).trim();
+    const mod = Number(stat.mod ?? 0);
+    out.push({ slug, label, mod, modText: formatSignedMod(mod) });
+  }
+  out.sort((a, b) => (b.mod - a.mod) || a.label.localeCompare(b.label));
+  return out;
 }
 
 function findMatchingLoreStatistic(actor, opt) {
@@ -490,10 +518,15 @@ class PlayerRollPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const actor = this._actors.find((a) => a.id === this._selectedActorId) || this._actors[0] || null;
     if (actor) this._selectedActorId = actor.id;
 
+    const actorLores = getActorLoreList(actor);
     const options = (this._prompt.options || []).map((opt) => {
-      const preview = resolveActorOptionPreview(actor, opt);
+      const isAnyLore = opt.kind === "any-lore";
+      const preview = isAnyLore ? { modText: "", trained: true, note: "" } : resolveActorOptionPreview(actor, opt);
       return {
         ...opt,
+        isAnyLore,
+        loreChoices: isAnyLore ? actorLores : [],
+        hasLoreChoices: isAnyLore && actorLores.length > 0,
         modText: preview.modText,
         untrainedNote: preview.note,
         showDcBadge: Boolean(this._prompt.showDc && opt.dc != null)
@@ -538,9 +571,23 @@ class PlayerRollPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
         const actor = this._actors.find((a) => a.id === this._selectedActorId) || this._actors[0];
         if (!opt || !actor) return;
 
+        let rollOpt = opt;
+        if (opt.kind === "any-lore") {
+          const loreRow = btn.closest(".rp-player-lore-row");
+          const chosenSlug = loreRow?.querySelector(".rp-player-lore-sel")?.value || "";
+          const chosenLore = getActorLoreList(actor).find((l) => l.slug === chosenSlug);
+          if (!chosenLore) return;
+          rollOpt = {
+            ...opt,
+            kind: "lore",
+            slug: chosenLore.slug,
+            label: chosenLore.label
+          };
+        }
+
         this._rolling = true;
         try {
-          const outcome = await executePf2eOptionRoll(actor, opt, {
+          const outcome = await executePf2eOptionRoll(actor, rollOpt, {
             showDc: Boolean(this._prompt.showDc),
             event: ev
           });
@@ -555,10 +602,10 @@ class PlayerRollPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
             actorId: actor.id,
             actorName: actor.name,
             userId: game.user.id,
-            optionId: opt.id,
-            optionLabel: opt.label,
-            dc: opt.dc,
-            secret: opt.secret,
+            optionId: rollOpt.id,
+            optionLabel: rollOpt.label,
+            dc: rollOpt.dc,
+            secret: rollOpt.secret,
             total: outcome.total,
             degree: outcome.degree
           });
@@ -591,7 +638,7 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
     super(options);
 
     const { dc: partyDc } = getPartyLevelAndDc();
-    this._includePrompt = true;
+    this._includePrompt = getDefaultIncludePrompt();
     this._title = "";
     this._description = "";
     this._options = [
@@ -697,7 +744,7 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this._options = incoming.map((o) => {
         const norm = normalizeOptionForPayload(o);
         return this._createDraftOption(
-          norm.kind === "lore" ? "lore" : norm.slug,
+          norm.kind === "lore" ? "lore" : (norm.kind === "any-lore" ? "any-lore" : norm.slug),
           norm.dc,
           norm.secret,
           norm.kind === "lore" ? norm.label : ""
@@ -819,11 +866,24 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (this.rendered) await this.render({ force: false });
   }
 
-  async rollForTargetActor(actorId, optionId, event = null) {
+  async rollForTargetActor(actorId, optionChoice, event = null) {
     if (!this._activeSession) return;
     const actor = game.actors?.get(actorId);
-    const opt = this._activeSession.options.find((o) => o.id === optionId) || this._activeSession.options[0];
-    if (!actor || !opt) return;
+    if (!actor) return;
+
+    const rawChoice = String(optionChoice || "");
+    const [optId, loreSlug] = rawChoice.split("::");
+    const baseOpt = this._activeSession.options.find((o) => o.id === optId) || this._activeSession.options[0];
+    if (!baseOpt) return;
+
+    let opt = baseOpt;
+    if (baseOpt.kind === "any-lore") {
+      const lores = getActorLoreList(actor);
+      const picked = (loreSlug && lores.find((l) => l.slug === loreSlug)) || lores[0] || null;
+      opt = picked
+        ? { ...baseOpt, kind: "lore", slug: picked.slug, label: picked.label }
+        : { ...baseOpt, kind: "lore", slug: "lore", label: "Lore" };
+    }
 
     const outcome = await executePf2eOptionRoll(actor, opt, {
       showDc: this._activeSession.showDc,
@@ -1045,6 +1105,7 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const options = this._options.map((o) => ({
       ...o,
+      isAnyLore: o.type === "any-lore",
       isLore: o.type === "lore",
       isSelected: o.id === this._selectedOptionId,
       skills: PF2E_SKILLS.map((s) => ({ ...s, selected: o.type === s.slug })),
@@ -1059,6 +1120,23 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const rows = s.targets.map((t) => {
         const res = s.results.get(t.actorId) || null;
         const deg = res?.degree != null ? DEGREE_META[res.degree] : null;
+        const actor = game.actors?.get(t.actorId);
+        const gmRollOptions = [];
+        for (const opt of s.options) {
+          const dcStr = opt.dc != null ? ` (DC ${opt.dc})` : "";
+          if (opt.kind === "any-lore") {
+            const lores = getActorLoreList(actor);
+            if (lores.length > 0) {
+              for (const l of lores) {
+                gmRollOptions.push({ value: `${opt.id}::${l.slug}`, label: `${l.label} (${l.modText})${dcStr}` });
+              }
+            } else if (s.options.length === 1) {
+              gmRollOptions.push({ value: opt.id, label: `Untrained Lore${dcStr}` });
+            }
+          } else {
+            gmRollOptions.push({ value: opt.id, label: `${opt.label}${dcStr}` });
+          }
+        }
         return {
           actorId: t.actorId,
           actorName: t.actorName,
@@ -1069,14 +1147,14 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
           hasDc: res?.dc != null,
           secret: Boolean(res?.secret),
           degreeLabel: deg?.label || "",
-          degreeCls: deg?.cls || ""
+          degreeCls: deg?.cls || "",
+          gmRollOptions
         };
       });
       activeSessionView = {
         title: s.title,
         rolledCount: s.results.size,
         totalCount: s.targets.length,
-        options: s.options,
         rows
       };
     }
@@ -1148,6 +1226,9 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
       row.addEventListener("focusin", () => {
         this._selectedOptionId = optId;
+        for (const r of root.querySelectorAll(".rp-opt-row")) {
+          r.classList.toggle("is-selected", r.dataset.rpRowId === optId);
+        }
       });
 
       row.querySelector(".rp-opt-type")?.addEventListener("change", (ev) => {
@@ -1164,6 +1245,24 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
         const raw = ev.currentTarget.value.trim();
         opt.dc = raw === "" ? "" : Number(raw);
       });
+
+      for (const stepBtn of row.querySelectorAll("[data-rp-dc-step]")) {
+        stepBtn.addEventListener("click", () => {
+          const delta = Number(stepBtn.dataset.rpDcStep) || 0;
+          if (!delta) return;
+          const isBlank = opt.dc === "" || opt.dc == null || !Number.isFinite(Number(opt.dc));
+          const next = isBlank
+            ? getPartyLevelAndDc().dc
+            : Math.max(0, Math.min(99, Number(opt.dc) + delta));
+          opt.dc = next;
+          this._selectedOptionId = optId;
+          const dcInput = row.querySelector(".rp-opt-dc");
+          if (dcInput) dcInput.value = String(next);
+          for (const r of root.querySelectorAll(".rp-opt-row")) {
+            r.classList.toggle("is-selected", r.dataset.rpRowId === optId);
+          }
+        });
+      }
 
       row.querySelector(".rp-opt-secret")?.addEventListener("change", (ev) => {
         opt.secret = Boolean(ev.currentTarget.checked);
@@ -1200,6 +1299,7 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
         this._activeSession = null;
       }
       const { dc } = getPartyLevelAndDc();
+      this._includePrompt = getDefaultIncludePrompt();
       this._title = "";
       this._description = "";
       this._options = [this._createDraftOption("nature", dc, false)];
@@ -1407,7 +1507,7 @@ function enhanceJournalPageForRollPrompter(app, html) {
 
       const gmApp = getOrCreateGmApp();
       await gmApp.loadPromptData({
-        includePrompt: false,
+        includePrompt: getDefaultIncludePrompt(),
         title: "",
         description: "",
         options: parsedOpts,
@@ -1436,6 +1536,16 @@ function getOrCreateGmApp() {
 
 export function getRollPrompter() {
   return getOrCreateGmApp();
+}
+
+export function syncRollPrompterDefaultPrompt() {
+  if (!_activeGmApp) return;
+  if (!_activeGmApp._title && !_activeGmApp._description) {
+    _activeGmApp._includePrompt = getDefaultIncludePrompt();
+    if (_activeGmApp.rendered) {
+      _activeGmApp.render({ force: false });
+    }
+  }
 }
 
 function handleIncomingPlayerPrompt(msg) {

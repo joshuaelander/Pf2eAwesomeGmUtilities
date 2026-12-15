@@ -94,9 +94,11 @@ import {
 } from "./tools/media-finder.js";
 import {
   ROLL_PROMPTER_ENABLE_SETTING,
+  ROLL_PROMPTER_DEFAULT_PROMPT_SETTING,
   isRollPrompterEnabled,
   setRollPrompterEnabled,
-  getRollPrompter
+  getRollPrompter,
+  syncRollPrompterDefaultPrompt
 } from "./tools/roll-prompter.js";
 import {
   stickyNotesManager,
@@ -414,6 +416,36 @@ function registerSettings() {
     config: false,
     type: Array,
     default: []
+  });
+
+  // ---- Roll Prompter ----
+  game.settings.register(MODULE_ID, ROLL_PROMPTER_ENABLE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableRollPrompter.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableRollPrompter.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      setRollPrompterEnabled(Boolean(enabled));
+      if (game.user?.isGM) ui.controls?.render?.({ reset: true });
+    }
+  });
+
+  game.settings.register(MODULE_ID, ROLL_PROMPTER_DEFAULT_PROMPT_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.RollPrompterDefaultPrompt.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.RollPrompterDefaultPrompt.Hint"),
+    scope: "client",
+    config: isGM,
+    type: String,
+    choices: {
+      hide: game.i18n.localize("PF2E_AWESOME_GM.Settings.RollPrompterDefaultPrompt.Hide"),
+      show: game.i18n.localize("PF2E_AWESOME_GM.Settings.RollPrompterDefaultPrompt.Show")
+    },
+    default: "hide",
+    onChange: () => {
+      syncRollPrompterDefaultPrompt();
+    }
   });
 
   // ---- Sound Pad ----
@@ -1004,20 +1036,6 @@ function registerSettings() {
     }
   });
 
-  // ---- Roll Prompter ----
-  game.settings.register(MODULE_ID, ROLL_PROMPTER_ENABLE_SETTING, {
-    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableRollPrompter.Name"),
-    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableRollPrompter.Hint"),
-    scope: "world",
-    config: true,
-    type: Boolean,
-    default: true,
-    onChange: (enabled) => {
-      setRollPrompterEnabled(Boolean(enabled));
-      if (game.user?.isGM) ui.controls?.render?.({ reset: true });
-    }
-  });
-
   // ---- Media Finder ----
   game.settings.register(MODULE_ID, MEDIA_FINDER_ENABLE_SETTING, {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableMediaFinder.Name"),
@@ -1348,17 +1366,12 @@ function injectSettingsSectionHeaders(html) {
         {
           id: "pf2e-gm-hdr-rollprompter",
           title: "Roll Prompter",
-          keys: [ROLL_PROMPTER_ENABLE_SETTING]
+          keys: [ROLL_PROMPTER_ENABLE_SETTING, ROLL_PROMPTER_DEFAULT_PROMPT_SETTING]
         },
         {
           id: "pf2e-gm-hdr-soundpad",
           title: "Sound Pad",
           keys: ["enableSoundPad", "autoStopOtherMusic", "defaultFadeDuration", "soundPadDefaultVolume", "soundPadUseTrackVolume", SOUND_PAD_QUEUE_SETTING, SOUND_PAD_PLAY_NEXT_MODE_SETTING, "soundPadOpacity"]
-        },
-        {
-          id: "pf2e-gm-hdr-mediafinder",
-          title: "Media Finder",
-          keys: [MEDIA_FINDER_ENABLE_SETTING]
         },
         {
           id: "pf2e-gm-hdr-sceneswitcher",
@@ -1440,6 +1453,11 @@ function injectSettingsSectionHeaders(html) {
           id: "pf2e-gm-hdr-journaleditor",
           title: "AP Journal Editor",
           keys: ["enableJournalEditor"]
+        },
+        {
+          id: "pf2e-gm-hdr-mediafinder",
+          title: "Media Finder",
+          keys: [MEDIA_FINDER_ENABLE_SETTING]
         },
         {
           id: "pf2e-gm-hdr-filebrowser",
@@ -2060,7 +2078,6 @@ function registerSceneControls(controls) {
         ...(gmScreenEnabled ? [T.gmScreen] : []),
         ...(rollPrompterEnabled ? [T.rollPrompter] : []),
         ...(soundPadEnabled ? [T.soundPad] : []),
-        ...(mediaFinderEnabled ? [T.mediaFinder] : []),
         ...(sceneSwitcherEnabled ? [T.sceneSwitcher] : []),
         ...(placePartyEnabled ? [T.placeParty] : []),
         ...(quickShapesEnabled ? [T.quickShapes] : []),
@@ -2094,6 +2111,7 @@ function registerSceneControls(controls) {
       ...(playersGuideEnabled ? [T.playersGuide] : []),
       ...(sceneLinksEnabled ? [T.placeSceneLink] : []),
       ...(journalEditorEnabled ? [T.journalStyler] : []),
+      ...(mediaFinderEnabled ? [T.mediaFinder] : []),
       ...(fileBrowserEnabled ? [T.fileBrowser] : []),
       ...(characterCheckerEnabled ? [T.characterChecker] : []),
       ...(plannerEnabled ? [T.levelPlanner] : []),
@@ -2399,7 +2417,7 @@ Hooks.once("ready", async () => {
     document.body.classList.toggle("is-player", !game.user?.isGM);
   }
   // Ensure GM-only client settings are strictly hidden from non-GM players in Configure Settings
-  for (const key of ["soundPadOpacity", "sceneSwitcherOpacity", "resourceTrackerOpacity", "sceneLinkSingleClick", QOL_HIGHLIGHT_LANGUAGES_SETTING]) {
+  for (const key of ["soundPadOpacity", "sceneSwitcherOpacity", "resourceTrackerOpacity", "sceneLinkSingleClick", QOL_HIGHLIGHT_LANGUAGES_SETTING, ROLL_PROMPTER_DEFAULT_PROMPT_SETTING]) {
     const reg = game.settings?.settings?.get?.(`${MODULE_ID}.${key}`);
     if (reg) reg.config = Boolean(game.user?.isGM);
   }

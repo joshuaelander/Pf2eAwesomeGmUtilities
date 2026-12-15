@@ -6,10 +6,10 @@
       <div class="rp-card-head">
         <div class="rp-head-left">
           <span>Prompt</span>
-          <label class="rp-switch" title="Include title and prompt text on the players' popup">
+          <label class="rp-switch" title="Show or hide title and prompt text on the players' popup">
             <input type="checkbox" id="rp-include-prompt" {{#if includePrompt}}checked{{/if}} />
             <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
-            <span class="rp-switch-label">{{#if includePrompt}}Shown{{else}}Off{{/if}}</span>
+            <span class="rp-switch-label">{{#if includePrompt}}Show{{else}}Hide{{/if}}</span>
           </label>
         </div>
         {{#if includePrompt}}
@@ -29,7 +29,7 @@
         <div class="rp-dc-chips" title="Set DC on the focused option row">
           <button type="button" class="rp-chip is-party" data-rp-quick-dc="{{partyDc}}" title="Party Level {{partyLevel}} standard DC">Lv {{partyLevel}} ({{partyDc}})</button>
           {{#each simpleDcs}}
-          <button type="button" class="rp-chip" data-rp-quick-dc="{{this.dc}}" title="{{this.label}} Simple DC">{{this.dc}}</button>
+          <button type="button" class="rp-chip" data-rp-quick-dc="{{this.dc}}" title="{{this.label}}">{{this.dc}}</button>
           {{/each}}
         </div>
       </div>
@@ -44,7 +44,8 @@
               {{/each}}
             </optgroup>
             <optgroup label="Lore">
-              <option value="lore" {{#if this.isLore}}selected{{/if}}>Custom Lore...</option>
+              <option value="any-lore" {{#if this.isAnyLore}}selected{{/if}}>Any Relevant Lore</option>
+              <option value="lore" {{#if this.isLore}}selected{{/if}}>Specific Lore...</option>
             </optgroup>
             <optgroup label="Other Checks">
               <option value="perception" {{#if this.isPerception}}selected{{/if}}>Perception</option>
@@ -59,10 +60,14 @@
           <input type="text" class="rp-input rp-opt-lore" value="{{this.loreName}}" placeholder="e.g. Farming Lore" />
           {{/if}}
 
-          <label class="rp-dc-wrap" title="Difficulty Class (leave blank for open roll)">
-            <span>DC</span>
-            <input type="number" class="rp-input rp-opt-dc" min="0" max="99" value="{{this.dc}}" placeholder="—" />
-          </label>
+          <div class="rp-dc-wrap">
+            <span title="Difficulty Class (leave blank for open roll)">DC</span>
+            <input type="number" class="rp-input rp-opt-dc" min="0" max="99" value="{{this.dc}}" placeholder="—" title="Difficulty Class (leave blank for open roll)" />
+            <div class="rp-dc-step">
+              <button type="button" class="rp-dc-step-btn" data-rp-dc-step="1" title="Increase DC" aria-label="Increase DC">+</button>
+              <button type="button" class="rp-dc-step-btn" data-rp-dc-step="-1" title="Decrease DC" aria-label="Decrease DC">−</button>
+            </div>
+          </div>
 
           <label class="rp-check-inline" title="Blind GM roll (Secret trait)">
             <input type="checkbox" class="rp-opt-secret" {{#if this.secret}}checked{{/if}} />
@@ -155,8 +160,8 @@
           <span class="rp-track-waiting">Waiting…</span>
           <div class="rp-gm-roll-wrap">
             <select class="rp-select rp-gm-roll-opt" aria-label="Skill to roll for {{this.actorName}}">
-              {{#each ../activeSession.options}}
-              <option value="{{this.id}}">{{this.label}}{{#if this.dc}} (DC {{this.dc}}){{/if}}</option>
+              {{#each this.gmRollOptions}}
+              <option value="{{this.value}}">{{this.label}}</option>
               {{/each}}
             </select>
             <button type="button" class="rp-mini-btn" data-rp-gm-roll="{{this.actorId}}" title="Roll on behalf of {{this.actorName}}">

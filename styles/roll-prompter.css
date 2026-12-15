@@ -225,28 +225,71 @@
 }
 
 .rp-opt-type {
-  flex: 1 1 155px;
-  min-width: 120px;
+  flex: 1 1 135px;
+  min-width: 110px;
 }
 
 .rp-opt-lore {
-  flex: 1 1 130px;
-  min-width: 100px;
+  flex: 1 1 120px;
+  min-width: 95px;
 }
 
 .rp-dc-wrap {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--pf2e-gm-text-muted);
 }
 
 .rp-opt-dc {
-  width: 58px !important;
+  width: 48px !important;
+  padding: 4px 5px !important;
   text-align: center;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.rp-opt-dc::-webkit-inner-spin-button,
+.rp-opt-dc::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.rp-dc-step {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+  height: 29px;
+}
+
+.rp-dc-step-btn {
+  flex: 0 0 14px !important;
+  width: 20px !important;
+  height: 14px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  line-height: 1 !important;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  border-radius: 3px !important;
+  background: var(--pf2e-gm-bg-inset) !important;
+  border: 1px solid var(--pf2e-gm-border-input) !important;
+  color: var(--pf2e-gm-text-subtle) !important;
+  cursor: pointer;
+}
+
+.rp-dc-step-btn:hover {
+  background: var(--pf2e-gm-bg-btn-hover) !important;
+  border-color: var(--pf2e-gm-cyan) !important;
+  color: var(--pf2e-gm-text-white) !important;
 }
 
 .rp-check-inline {
@@ -645,6 +688,52 @@
   font-size: 0.86rem;
   font-weight: 800;
   color: var(--pf2e-gm-cyan-bright);
+}
+
+.rp-player-lore-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--pf2e-gm-bg-card);
+  border: 1px solid var(--pf2e-gm-border-btn);
+}
+
+.rp-player-lore-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rp-player-lore-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rp-player-lore-sel {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rp-player-lore-btn {
+  flex: 0 0 auto;
+  height: 29px !important;
+  padding: 0 12px !important;
+}
+
+.rp-player-lore-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 6px;
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  opacity: 0.6;
 }
 
 .rp-player-foot {
