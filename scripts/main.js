@@ -95,10 +95,12 @@ import {
 import {
   ROLL_PROMPTER_ENABLE_SETTING,
   ROLL_PROMPTER_DEFAULT_PROMPT_SETTING,
+  ROLL_PROMPTER_JOURNAL_MODE_SETTING,
   isRollPrompterEnabled,
   setRollPrompterEnabled,
   getRollPrompter,
-  syncRollPrompterDefaultPrompt
+  syncRollPrompterDefaultPrompt,
+  syncRollPrompterJournalButtons
 } from "./tools/roll-prompter.js";
 import {
   stickyNotesManager,
@@ -445,6 +447,22 @@ function registerSettings() {
     default: "hide",
     onChange: () => {
       syncRollPrompterDefaultPrompt();
+    }
+  });
+
+  game.settings.register(MODULE_ID, ROLL_PROMPTER_JOURNAL_MODE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.RollPrompterJournalClickMode.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.RollPrompterJournalClickMode.Hint"),
+    scope: "client",
+    config: isGM,
+    type: String,
+    choices: {
+      single: game.i18n.localize("PF2E_AWESOME_GM.Settings.RollPrompterJournalClickMode.Single"),
+      paragraph: game.i18n.localize("PF2E_AWESOME_GM.Settings.RollPrompterJournalClickMode.Paragraph")
+    },
+    default: "single",
+    onChange: () => {
+      syncRollPrompterJournalButtons();
     }
   });
 
@@ -1366,7 +1384,7 @@ function injectSettingsSectionHeaders(html) {
         {
           id: "pf2e-gm-hdr-rollprompter",
           title: "Roll Prompter",
-          keys: [ROLL_PROMPTER_ENABLE_SETTING, ROLL_PROMPTER_DEFAULT_PROMPT_SETTING]
+          keys: [ROLL_PROMPTER_ENABLE_SETTING, ROLL_PROMPTER_DEFAULT_PROMPT_SETTING, ROLL_PROMPTER_JOURNAL_MODE_SETTING]
         },
         {
           id: "pf2e-gm-hdr-soundpad",
@@ -2417,7 +2435,7 @@ Hooks.once("ready", async () => {
     document.body.classList.toggle("is-player", !game.user?.isGM);
   }
   // Ensure GM-only client settings are strictly hidden from non-GM players in Configure Settings
-  for (const key of ["soundPadOpacity", "sceneSwitcherOpacity", "resourceTrackerOpacity", "sceneLinkSingleClick", QOL_HIGHLIGHT_LANGUAGES_SETTING, ROLL_PROMPTER_DEFAULT_PROMPT_SETTING]) {
+  for (const key of ["soundPadOpacity", "sceneSwitcherOpacity", "resourceTrackerOpacity", "sceneLinkSingleClick", QOL_HIGHLIGHT_LANGUAGES_SETTING, ROLL_PROMPTER_DEFAULT_PROMPT_SETTING, ROLL_PROMPTER_JOURNAL_MODE_SETTING]) {
     const reg = game.settings?.settings?.get?.(`${MODULE_ID}.${key}`);
     if (reg) reg.config = Boolean(game.user?.isGM);
   }

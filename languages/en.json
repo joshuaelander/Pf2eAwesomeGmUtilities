@@ -369,6 +369,12 @@
         "Hide": "Hide",
         "Show": "Show"
       },
+      "RollPrompterJournalClickMode": {
+        "Name": "Roll Prompter: Journal Check Click Mode",
+        "Hint": "Choose whether clicking a journal check adds only that check or replaces with all checks in the paragraph.",
+        "Single": "Add Clicked Check (Keep Existing)",
+        "Paragraph": "Add All Checks in Paragraph (Replace)"
+      },
       "EnableStickyNotes": {
         "Name": "Enable GM Sticky Note",
         "Hint": "Floating GM Sticky Notes (Shift+N)."

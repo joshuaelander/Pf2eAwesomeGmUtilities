@@ -20,6 +20,7 @@ const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applicat
 
 export const ROLL_PROMPTER_ENABLE_SETTING = "enableRollPrompter";
 export const ROLL_PROMPTER_DEFAULT_PROMPT_SETTING = "rollPrompterDefaultPrompt";
+export const ROLL_PROMPTER_JOURNAL_MODE_SETTING = "rollPrompterJournalClickMode";
 
 const GM_TEMPLATE = `modules/${MODULE_ID}/templates/roll-prompter.hbs`;
 const PLAYER_TEMPLATE = `modules/${MODULE_ID}/templates/roll-prompter-player.hbs`;
@@ -37,6 +38,7 @@ const SIMPLE_DCS = [
   { label: "Expert Simple DC", dc: 20 },
   { label: "DC 25", dc: 25 },
   { label: "Master Simple DC", dc: 30 },
+  { label: "DC 35", dc: 35 },
   { label: "Legendary Simple DC", dc: 40 }
 ];
 
@@ -96,6 +98,22 @@ function getDefaultIncludePrompt() {
   } catch {
     return false;
   }
+}
+
+function getJournalClickMode() {
+  try {
+    return game.settings?.get(MODULE_ID, ROLL_PROMPTER_JOURNAL_MODE_SETTING) === "paragraph"
+      ? "paragraph"
+      : "single";
+  } catch {
+    return "single";
+  }
+}
+
+function getInlineJournalBtnTitle() {
+  return getJournalClickMode() === "paragraph"
+    ? "Load paragraph checks into Roll Prompter"
+    : "Add check to Roll Prompter";
 }
 
 /* ------------------------------------------------------------------------- */
@@ -642,9 +660,10 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._title = "";
     this._description = "";
     this._options = [
-      this._createDraftOption("nature", partyDc, false)
+      this._createDraftOption("perception", partyDc, false)
     ];
     this._selectedOptionId = this._options[0].id;
+    this._isPristineDefault = true;
 
     this._showAllPcs = false;
     this._selectedActorIds = new Set();
@@ -681,7 +700,7 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
   };
 
-  _createDraftOption(type = "nature", dc = null, secret = false, loreName = "") {
+  _createDraftOption(type = "perception", dc = null, secret = false, loreName = "") {
     return {
       id: foundry.utils?.randomID ? foundry.utils.randomID(6) : `o-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       type,
@@ -751,6 +770,7 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
         );
       });
       this._selectedOptionId = this._options[0]?.id || "";
+      this._isPristineDefault = false;
     }
 
     if (!this._targetsInitialized || this._selectedActorIds.size === 0) {
@@ -759,6 +779,50 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     if (sendImmediately) {
       await this.sendCurrentPrompt();
+    }
+    await this.render({ force: true });
+  }
+
+  /**
+   * Appends a single check from an AP journal without overwriting previously added checks.
+   * Replaces the untouched starter row if no checks have been edited or added yet.
+   */
+  async addOptionFromJournal(opt) {
+    if (!game.user?.isGM || !opt) return;
+    _activeGmApp = this;
+
+    const norm = normalizeOptionForPayload(opt);
+    const nextType = norm.kind === "lore" ? "lore" : (norm.kind === "any-lore" ? "any-lore" : norm.slug);
+    const nextLore = norm.kind === "lore" ? norm.label : "";
+    const nextDc = norm.dc != null && norm.dc !== "" ? Number(norm.dc) : "";
+    const nextSecret = Boolean(norm.secret);
+
+    if (this._isPristineDefault) {
+      this._includePrompt = getDefaultIncludePrompt();
+      this._title = "";
+      this._description = "";
+      const draft = this._createDraftOption(nextType, nextDc, nextSecret, nextLore);
+      this._options = [draft];
+      this._selectedOptionId = draft.id;
+      this._isPristineDefault = false;
+    } else {
+      const existing = this._options.find((o) =>
+        o.type === nextType
+        && String(o.loreName || "").trim().toLowerCase() === String(nextLore || "").trim().toLowerCase()
+        && String(o.dc ?? "") === String(nextDc ?? "")
+        && Boolean(o.secret) === nextSecret
+      );
+      if (existing) {
+        this._selectedOptionId = existing.id;
+      } else {
+        const draft = this._createDraftOption(nextType, nextDc, nextSecret, nextLore);
+        this._options.push(draft);
+        this._selectedOptionId = draft.id;
+      }
+    }
+
+    if (!this._targetsInitialized || this._selectedActorIds.size === 0) {
+      this._selectDefaultPartyTargets();
     }
     await this.render({ force: true });
   }
@@ -1213,6 +1277,7 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
           || this._options[this._options.length - 1];
         if (targetOpt) {
           targetOpt.dc = val;
+          this._isPristineDefault = false;
           this.render({ force: false });
         }
       });
@@ -1234,16 +1299,19 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
       row.querySelector(".rp-opt-type")?.addEventListener("change", (ev) => {
         opt.type = ev.currentTarget.value;
         this._selectedOptionId = optId;
+        this._isPristineDefault = false;
         this.render({ force: false });
       });
 
       row.querySelector(".rp-opt-lore")?.addEventListener("input", (ev) => {
         opt.loreName = ev.currentTarget.value;
+        this._isPristineDefault = false;
       });
 
       row.querySelector(".rp-opt-dc")?.addEventListener("input", (ev) => {
         const raw = ev.currentTarget.value.trim();
         opt.dc = raw === "" ? "" : Number(raw);
+        this._isPristineDefault = false;
       });
 
       for (const stepBtn of row.querySelectorAll("[data-rp-dc-step]")) {
@@ -1256,6 +1324,7 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
             : Math.max(0, Math.min(99, Number(opt.dc) + delta));
           opt.dc = next;
           this._selectedOptionId = optId;
+          this._isPristineDefault = false;
           const dcInput = row.querySelector(".rp-opt-dc");
           if (dcInput) dcInput.value = String(next);
           for (const r of root.querySelectorAll(".rp-opt-row")) {
@@ -1266,6 +1335,7 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
       row.querySelector(".rp-opt-secret")?.addEventListener("change", (ev) => {
         opt.secret = Boolean(ev.currentTarget.checked);
+        this._isPristineDefault = false;
       });
 
       row.querySelector(".rp-opt-remove")?.addEventListener("click", () => {
@@ -1287,6 +1357,7 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const created = this._createDraftOption(nextSkill, nextDc, Boolean(last?.secret));
       this._options.push(created);
       this._selectedOptionId = created.id;
+      this._isPristineDefault = false;
       this.render({ force: false });
     });
 
@@ -1302,8 +1373,9 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this._includePrompt = getDefaultIncludePrompt();
       this._title = "";
       this._description = "";
-      this._options = [this._createDraftOption("nature", dc, false)];
+      this._options = [this._createDraftOption("perception", dc, false)];
       this._selectedOptionId = this._options[0].id;
+      this._isPristineDefault = true;
       this._showDc = false;
       this._allowMultiple = false;
       this.render({ force: false });
@@ -1481,15 +1553,26 @@ function enhanceJournalPageForRollPrompter(app, html) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "pf2e-rp-inline-btn";
-    btn.title = "Load check(s) in this paragraph into Roll Prompter (Alt+Click: this check only)";
+    btn.title = getInlineJournalBtnTitle();
     btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i>';
 
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
 
+      const mode = getJournalClickMode();
+      const pullParagraph = ev.altKey ? mode !== "paragraph" : mode === "paragraph";
+      const gmApp = getOrCreateGmApp();
+
+      if (!pullParagraph) {
+        const parsed = parseInlineCheckElement(checkEl);
+        if (!parsed) return;
+        await gmApp.addOptionFromJournal(parsed);
+        return;
+      }
+
       const block = checkEl.closest("p, li, td, blockquote") || checkEl.parentElement;
-      const sourceEls = (!ev.altKey && block)
+      const sourceEls = block
         ? Array.from(block.querySelectorAll("a.inline-check[data-pf2-check], span.inline-check[data-pf2-check]"))
         : [checkEl];
 
@@ -1505,7 +1588,6 @@ function enhanceJournalPageForRollPrompter(app, html) {
       }
       if (parsedOpts.length === 0) return;
 
-      const gmApp = getOrCreateGmApp();
       await gmApp.loadPromptData({
         includePrompt: getDefaultIncludePrompt(),
         title: "",
@@ -1545,6 +1627,14 @@ export function syncRollPrompterDefaultPrompt() {
     if (_activeGmApp.rendered) {
       _activeGmApp.render({ force: false });
     }
+  }
+}
+
+export function syncRollPrompterJournalButtons() {
+  if (typeof document === "undefined") return;
+  const title = getInlineJournalBtnTitle();
+  for (const btn of document.querySelectorAll(".pf2e-rp-inline-btn")) {
+    btn.title = title;
   }
 }
 
