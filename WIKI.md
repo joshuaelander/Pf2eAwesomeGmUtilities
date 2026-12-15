@@ -1,374 +1,384 @@
 # PF2e Awesome GM Utilities — Wiki
 
-This guide covers how to use each utility in **PF2e Awesome GM Utilities** and what each setting does.
+A quick, practical guide to each tool and setting in **PF2e Awesome GM Utilities**.
 
-All GM tools can be opened from the **Session GM Utilities** and **Planning GM Utilities** button groups on the left Scene Controls bar, from the auto-created `PF2e Awesome GM Utilities` macro folder, or with the keyboard shortcuts listed at the bottom of this page.
+All GM tools live in the **Session GM Utilities** and **Planning GM Utilities** groups on the left Scene Controls bar, in the `PF2e Awesome GM Utilities` macro folder, or via the shortcuts at the bottom of this page. Every utility can be turned on or off individually in Module Settings.
 
 ---
 
 ## Contents
 
-1. [Music & SFX Sound Pad](#1-music--sfx-sound-pad)
-2. [Session Scene Switcher](#2-session-scene-switcher)
-3. [Resource & Subsystem Tracker (+ Floating HUD)](#3-resource--subsystem-tracker--floating-hud)
-4. [Party Placement](#4-party-placement)
-5. [Map Pins & Scene Links](#5-map-pins--scene-links)
-6. [AP Journal Styler](#6-ap-journal-styler)
-7. [PF2e Quick-Reference GM Screen](#7-pf2e-quick-reference-gm-screen)
-8. [PF2e Character Checker](#8-pf2e-character-checker)
-9. [PF2e Level Planner](#9-pf2e-level-planner)
-10. [Quick File Browser & Batch Uploader (GM Only)](#10-quick-file-browser--batch-uploader-gm-only)
-11. [Floating GM Sticky Notes (GM Only)](#11-floating-gm-sticky-notes-gm-only)
-12. [Combat Tracker](#12-combat-tracker)
-13. [Quick Shapes & Area Effects (GM Only)](#13-quick-shapes--area-effects-gm-only)
-14. [Better PF2e Shop & Merchant UI](#14-better-pf2e-shop--merchant-ui)
-15. [Party Loot Generator (GM Only)](#15-party-loot-generator-gm-only)
-16. [AP Player's Guide Generator (GM Only)](#16-ap-players-guide-generator-gm-only)
-17. [Custom Item & Rule Element Builder (GM Only)](#17-custom-item--rule-element-builder-gm-only)
-18. [Monster & Hazard Builder (GM Only)](#18-monster--hazard-builder-gm-only)
-19. [Performance Profiler (GM Only)](#19-performance-profiler-gm-only)
-20. [Module Settings](#20-module-settings)
-21. [Default Keybindings](#21-default-keybindings)
+**Session GM Utilities**
+1. [PF2e GM Screen](#1-pf2e-gm-screen)
+2. [Roll Prompter](#2-roll-prompter)
+3. [Sound Pad](#3-sound-pad)
+4. [Scene Switcher](#4-scene-switcher)
+5. [Resource Tracker & Trackers HUD](#5-resource-tracker--trackers-hud)
+6. [Place Party](#6-place-party)
+7. [Quick Shapes](#7-quick-shapes)
+8. [Merchant Shop](#8-merchant-shop)
+9. [GM Sticky Notes](#9-gm-sticky-notes)
+10. [Combat Tracker](#10-combat-tracker)
+
+**Planning GM Utilities**
+11. [Monster & Hazard Builder](#11-monster--hazard-builder)
+12. [Party Loot Generator](#12-party-loot-generator)
+13. [Custom Item Builder](#13-custom-item-builder)
+14. [Player's Guide Generator](#14-players-guide-generator)
+15. [Scene Links](#15-scene-links)
+16. [AP Journal Editor](#16-ap-journal-editor)
+17. [Media Finder](#17-media-finder)
+18. [Quick File Browser](#18-quick-file-browser)
+19. [PF2e Character Checker](#19-pf2e-character-checker)
+20. [PF2e Level Planner](#20-pf2e-level-planner)
+21. [Performance Profiler](#21-performance-profiler)
+
+**Extras & Reference**
+22. [QoL Improvements](#22-qol-improvements)
+23. [Module Settings](#23-module-settings)
+24. [Default Keybindings](#24-default-keybindings)
 
 ---
 
-## 1. Music & SFX Sound Pad
+## 1. PF2e GM Screen
 
-Open with `Shift + M`, the **GM Utilities** menu, or the **Sound Pad** button at the top of the Playlists sidebar.
+Open with `Shift + G` or from **Session GM Utilities**.
 
-- **Banks & Slots:** Comes with four starter tabs (Combat, Ambience, Tavern & Town, SFX), and you can add, rename, or delete tabs anytime.
-- **Drag-and-Drop Setup:** Drag any track or playlist from Foundry's Playlists sidebar directly onto a slot to map it.
-- **Playback Modes:** Edit any slot to choose how it behaves:
-  - **Looping Music:** Plays continuously until stopped or replaced by another music track.
-  - **Toggle:** Click once to play, click again to stop.
-  - **One-Shot (SFX):** Plays once and stops on its own.
-  - **Restart on Press:** Starts over from the beginning every time you click it.
-- **Private GM Preview (Headphone Icon):** Click the headphone icon on a slot to preview the track quietly in your own headphones without playing it to players. Click **Go Live** on the bottom playback bar when you want to switch it over to the whole table.
-- **Playback Controls:** The bottom dock lets you pause/resume, scrub through the track timeline, skip ±10 seconds, and adjust individual track volume alongside the master volume bar and **Stop All** button at the top.
-- **Crossfading:** When **Auto-Stop Other Music** is enabled in settings, starting a new music track smoothly fades out the previous one.
+- **7 Reference Tabs:** Covers common PF2e Remaster rules, DCs, conditions, actions, skills, exploration/downtime, encounter building, and GM Core treasure/scaling tables.
+- **Search & Customize:** Filter across every tab at once, or click **Customize** to hide cards you don't use.
+- **Built-In Calculators:** Includes DC and Counteract calculators, an Encounter XP budget builder, Focus Level sync with your party, and clickable condition popouts.
+- **Spoiler-Safe Chat Checks:** Posting a check to chat puts the DC source and difficulty adjustment in a GM-only box so players don't see level or difficulty hints.
 
 ---
 
-## 2. Session Scene Switcher
+## 2. Roll Prompter
 
-Open with `Shift + S`, the **GM Utilities** menu, or the **Scene Switcher** button at the top of the Scenes sidebar.
+Open from **Session GM Utilities** (GM-only to build and send; targeted players receive a clean roll popup).
 
-- **Build a Session List:** Drag scenes from Foundry's Scenes sidebar or top navigation bar into the window, add your currently viewed scene, import navigated scenes, or pick scenes from the dropdown. Removing a scene from the list only removes it from your session queue—it does not delete the scene.
-- **Scene Actions:**
-  - **View:** Switch your own screen to the map privately while players stay where they are.
-  - **Activate:** Make the scene active for everyone.
-  - **Pull Players:** Move all connected players onto that scene.
-  - **Day / Night Toggle:** Flip a scene between daylight and dark night lighting in one click.
-- **Active Scene Banner:** Shows whichever scene is currently active, whether combat is running, and a quick button to pull everyone there.
-
----
-
-## 3. Resource & Subsystem Tracker (+ Floating HUD)
-
-Open the full tracker manager with `Shift + R` or the **GM Utilities** menu. Toggle the floating on-screen HUD with `Shift + H` (works for both GMs and players).
-
-### Tracker Types
-- **Numeric Counter:** Simple `+1 / -1 / +5 / -5` counter for rations, torches, ammo, or supplies.
-- **Progress Bar:** Horizontal progress bar for Victory Points, milestones, or research.
-- **Radial Clock:** Circular 4, 6, 8, 10, or 12-segment clock for heists, chases, infiltration, or countdown doom timers. Click any slice to jump straight to that value.
-- **Affliction Stages:** Multi-stage tracker for diseases, poisons, and curses with save DCs, onset, and stage notes.
-- **Reputation & NPC Attitude:** Built-in PF2e Reputation (`-50` to `+50`) and NPC Attitude (Hostile to Helpful) trackers.
-
-### Handy Workflows
-- **Link to a Character:** Tie any tracker to a specific PC to display their portrait and name (useful for individual poisons, diseases, or stress).
-- **Quick Affliction Import:** Drag an affliction/ability from a monster sheet or compendium straight into the tracker, or paste stat-block text into the **Parse & Auto-Fill** box to fill out the DC and stages automatically.
-- **Post to Chat:** Click the chat icon on any tracker to share its current status in chat.
-
-### Floating Trackers HUD
-- **Pin & Share:** Pin any tracker to show it in the floating HUD, and toggle the **Eye** icon if you want players to see it live on their screens too.
-- **Player Controls:** Players can drag the HUD anywhere on their screen, collapse it to a compact header, or close it with `X` / `Shift + H` (if closed, it stays closed until they reopen it).
-- **Reset Position:** Use the reset button in the HUD header if the widget ever ends up off-screen.
+- **Build Check Prompts:** Add one or more Skills, **Perception** (default), Saves, **Specific Lore**, **Any Relevant Lore** (lets each player pick from their own Lore skills), or Flat Checks, each with its own DC and **Secret** toggle.
+- **Fast DC Entry:** Click the Party Level or quick DC chips (`10`–`40`) to fill the highlighted row, or use the `+` / `−` buttons beside any DC to nudge it up or down.
+- **Optional Prompt Text:** Toggle **Prompt** between **Show** and **Hide** to include a title and short description for players, or leave it hidden to send just the roll buttons. You can choose whether it starts hidden or shown in Module Settings.
+- **Target & Options:** Pick specific characters, the whole **Party**, **Selected Tokens**, or toggle **Show All PCs**. Turn on **Show DCs** if you want players to see the DC, **Allow Multiple** to keep the popup open for more than one roll, and **Auto GM Summary** to whisper a results recap to the GM when everyone finishes.
+- **Live Results Tracker:** Watch rolls come in live, click **Roll** on any character to roll for an absent player, click the resend button to re-open the popup for one player, post a GM summary anytime, or click **Close for Players** / **Clear All** to wrap up.
+- **Journal Integration:**
+  - Click **Save to Journal** to store a prepared challenge in a journal page (which you can pin to maps) with 1-click **Send** and **Load** links.
+  - Click the small paper-plane button beside any inline check in an Adventure Path journal to add it straight into Roll Prompter. By default it adds only the clicked check without replacing ones you already added (you can switch to pulling the whole paragraph in Module Settings, or `Alt + Click` to do the opposite on the fly).
 
 ---
 
-## 4. Party Placement
+## 3. Sound Pad
 
-Trigger from the **GM Utilities** menu or the **Place Party** macro.
+Open with `Shift + M`, from **Session GM Utilities**, or via the **Sound Pad** button in the Playlists sidebar.
 
-1. Click the tool.
+- **Banks & Slots:** Starts with five tabs (**Combat**, **Ambience**, **Town**, **SFX**, **Dungeon**). You can add, rename, re-icon, or delete tabs anytime.
+- **Drag-and-Drop Setup:** Drag any track or playlist from Foundry's Playlists sidebar (or from Media Finder) straight onto a slot. Playlist dropdowns include folder names so identically named playlists are easy to tell apart.
+- **Playback Modes:** Edit any slot to choose **Loop**, **Toggle** (click to start/stop), **Play Once** (plays through and stops), or **Restart** (starts over from the beginning on each click).
+- **Private GM Preview:** Click the headphone icon on a slot to listen quietly by yourself, then click **Go Live** on the bottom bar to play it for the table.
+- **Up Next Queue:** Queue tracks to play next by `Shift + Clicking` a pad, clicking a pad's queue button, or dragging tracks into the **Up Next** panel. Leave **Auto-Play** checked to start the next track automatically when the current one finishes, or click **Play Next** manually. In Module Settings, choose whether **Play Next** follows your normal playback settings or stops the current track first.
+- **Playback Controls:** Pause/resume, scrub the timeline, jump ±10 seconds, adjust track or master volume, or hit **Stop All**. When **Auto-Stop Other Music** is on, starting a new music track smoothly crossfades out the previous one.
+
+---
+
+## 4. Scene Switcher
+
+Open with `Shift + S`, from **Session GM Utilities**, or via the **Scene Switcher** button in the Scenes sidebar.
+
+- **Build a Session List:** Drag scenes from the Scenes sidebar or top navigation bar into the list, add the current scene, import navigated scenes, or pick from the dropdown. Removing a scene only clears it from your session list—it never deletes the scene.
+- **Quick Controls:** **View** privately, **Activate** for everyone, **Pull Players** onto the map, or toggle **Day / Night** lighting in one click.
+- **Active Scene Banner:** Shows the currently active scene, whether combat is running, and a quick button to pull everyone there.
+
+---
+
+## 5. Resource Tracker & Trackers HUD
+
+Open the manager with `Shift + R` or from **Session GM Utilities**. Toggle the floating **Trackers HUD** with `Shift + H` (GM & Players).
+
+- **Tracker Types:** Numeric counters (`±1 / ±5`), Progress Bars (Victory Points, milestones), Radial Clocks (4–12 segments—click any slice to set), Affliction Stages (with save DCs, onset, and stage notes), Reputation (`-50` to `+50`), and NPC Attitude (Hostile to Helpful).
+- **Character Links & Affliction Import:** Link any tracker to a PC to show their portrait, drag an affliction from a monster sheet or compendium straight in, or paste stat-block text to auto-fill stages. Click the chat icon on any tracker to share its status in chat.
+- **Floating Trackers HUD:** Pin trackers to keep them on screen and toggle visibility if players should see them live. Players can drag, collapse, or close the HUD anytime (and reset its position from the header if needed).
+
+---
+
+## 6. Place Party
+
+Trigger from **Session GM Utilities** or the `PF2e Place Party` macro.
+
+1. Click **Place Party**.
 2. Click anywhere on the active map.
-3. All active party characters are placed in a clean grid formation centered on where you clicked. Tokens already on the scene are moved; missing ones are spawned automatically.
+3. All active party characters are arranged in a neat grid centered where you clicked—existing tokens move into place and missing ones are spawned automatically.
 
 ---
 
-## 5. Map Pins & Scene Links
+## 7. Quick Shapes
 
-Connect overland maps, city maps, and dungeon levels to one another with clickable pins.
+Open from **Session GM Utilities**, the Regions toolbar, or a custom shortcut in Configure Controls (unbound by default).
 
-- **Create a Pin:** Drag any scene from the Scenes sidebar straight onto the map, or use the **Place Scene Link Pin** button/macro to pick a scene and click where to place it. You can also link a scene from the configuration window of any existing map note.
-- **Use a Pin:** Double-click a pin (or single-click if enabled in settings) to open the transition menu with **View Scene (Private)**, **Activate Scene**, **Activate & Place Party**, **Open Journal**, and **Scene Config** options.
-- **Modifier Shortcuts:** Hold `Shift` to activate immediately, `Ctrl` to view privately, or `Alt` to open Scene Config.
-
----
-
-## 6. AP Journal Styler
-
-Open by clicking the **Feather** icon on the journal editor toolbar, or from the **GM Utilities** menu.
-
-- **Adventure Path Templates:** Insert read-aloud boxed text, GM callouts (Treasure, Tactics, Hazards, Investigation, XP Award, Secrets), GM-only hidden text blocks, two-column layouts, and encounter headers.
-- **Entity & Map Cards:** Search your world for scenes, creatures, or items to generate formatted cards with thumbnails, stats, and clickable links. Clicking a map card link opens the Scene Transition menu.
-- **Skill Check Tables:** Pick any PF2e skill, Perception, or save and a DC to generate either a 4-degree results table (Critical Success through Critical Failure) or an inline `@Check[...]` tag.
-- **Inserting:** Drag templates or previews straight into an open journal page, or click **Insert into Journal** to drop them at your cursor.
+- **PF2e Shapes & Sizes:** Pick **Burst**, **Emanation**, **90° Cone**, **Line** (5, 10, or 15 ft wide), or **Square / Box** with quick PF2e distances, custom colors, and **Everyone** or **GM Only** visibility.
+- **Placing:** Click **Place on Canvas** for a live preview (scroll wheel rotates cones and lines; right-click or `ESC` cancels), or click **On Token** to center a shape on the selected token (with optional token-following).
+- **Optional Area Effects:** Expand **Advanced: Area Effects** to add:
+  - **Darkness:** **Rank 2** (darkvision sees through) or **Rank 4** (magical darkness that also applies Concealed, ignored by Greater Darkvision), plus a 1-click button if the scene's Global Light is overriding darkness.
+  - **Difficult Terrain:** Difficult (×2) or Greater Difficult (×3) ground movement.
+  - **Fog / Mist:** Automatically applies Concealed (DC 5) or Hidden (DC 11) while tokens are inside and clears it when they leave or the fog is removed.
+  - **Damage & Poison Zones:** Posts PF2e check/damage chat cards when tokens enter or start/end their turn inside, with optional condition application.
+  - **Light & Custom Zones:** Drop quick lights or custom condition zones.
+- **Active on Scene List:** Pan/ping, toggle visibility, re-post chat cards, delete individual shapes, or **Clear All** without affecting normal scene regions.
 
 ---
 
-## 7. PF2e Quick-Reference GM Screen
+## 8. Merchant Shop
 
-Open with `Shift + G` or the **GM Utilities** menu.
+Open from **Session GM Utilities** or the `PF2e Merchant Shop` macro. Works directly with native PF2e Merchant actors so stock, coins, and formulas always stay in sync.
 
-- **7 Reference Tabs:** Covers common PF2e Remaster rules, conditions, DCs, actions, skills, exploration/downtime, encounter building, and GM Core treasure/scaling tables.
-- **Live Search & Customize:** Filter across every tab at once, or open the Customize drawer to hide cards you don't need.
-- **Built-In Calculators:** Includes Quick DC & Counteract calculators, an Encounter XP budget builder, Focus Level sync, and clickable Condition popouts.
-
----
-
-## 8. PF2e Character Checker
-
-Open from the **GM Utilities** menu, the macro, or the checklist button on a character sheet.
-
-- **Party Audit:** Check every PC in the party for missing Ancestry, Heritage, Background, Class, Deity, Languages, Attribute Boosts, empty Feat slots, Trained Skills, Skill Increases, Lore skills, Crafting/Alchemist formulas, and Spellcasting Entries. Supports Dual Class, Free Archetype, Ancestry Paragon, and Gradual Ability Boosts.
-- **Whisper Checklist:** Send a clean summary of missing items directly to the owning player with one click.
-- **Character Sheet Guides:** Shows compact progress reminders on the Character, Skills, Spellcasting, Feats, and Crafting tabs (can be toggled off in settings).
-- **Auto-Create & Sync Spellcasting:** Detects spellcasting from primary class, dual class, and archetype dedications (plus Focus spell features) and lets you create or sync missing spellcasting entries and slot counts without wiping prepared spells.
-- **Compendium Browser Quick-Add:** Adds a lightweight **Add** button and target-character bar inside PF2e's native Compendium Browser (**Feats**, **Spells** including Spell Preparation, **Crafting Formulas**, and **Equipment** rows without Take/Buy) for both GMs and Players. Automatically slots Feats into the clicked or matching empty slot, adds Spells into the chosen Spellcasting Entry, adds Formulas straight to Known Formulas when opened from the Crafting tab, and supports auto-closing after adding Feats (ON by default) or Spells & Equipment (OFF by default).
+- **Create & Stock Quickly:** Click **New Shop** to make a merchant actor, drag items in from your sidebar or compendiums (drop on the **Formulas** tab to stock Crafting Formulas), or use **Quick Stock** by shop theme, level range, and rarity.
+- **Pricing & Discounts:** Set global or category buy modifiers (Gear, Consumables, Formulas), trait discounts/markups (like `talisman -20%`), independent sell payout rates, exact custom prices per item, or rollable **Varied Market Prices**.
+- **Formulas & Filtering:** Search and filter by level on both item and formula tabs. Formulas use standard PF2e level pricing (plus any shop modifiers) and add straight to a buyer's Crafting tab. Players can also sell items and known formulas on the **Sell to Merchant** tab.
+- **Open for Players:** Pop the shop open for all connected players in one click, with optional chat receipts for purchases and sales.
 
 ---
 
-## 9. PF2e Level Planner
+## 9. GM Sticky Notes
 
-Enabled by default (can be turned off in Module Settings). GMs and players can open it from the Utilities menu, Character Sheets, or PF2e Character Checker.
+Press `Shift + N` or click **GM Sticky Note** in **Session GM Utilities** to open a floating note.
 
-- **Level 1–20 Roadmap:** Plan feats, spells, attribute boosts, skill increases, INT bonus skills/languages, and formulas across levels 1–20 using your character's live PF2e class and variant rules (including Dual Class, Free Archetype, Ancestry Paragon, Gradual Ability Boosts, and homebrew classes).
-- **Compendium Picking:** Open PF2e's Compendium Browser pre-filtered for any feat slot or spell rank and drag items onto future levels, or use the built-in Quick Pick search.
-- **Guided Level-Up:** Apply your planned choices for the next level in one step. If you raise a character's level directly on their sheet, it will also ask if you want to apply the saved plan for that level.
-- **Revert to Earlier Level:** Roll a character back to any lower level while saving their previous boosts, feats, skills, spells, and formulas into the planner so you can adjust and re-apply cleanly.
-
----
-
-## 10. Quick File Browser & Batch Uploader (GM Only)
-
-Open with `Shift + F` or the **GM Utilities** menu.
-
-- **Fast Browsing:** Browse your Foundry data folders without opening a sheet, save labeled folder bookmarks, create subfolders, and filter files instantly.
-- **Inline Previews:** View image thumbnails and play audio or video files directly inside the browser.
-- **Batch Upload:** Drag and drop multiple files from your computer straight into the current folder to upload them in sequence.
-- **Subfolder Media Scanner:** Scan nested subfolders on demand to find images, audio, or video buried deep in a folder tree.
+- **Stay Out of Your Way:** Drag by the title bar, double-click the bar to collapse/expand, resize from the corner, pick an accent color, or adjust opacity. Open notes automatically return after a browser refresh.
+- **Timestamps & Links:** Click **Stamp** to insert the current time or active combat round/turn. Drag any Actor, Item, Scene, or Journal onto a note to insert a clickable link.
+- **Send to Journal:** Click **Journal** (or `Shift + Click` to skip the prompt) to save the note to a dated page (`YYYY-MM-DD`) in **GM Session Notes** or any journal you pick.
 
 ---
 
-## 11. Floating GM Sticky Notes (GM Only)
+## 10. Combat Tracker
 
-Press `Shift + N` or click the Sticky Note button in the **GM Utilities** menu to pop open a fresh note anywhere on screen.
+Enabled by default and only shown while combat is active.
 
-- **Quick & Uncluttered:** Drag by the top bar, double-click the bar to collapse/expand, resize from the corner, pick a color accent, or adjust note opacity.
-- **Timestamps & Links:** Click **Stamp** to insert the current time (or active Combat Round and Turn). Drag any Actor, Item, Scene, or Journal onto a note to insert a clickable `@UUID` link.
-- **Stay Open Across Reloads:** Any reminder notes you leave open on screen automatically come back after a page refresh.
-- **Send to Journal:** Click **Journal** (or `Shift + Click` to skip the prompt) to save the note into a dated page (`YYYY-MM-DD`) inside your **GM Session Notes** journal (or any world journal you choose). By default, the sticky note closes itself once archived—you can change this in Module Settings if you prefer to keep notes open after sending.
-
----
-
-## 12. Combat Tracker
-
-Enabled by default (can be turned off in Module Settings). It only appears while a combat encounter is active.
-
-- **Top-Center Carousel:** Shows turn order across the top of the screen with left and right control rails pinned in place so **Next**, **Prev**, **Start**, **Roll Initiative**, and **End Combat** never get cut off in large fights.
-- **Collapsible Bar:** Collapse the dock down to a compact bar showing the current round, active combatant, Delay, and Next Turn buttons.
-- **Player Visibility:** Matches token permissions and bar/name settings—hidden enemies stay hidden from players, and enemy HP bars follow whatever the token allows. Defeated combatants are greyed out, and an optional subtle red tint marks wounded combatants at 25% HP or below.
-- **Card Controls & Interactions:**
-  - **Click a card:** Pan to and select that token.
-  - **Double-click a card:** Open the character/NPC sheet (if permitted).
-  - **Right-click or `Shift + Click`:** Target/untarget the token (adds a red `TARGET` badge).
-  - **Hover a card:** Highlights the token on the canvas and shows a compact stat/condition tooltip (HP, AC, Speed, Perception, and active PF2e conditions/effects for GMs/observers).
-- **Delay & Rejoin:** Click the hourglass button on the active turn to delay and move on. Delayed combatants appear in a small **Delayed** tray underneath the dock with **Rejoin** (slots right after the current combatant so they go next once the current turn finishes), a **Rejoin After…** picker to choose any other combatant, and a **Cancel** button. Players can request a rejoin for their own characters too.
-- **Customization Options (in Module Settings):**
-  - **Card Image Source:** Use Portrait (default), Token, or Portrait for PCs Only.
-  - **Background Opacity (%):** Fade the outer dock backdrop all the way down to `0%` so the portrait cards and buttons float directly over the map.
-  - **Active Turn Size & Position:** Make the active turn card Subtle, Prominent, or Extra Large, and place it on the Left Side or Centered in the carousel.
-  - **Visual Toggles:** Show/hide rolled initiative numbers on cards, toggle the optional yellow active-turn border, toggle the near-death crimson tint, and toggle the optional turn slide animation.
+- **Top-Center Carousel:** Keeps **Start**, **Prev**, **Next**, **Roll Initiative**, and **End Combat** pinned at the sides so large encounters never push controls off screen. Collapses to a compact bar whenever you want extra room.
+- **Card Controls:**
+  - **Click:** Pan to and select the token.
+  - **Double-click:** Open the actor sheet (if allowed).
+  - **Right-click or `Shift + Click`:** Target/untarget the token.
+  - **Hover:** Highlights the token on the map and shows a quick stat/condition tooltip (respecting player visibility and token permissions).
+- **Delay & Rejoin:** Click the hourglass on the active turn to delay. Delayed combatants sit in a small tray underneath with **Rejoin** (go next after the current turn), **Rejoin After…** (pick any combatant), and **Cancel**. Players can request a rejoin for their own characters.
+- **Customize in Settings:** Choose Portrait, Token, or Portrait for PCs Only; fade the background down to `0%` for floating cards; resize or center the active turn card; and toggle initiative badges, yellow active border, near-death crimson tint, and turn slide animations.
 
 ---
 
-## 13. Quick Shapes & Area Effects (GM Only)
+## 11. Monster & Hazard Builder
 
-Open from the **Session GM Utilities** menu, the Regions toolbar, or an optional custom shortcut in Configure Controls. Lets you place PF2e measured shapes and tactical zones on the map without digging through region menus.
+Open from **Planning GM Utilities** or the `PF2e Monster & Hazard Builder` macro. Uses official PF2e Remaster GM Core scaling tables in a single two-tab window.
 
-- **Shapes & PF2e Sizes:** Pick **Burst**, **Emanation**, **90° Cone**, **Line** (5, 10, or 15 ft wide), or **Square / Box**, choose a quick PF2e size or type a custom distance, pick a color, and choose **Everyone** or **GM Only** visibility.
-- **Placing Shapes:** Click **Place on Canvas** to place with a live preview (scroll wheel rotates cones and lines; right-click or press `ESC` to cancel), or click **On Token** to center a burst, emanation, or square directly on the selected token (with an optional **Follow Selected Token** toggle).
-- **Advanced Area Effects (Hidden by Default):** Expand **Advanced: Area Effects** when you need more than a plain shape:
-  - **Area of Darkness:** Choose between **Rank 2 (Darkvision Sees)** using native region darkness so darkvision tokens still see inside while normal/low-light vision sees pitch black, or **Rank 4 (Magical Darkness)** which also automatically applies PF2e **Concealed** to tokens inside (Greater Darkvision ignores concealment). Includes a 1-click **Fix Scene Global Light Threshold** button if your current map's Global Illumination is overriding region darkness.
-  - **Difficult Terrain:** Adds Difficult Terrain (×2) or Greater Difficult Terrain (×3) ground movement cost directly to the region (ignoring Flight).
-  - **Fog / Obscuring Mist:** Automatically applies PF2e **Concealed** (DC 5) or **Hidden** (DC 11) to tokens inside the fog (including tokens already standing there when you drop it) and automatically removes it when they leave or when the fog is deleted.
-  - **Area of Damage & Sickness / Poison Cloud:** Automatically triggers targeted PF2e chat cards (`@Check` / `@Damage`) when tokens enter or start/end their turn inside, with a 1-click **Apply Condition** button (or optional auto-apply condition on entry + automatic **Concealed** inside poison clouds).
-  - **Bright Light / Torch & Custom Zones:** Drop quick light sources or custom zones that can automatically apply any common PF2e condition while a token is inside.
-- **Active on Scene List:** Any Quick Shapes placed on the current scene appear at the bottom with buttons to pan/ping them, toggle player visibility, re-post their chat card, delete one (removing its linked darkness or light automatically), or **Clear All** without touching normal scene regions.
+### Hazard Builder (Levels −1 to 20)
+- **New or Existing:** Start from presets (**Falling Wood**, **Rushing Water**, **Smelly Corpses**, **Blade / Dart Trap**, **Hidden Pit**, **Restless Haunt**, **Arcane Rune**, or blank) or load an existing World, Token, or Compendium hazard to edit and **Save Over** or **Create New Copy**.
+- **Flexible Setup:** Toggle Simple vs. Complex, auto-detected environmental hazards, and physical vs. intangible hazards (like fumes or haunts). Add multiple **Disable** options and configure separate save/damage rolls for a Complex hazard's Trigger and Routine.
+- **Scaled Stats & Clickable Rolls:** Pick Low / High / Extreme tiers (or enter custom overrides), and use placeholders like `{damage}`, `{save}`, and `{cond:Prone}` to generate clickable PF2e chat rolls and condition links.
 
----
-
-## 14. Better PF2e Shop & Merchant UI
-
-Open from the **Session GM Utilities** menu (**Merchant Shop**) or the `PF2e Merchant Shop` macro. Runs directly on native PF2e Merchant (`loot`) actors so your stock, player coins, and crafting formulas always stay in sync with Foundry.
-
-- **Create & Stock Shops Fast:** Click **New Shop** to create a PF2e Merchant actor in one click, drag items straight from your Items sidebar or Compendium onto the shop window (dropping on the **Formulas** tab adds a Crafting Formula), or use **Quick Stock from PF2e Equipment** by theme (General Goods, Alchemist, Blacksmith, Magic Shop, Formula Scribe), **Min / Max Level**, and **Rarity** (*Common Only*, *Up to Uncommon*, *Up to Rare*, *Any Rarity*, *Uncommon Only*, or *Rare Only*).
-- **Discounts, Markups, Trait Rules, Custom & Varied Prices:** Open the collapsible **GM Pricing, Discounts & Auto-Stock** drawer to set separate **Buy Price Modifiers** (Global, Consumables, Gear & Arms, Formulas), **Trait Discounts / Markups** (e.g. `talisman -20%`, `staff -15%`, `rune +10%`), and **Sell Payout Rates** (independent rates for **Gear & Arms**, **Consumables**, and **Formulas**). Click the tag icon on any row to set an exact custom price (such as `12 gp` or `5 sp`), or turn on **Varied Market Prices** (`±10% / ±20% / ±30%`) and click **Roll Prices** to generate fluctuating prices.
-- **Level & Search Filtering + Crafting Formulas:** Players and GMs can filter items and formulas by **Min / Max Level** and search by name. Formulas use official **PF2e Remaster Table 6-13** pricing by item level (plus shop/trait modifiers or custom prices), add directly to the character's Crafting tab, and support selling items or known formulas on the **Sell to Merchant** tab.
-- **Open for Players & Chat Receipts:** Click **Open for Players** to pop the shop open on all connected players' screens (and automatically ensure Observer access). Purchases and sales are executed safely through the active GM with optional formatted chat receipts.
+### Monster Builder (Levels −1 to 24)
+- **New or Existing:** Start from role profiles (**Brute**, **Soldier**, **Skirmisher**, **Sniper**, **Spellcaster**, **Boss / Solo**, **Trickster**, or blank) or load an existing World, Token, or Compendium NPC to tweak and **Save Over** or **Create New Copy**.
+- **Mix-and-Match Abilities:** Pick from level-scaled curated abilities (Reactive Strike, Grab, Knockdown, Breath Weapon, Frightful Presence, Stench Aura, etc.), attach abilities from the official PF2e Bestiary Glossary, or write custom abilities with quick basic-save, attack, and damage roll tags.
+- **Spellcasting & Map Placement:** Optionally add a scaled spellcasting entry with auto-filled common spells, then click **Create** or **Create & Place on Map** to drop the creature straight onto the scene. Use **Clear** to reset the form anytime.
 
 ---
 
-## 15. Party Loot Generator (GM Only)
+## 12. Party Loot Generator
 
-Open from the **Planning GM Utilities** menu (**Party Loot Generator**) or the `PF2e Party Loot Generator` macro. Zero background hooks—only scans on demand. Includes two tabs sharing your active party selector:
+Open from **Planning GM Utilities** or the `PF2e Party Loot Generator` macro.
 
-### Tab 1 — Generate Hoard
-- **Smart Per-PC Profiling:** Inspects each selected party PC's top skills (prioritizing skills that don't yet have an item bonus), spellcasting traditions (Arcane/Divine/Occult/Primal), weapon groups, armor/shield usage, crafting/alchemy, darkvision, and already-owned gear—automatically skipping fundamental runes so you get interesting loot.
-- **Curate & Reroll:** Every suggested item displays a short reason badge (e.g. `+1 Medicine (gap)`, `Arcane Staff`, `Weapon Property Rune`, `Shield Upgrade`, `Grants Darkvision`). Click any item name to inspect its sheet, uncheck items you don't want, adjust quantities, or click the dice button on any row (or **Reroll PC**) to swap in the next best match.
-- **PF2e Table 10-9 Treasure Budget Meter:** Compares your selected Permanent items, Consumables, and Bonus Coins against PF2e GM Core Table 10-9 (Encounter Hoard, Half-Level, or Full Level scaled to party size), with a 1-click **Fill to Budget** button for coins.
-- **Drop into Loot Chests or Merchant Shops:** Create a brand-new PF2e Loot actor (with optional Observer sharing) or append the selected loot directly into any existing Loot Chest or Merchant Shop actor.
+### Generate Recommendations
+- **Party-Aware Picks:** Checks each PC's top skills (favoring skills missing an item bonus), spell traditions, weapon groups, armor/shields, crafting/alchemy, and darkvision—skipping fundamental runes so you get interesting loot.
+- **Curate & Budget:** Inspect any item, reroll individual rows or a whole PC, and compare your picks against standard PF2e treasure budgets with a 1-click **Fill to Budget** coin button.
+- **Save Anywhere:** Create a new Loot Chest actor or add items straight into an existing Loot Chest or Merchant Shop.
 
-### Tab 2 — Swap AP Loot
-- **Scan AP Sources:** Select any combination of **World Loot & Merchant Actors**, **Scenes & NPC Actor Folders**, and **World Journals** (`@UUID[...]` item links) to find Adventure Path treasure.
-- **Automatic Story-Item Protection:** **Unique** items and **0-value** items (plot keys, clues, story tokens), as well as coins and fundamental runes, are automatically protected, skipped during scanning, and double-checked before any actor edit so they are never swapped.
-- **Side-by-Side Tailored Swaps:** Flags which AP items already fit the party (**Keep?**) vs. poor-fit gear (**Swap**) and recommends same-level (±1 fallback), same-kind (Permanent ↔ Permanent, Consumable ↔ Consumable), similar-price replacements tailored to your party. Switch the Target PC or click the dice icon to cycle alternates while watching the live **GP Delta**.
-- **Three Outputs:** **Swap In-Place** directly on Loot/NPC actors (with a full confirmation preview), create a **Replacement Chest** Loot actor, or generate a GM-only **GM Swap Sheet** journal mapping each original AP item to its tailored replacement.
+### Swap AP Loot
+- **Scan AP Sources:** Pick **Loot Actors**, **Scenes**, **NPC Actors**, or **Journals** (including whole folders) to scan an Adventure Path's existing treasure.
+- **Protects Story Items:** **Unique** items and **0-value** story items (plus coins and fundamental runes) are automatically protected and never swapped.
+- **Tailored Replacements:** Shows which items already fit (**Keep?**) vs. poor fits (**Swap**), suggests same-level, similar-value replacements, and lets you **Swap In-Place**, build a **Replacement Chest**, or create a GM-only **Swap Sheet** journal.
 
 ---
 
-## 16. AP Player's Guide Generator (GM Only)
+## 13. Custom Item Builder
 
-Open from the **Planning GM Utilities** toolbar menu (or the `PF2e Player's Guide Generator` macro). Scans your campaign or Adventure Path to help players build characters that fit the adventure without spoiling it.
+Open from **Planning GM Utilities** or the `PF2e Custom Item & Rule Builder` macro.
 
-- **Pick What to Scan:** Select any combination of World Journals, Scenes (reads placed NPCs, hazards, and scene lighting), Actor Folders, or Adventure Compendium Packs. Enable **Scan linked creatures in Journals** to also inspect `@UUID[...]` creature links directly from chapter text.
-- **Spoiler-Free Analysis:** Aggregates skill check frequencies (`@Check[...]`), Lore skills, languages, common creature themes, haunt/trap balance, level range, helpful damage types/materials (from weaknesses and resistance bypasses), and build watch-outs (common immunities, frequent saving throws, dark environments).
-- **Curate Before Creating:** Toggle off any item that would spoil a late-campaign twist, click any skill's priority badge to adjust **Strong / Rec / Useful**, and add your own intro blurb or house rules (such as Free Archetype or starting town notes).
-- **Generate Journal:** Click **Generate Player's Guide Journal** to create a formatted Foundry Journal Entry. Leave **Share with Players immediately** unchecked to review it privately first, or check it to grant Observer permission right away.
-
----
-
-## 17. Custom Item & Rule Element Builder (GM Only)
-
-Open from the **Planning GM Utilities** menu (**Custom Item Builder**) or the `PF2e Custom Item & Rule Builder` macro. Lets you build homebrew PF2e items, relics, and rule elements visually without having to memorize JSON keys.
-
-- **Build New or Edit Existing:** Create a new Worn/Held Item, Weapon, Armor, Consumable, Effect, Feat/Boon, or Relic (with aspect & Minor/Major/Grand gift helpers), **or** drag any existing item from your Items sidebar or a player's sheet onto the top panel to edit its rules directly.
-- **1-Click Starter Rules:** Instantly add common rules like skill bonuses, `+5 ft` speed, `+1d6` fire damage, level-scaling resistance, Darkvision, Fly speed, critical-hit roll notes, toggleable glowing light, or a Relic Gift starter bundle.
-- **Visual Rule Editor:** Configure `FlatModifier`, `DamageDice`, `Resistance`, `Weakness`, `Immunity`, `Sense`, `BaseSpeed`, `RollOption` (sheet toggle switches), `Note`, `TokenLight`, `GrantItem` (drag-and-drop any feat/condition/item to auto-fill its UUID), and Languages.
-- **Easy Toggle Wiring:** Adding a **Toggle Switch** (`RollOption`) automatically makes it selectable in the **When Active** dropdown of every other rule on the item so activated powers and relic gifts work with zero manual predicate typing.
-- **Create, Give, or Copy JSON:** Create the item in your Items sidebar, drop it straight onto the selected token's inventory, save updated rules back onto an existing item, or expand **Live PF2e JSON Preview** to copy clean JSON.
+- **Build New or Edit Existing:** Create custom Equipment, Weapons, Armor, Consumables, Effects, Feats, or Relics—or drag any existing item onto the window to add or edit its Rule Elements visually.
+- **1-Click Starters & Visual Rules:** Quickly add skill bonuses, speed boosts, extra damage dice, resistances, weaknesses, immunities, senses, lights, languages, roll notes, granted items/feats (drag-and-drop), and on/off sheet toggles—then wire any rule to a toggle from a dropdown with no manual JSON typing.
+- **Output:** Create in your Items sidebar, drop directly onto the selected token's inventory, save back onto an existing item, or copy the JSON preview.
 
 ---
 
-## 18. Monster & Hazard Builder (GM Only)
+## 14. Player's Guide Generator
 
-Open from the **Planning GM Utilities** menu (**Monster & Hazard Builder**) or the `PF2e Monster & Hazard Builder` macro. Combines a **Hazard Builder** and a **Monster Builder** in one lightweight window backed by official PF2e Remaster GM Core tables.
+Open from **Planning GM Utilities** or the `PF2e Player's Guide Generator` macro.
 
-### Hazard Builder Tab (Levels −1 to 20)
-- **Build New or Load Existing:** Build a custom hazard from scratch using starter presets **or** load any existing World, Scene Token, or Compendium Hazard (via dropdown, **From Selected Token**, or drag-and-drop) to customize its DCs, Disable options, Routine, and effects, then **Save Over** or **Create New Copy**.
-- **Starter Presets:** 1-click starting templates for **Falling Wood**, **Rushing Water**, **Smelly Corpses**, **Blade / Dart Trap**, **Hidden Pit**, **Restless Haunt**, **Arcane Rune**, or a **Blank Hazard**—each scales cleanly to whatever level you pick.
-- **Simple vs. Complex & Physical Body:** Toggle Simple (single trigger) vs. Complex (initiative + routine), mark obvious environmental hazards as auto-detected, and turn off **Has Physical Body** for intangible hazards (like carrion fumes, rushing water, or haunts).
-- **GM Core Tables & Overrides:** Pick Low / High / Extreme tiers for Stealth DC, Disable DC, AC, Saves, Save DC, Attack Bonus, and Simple/Complex Damage (with Hardness, HP, and Broken Threshold calculated automatically), or type a custom override into any field.
-- **Clickable PF2e Rolls:** Trigger effects, Disable text, and Routines automatically convert `{damage}`, `{save}`, and `{cond:Prone}` / `{cond:Sickened:1}` placeholders into native PF2e `@Check[...]`, `@Damage[...]`, and condition `@UUID` links.
-
-### Monster Builder Tab (Levels −1 to 24)
-- **Build New or Load Existing:** Build a custom monster from scratch **or** load any existing World, Canvas Token, or Compendium NPC (via the dropdown, **From Selected Token**, or drag-and-drop) to tweak its stats, strikes, and abilities, then either **Save Over** the original World/Token actor or **Create New Copy** (preserving its portrait, gear, lore, and existing spells).
-- **Role Roadmaps:** 1-click starting profiles for **Brute**, **Soldier**, **Skirmisher**, **Sniper**, **Spellcaster**, **Boss / Solo**, **Trickster**, or **Blank**, setting official GM Core tiers for AC, HP, Perception, Saves, Ability Modifiers, Speed, Skills, and default Strikes.
-- **Mix-and-Match Abilities Kit:** Pick from role-suggested and categorized curated PF2e abilities (Reactive Strike, Grab, Improved Grab, Knockdown, Push, Wide Swipe, Sneak Attack, Pack Attack, Pounce, Trample, Constrict, Engulf, Ferocity, Fast Healing, Breath Weapon, Frightful Presence, Stench Aura, Scent, Tremorsense, and more) whose DCs, damage dice, and condition links scale automatically to the monster's level—**or** switch to the **PF2e Glossary** tab to search and attach official `pf2e.bestiary-ability-glossary-srd` abilities, or compose a custom ability with 1-click scaled `@Check` / `@Damage` tag buttons.
-- **Optional Spellcasting & Map Placement:** Enable spellcasting to generate a native PF2e `spellcastingEntry` with level-scaled Spell DC, Spell Attack, slots, and optional auto-filled common spells from `pf2e.spells-srd`. Click **Create** to open the new Actor sheet or **Create & Place on Map** to click directly on the canvas.
+- **Pick What to Scan:** Expand any collapsible section (**Journals**, **Scenes**, **Actors**, or **Compendium Packs**, with collapsible folders) to scan your campaign or AP.
+- **Spoiler-Free Recommendations:** Tallies skill checks, Lore skills, languages, creature themes, trap/haunt balance, level range, helpful damage types/materials, and build watch-outs.
+- **Curate & Generate:** Toggle off anything spoilery, adjust skill ratings (**Strong / Rec / Useful**), add your own house rules or intro notes, and generate a formatted Player's Guide journal (kept GM-only until you're ready to share).
 
 ---
 
-## 19. Performance Profiler (GM Only)
+## 15. Scene Links
 
-Enabled by default and strictly GM-only (can be turned off in Module Settings). Press `Shift + P` or click the gauge icon in **Planning GM Utilities**.
+Connect world maps, town maps, and dungeon levels with clickable map pins.
 
-- **Overview & Mini HUD:** Shows current FPS, frame time, memory usage, stutters above your configured threshold, and an optional tiny floating HUD pill.
-- **Modules Leaderboard:** Lists active modules by errors, stutters, hook time, asset size, and stored data size, with a shortcut to Manage Modules.
-- **Hook Profiler & Spikes:** Run a 10-second burst or live profile to see which modules spike during movement, combat, or opening sheets.
-- **PF2e World Audit:** Scans for common slowdowns like oversized chat logs, heavy scenes (walls, lights, tokens, image sizes), and bloated actors.
-- **Errors Log & Export:** Tracks module errors and lets you copy a plain text summary report to your clipboard.
+- **Create a Link:** Drag any scene from the Scenes sidebar onto the map, use **Place Scene Link** in **Planning GM Utilities**, or link a scene from any map note's config window.
+- **Use a Link:** Double-click a pin (or single-click if enabled in settings) to **View Privately**, **Activate**, **Activate & Place Party**, **Open Journal**, or open **Scene Config**. Hold `Shift` to activate immediately, `Ctrl` to view privately, or `Alt` for Scene Config.
 
 ---
 
-## 20. QoL Improvements
+## 16. AP Journal Editor
 
-Toggleable quality-of-life enhancements under **Module Settings → QoL Improvements** with zero idle overhead when disabled:
+Open from **Planning GM Utilities** or the **Feather** icon on the journal editor toolbar.
 
-- **Icon-Only Sheet Header Buttons (GM & Players, Client Setting):** Collapses text labels on crowded Actor, Item, and Journal sheet header bars (such as Tokenizer, Gallery, Animations, Prototype Token, Configure, Scale, and Close) down to clean icons while automatically preserving hover tooltips (`data-tooltip` / `aria-label`). Any module button that lacks an icon keeps its text label automatically so nothing becomes invisible.
-- **Right-Click Move to Folder & Bulk Move (GM Only):** Right-click any World Actor, Item, Scene, Journal Entry, Macro, RollTable, Playlist, or Card Stack in the sidebar and choose **Move to Folder...** to send it to any nested folder (or back to the Root Directory) without dragging across long directories. Expand **Bulk Move Additional ...** inside the dialog—or right-click any sidebar folder and choose **Bulk Move Items Here...**—to filter (Root Only, Same Folder, All, or specific folder + search) and move multiple documents in a single batch.
+- **AP Formatting:** Insert read-aloud boxes, GM callouts (Treasure, Tactics, Hazards, Investigation, XP, Secrets), GM-only blocks, two-column layouts, and encounter headers.
+- **Cards & Check Tables:** Search your world to insert clickable Scene, Creature, or Item cards, or generate 4-degree PF2e skill check tables and inline checks. Drag previews into an open journal or click **Insert into Journal**.
 
 ---
 
-## 21. Module Settings
+## 17. Media Finder
 
-Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities**. Settings are organized into top-level sections matching the sidebar menus (**Session GM Utilities**, **Planning GM Utilities**, **QoL Improvements**, and **Macros & General**), and every feature has its own **Enable** toggle:
+Open from **Planning GM Utilities** (GM-only). Search art and audio across your installed modules—even modules that aren't enabled in your world—plus any custom folders.
+
+- **Lightweight Local Index:** Open the **Sources** tab to pick installed modules (enabled or disabled) or click **Add Index Folder** to include a custom folder. The index stays locally in your browser so it never bloats your world or slows down players. If you disable Media Finder in settings, you'll be asked whether to keep or clear the cached index.
+- **Images Tab:**
+  - Filter by **All**, **Tokens**, **Portraits**, **Art**, or **Maps**, with **Hide Maps** on by default (clicking **Maps** shows them immediately).
+  - Select a token on the canvas or open an Actor sheet to set the **Replacement Target**, then click **Portrait**, **Token**, or **Both** on any card to swap art in one click.
+  - Drag any image straight onto the canvas to place a Tile, or onto an Actor sheet portrait (check **Sync Token** to update the token texture at the same time).
+- **Audio Tab:** Filter by **All**, **Music**, **Ambience**, or **SFX**. Preview privately in your own headphones, click **Play Live** to broadcast directly to players without importing, queue into **Sound Pad Up Next**, drag onto Sound Pad/Playlists, or add to a Foundry Playlist.
+
+---
+
+## 18. Quick File Browser
+
+Open with `Shift + F` or from **Planning GM Utilities**.
+
+- **Fast Browsing:** Navigate Foundry folders without opening a sheet, save labeled bookmarks, create subfolders, and filter files.
+- **Inline Previews & Batch Upload:** Preview images, audio, and video in place, drag multiple files from your computer to upload them in a batch, or scan nested subfolders on demand.
+
+---
+
+## 19. PF2e Character Checker
+
+Open from **Planning GM Utilities**, the macro, or the checklist button on a character sheet.
+
+- **Party Audit:** Checks PCs for missing Ancestry, Heritage, Background, Class, Deity, Languages, Attribute Boosts, Feat slots, Skills, Lore, Crafting/Alchemist formulas, and Spellcasting (including Dual Class, Free Archetype, Ancestry Paragon, and Gradual Ability Boosts).
+- **Whisper Checklist & Sheet Guides:** Whisper a clean missing-items recap to a player in one click, and view compact progress guides on Character Sheets (toggleable in settings).
+- **Auto-Add & Sync Spellcasting:** Automatically creates or syncs missing spellcasting entries and slot counts for primary classes, dual classes, archetypes, and focus spells without wiping prepared spells.
+- **Compendium Browser Quick-Add:** Adds an **Add** button and **Selected Actor** picker inside PF2e's native Compendium Browser (**Feats**, **Spells** including Spell Preparation, **Formulas** when opened from Crafting, and **Equipment** rows without Take/Buy) for both GMs and players. Auto-closes after adding Feats by default (configurable in settings).
+
+---
+
+## 20. PF2e Level Planner
+
+Open from **Planning GM Utilities** (or Player Utilities), Character Sheets, or PF2e Character Checker.
+
+- **Level 1–20 Planning:** Switch between **Level X Plan**, **Roadmap**, and **Plan Summary** to plan feats, spells, boosts, skill increases, languages, and formulas across all 20 levels using your character's active PF2e variant rules.
+- **Easy Picking:** Open PF2e's Compendium Browser pre-filtered for any slot or spell rank, or use Quick Pick search.
+- **Apply Level Up & De-Level:** Apply planned choices in one click (or when leveling up on the character sheet), or click **De-Level** to roll a character back to an earlier level while keeping their choices saved in the plan.
+
+---
+
+## 21. Performance Profiler
+
+Press `Shift + P` or open from **Planning GM Utilities** (GM-only).
+
+- **Overview & Mini HUD:** Shows FPS, frame time, memory, stutters above your threshold, and an optional compact floating HUD pill.
+- **Modules & Hook Profiler:** View active modules by errors, stutters, hook time, and data size, or run a live/10-second burst profile to spot lag spikes.
+- **World Audit & Export:** Flags oversized chat logs, heavy scenes, and bloated actors, tracks module errors, and copies a plain-text report to your clipboard.
+
+---
+
+## 22. QoL Improvements
+
+Individual Foundry quality-of-life tweaks under **Module Settings → QoL Improvements** (all enabled by default; zero overhead when off):
+
+- **Icon-Only Sheet Header Buttons (Per-User, GM & Players):** Turns crowded Actor, Item, and Journal header bar buttons into clean icons while keeping hover tooltips (buttons without icons keep their text automatically).
+- **Right-Click Move to Folder & Bulk Move (GM Only):** Right-click any World Actor, Item, Scene, Journal, Macro, RollTable, Playlist, or Card Stack to move it straight to any nested folder (or **Root (No Folder)**) without dragging. Right-click any folder and choose **Bulk Move Here...** to move multiple entries at once.
+- **Item Property Runes (Item Sheet, Per-User):** Displays attached Property Rune names and descriptions directly on Weapon and Armor item sheets.
+- **Item Property Runes (Actor Sheet, Per-User):** Shows attached Property Rune names and descriptions alongside the normal item description when expanding weapons or armor on Actor sheets.
+- **Weapon Base Damage (Per-User):** Displays a weapon's base damage (including Striking runes) below its price on Weapon sheets.
+- **Hide 'Sell All Treasure' Button (World):** Hides the Sell All Treasure button on inventory sheets so players don't accidentally sell important items.
+- **Highlight Party-Known Creature Languages (GM Only):** Color-codes languages on NPC sheets by party familiarity—**blue** (known by 2+ PCs), **yellow** (known by 1 PC), and **red** (unknown)—with a hover tooltip listing who speaks each language.
+
+---
+
+## 23. Module Settings
+
+Found under **Game Settings → Configure Settings → PF2e Awesome GM Utilities**. Every feature has its own enable toggle (all on by default).
 
 | Group | Section | Setting | Default | What It Does |
 | :--- | :--- | :--- | :--- | :--- |
 | **Session GM Utilities** | PF2e GM Screen | Enable PF2e GM Screen | On | Enables PF2e GM Screen (`Shift + G`), toolbar button, and macro. |
+| **Session GM Utilities** | Roll Prompter | Enable Roll Prompter | On | Enables Roll Prompter, player roll popups, and journal check integration. |
+| **Session GM Utilities** | Roll Prompter | Roll Prompter: Default Prompt Toggle | Hide | Sets whether the Prompt title/text toggle starts as **Hide** or **Show** (GM). |
+| **Session GM Utilities** | Roll Prompter | Roll Prompter: Journal Check Click Mode | Add Clicked Check | Choose whether clicking a journal check appends only that check or replaces with all checks in the paragraph (GM). |
 | **Session GM Utilities** | Sound Pad | Enable Sound Pad | On | Enables Sound Pad, its Playlists button, `Shift + M`, and macros. |
-| **Session GM Utilities** | Sound Pad | Auto-Stop Other Music Tracks | On | Fades out currently playing background music when starting a new music track. |
+| **Session GM Utilities** | Sound Pad | Auto-Stop Other Music Tracks | On | Fades out currently playing music when starting a new music track. |
 | **Session GM Utilities** | Sound Pad | Default Fade Duration | `1.5s` | Crossfade length in seconds between music tracks. |
 | **Session GM Utilities** | Sound Pad | Sound Pad Default Volume | `40%` | Starting volume for newly mapped slots. |
-| **Session GM Utilities** | Sound Pad | Use Existing Track Volume on Drop | On | Keeps a Foundry playlist sound's existing volume when dragged onto a slot. |
-| **Session GM Utilities** | Sound Pad | Sound Pad Opacity | `100%` | Adjusts Sound Pad window transparency. |
+| **Session GM Utilities** | Sound Pad | Use Existing Track Volume on Drop | On | Keeps a playlist track's existing volume when dropped onto a slot. |
+| **Session GM Utilities** | Sound Pad | Enable Up Next Queue | On | Enables the Sound Pad Up Next track queue. |
+| **Session GM Utilities** | Sound Pad | Play Next Button Behavior | Follow Settings | Choose whether **Play Next** follows Sound Pad settings or stops the current track first. |
+| **Session GM Utilities** | Sound Pad | Sound Pad Opacity | `100%` | Window transparency for Sound Pad (GM). |
 | **Session GM Utilities** | Scene Switcher | Enable Scene Switcher | On | Enables Scene Switcher, its Scenes button, `Shift + S`, and history tracking. |
-| **Session GM Utilities** | Scene Switcher | Scene Switcher Opacity | `100%` | Adjusts Scene Switcher window transparency. |
+| **Session GM Utilities** | Scene Switcher | Scene Switcher Opacity | `100%` | Window transparency for Scene Switcher (GM). |
 | **Session GM Utilities** | Place Party | Enable Place Party | On | Enables the Place Party toolbar button and macro. |
-| **Session GM Utilities** | Quick Shapes | Enable Quick Shapes | On | Enables Quick Shapes; turn off to hide toolbar buttons and unregister all hooks. |
-| **Session GM Utilities** | Merchant Shop | Enable Merchant Shop | On | Enables Merchant Shop and player storefronts; turn off to unregister all socket listeners. |
+| **Session GM Utilities** | Quick Shapes | Enable Quick Shapes | On | Enables Quick Shapes and its Regions toolbar button. |
+| **Session GM Utilities** | Merchant Shop | Enable Merchant Shop | On | Enables Merchant Shop and player storefronts. |
 | **Session GM Utilities** | GM Sticky Note | Enable GM Sticky Note | On | Enables floating GM Sticky Notes (`Shift + N`), toolbar button, and macro. |
-| **Session GM Utilities** | GM Sticky Note | Keep Sticky Notes Open After Sending to Journal | Off | Keeps sticky notes open on screen after archiving instead of removing them. |
+| **Session GM Utilities** | GM Sticky Note | Keep Sticky Notes Open After Sending to Journal | Off | Keeps sticky notes open on screen after sending them to a journal. |
 | **Session GM Utilities** | Resource Tracker & Trackers HUD | Enable Resource Tracker & Trackers HUD | On | Enables Resource Tracker and the floating Trackers HUD (`Shift + R` / `Shift + H`). |
-| **Session GM Utilities** | Resource Tracker & Trackers HUD | Resource Tracker Opacity | `100%` | Adjusts Resource Tracker window transparency. |
-| **Session GM Utilities** | Combat Tracker | Enable Combat Tracker | On | Turns on the top-center Combat Tracker during active combat. |
+| **Session GM Utilities** | Resource Tracker & Trackers HUD | Resource Tracker Opacity | `100%` | Window transparency for Resource Tracker (GM). |
+| **Session GM Utilities** | Combat Tracker | Enable Combat Tracker | On | Shows the top-center Combat Tracker during active combat. |
 | **Session GM Utilities** | Combat Tracker | Near-Death Crimson Tint | On | Adds a subtle red tint to living combatants at 25% HP or below. |
 | **Session GM Utilities** | Combat Tracker | Active Turn Highlight Size | Extra Large | Size of the active combatant's card (Subtle, Prominent, Extra Large). |
-| **Session GM Utilities** | Combat Tracker | Active Turn Position | Centered | Place the active turn on the left or centered in the carousel. |
+| **Session GM Utilities** | Combat Tracker | Active Turn Position | Centered | Places the active turn on the Left Side or Centered in the carousel. |
 | **Session GM Utilities** | Combat Tracker | Yellow Border on Active Turn | Off | Adds a yellow outline and glow around the active turn card. |
-| **Session GM Utilities** | Combat Tracker | Card Image Source | Use Portrait | Choose between Actor Portraits, Token images, or Portraits for PCs Only. |
-| **Session GM Utilities** | Combat Tracker | Background Opacity (%) | `0%` | Adjust backdrop transparency (`0%` = floating cards and buttons over the map). |
-| **Session GM Utilities** | Combat Tracker | Show Initiative Numbers on Cards | Off | Show or hide rolled initiative badges on cards. |
-| **Session GM Utilities** | Combat Tracker | Turn Slide Animation | On | Adds a short slide transition when changing turns. |
-| **Planning GM Utilities** | Monster & Hazard Builder | Enable Monster & Hazard Builder | On | Enables Monster & Hazard Builder in Planning GM Utilities and its macro. |
-| **Planning GM Utilities** | Party Loot Generator | Enable Party Loot Generator | On | Enables Party Loot Generator in Planning GM Utilities and its macro. |
-| **Planning GM Utilities** | Custom Item Builder | Enable Custom Item Builder | On | Enables Custom Item Builder in Planning GM Utilities and its macro. |
-| **Planning GM Utilities** | Player's Guide Generator | Enable Player's Guide Generator | On | Enables Player's Guide Generator in Planning GM Utilities and its macro. |
-| **Planning GM Utilities** | Scene Links & Map Pins | Enable Scene Links & Map Pins | On | Enables map pin scene transitions, drag-to-pin, and journal scene link menus. |
-| **Planning GM Utilities** | Scene Links & Map Pins | Scene Link Default Action | Prompt Dialog | Action when clicking a scene pin (Prompt, View Privately, or Activate). |
-| **Planning GM Utilities** | Scene Links & Map Pins | Default Map Pin Icon | Castle | Default icon used when dragging a scene onto the canvas. |
-| **Planning GM Utilities** | Scene Links & Map Pins | Single-Click Map Pin Transition | Off | Opens scene link pins on single-click instead of double-click. |
+| **Session GM Utilities** | Combat Tracker | Card Image Source | Use Portrait | Choose Actor Portraits, Token images, or Portraits for PCs Only. |
+| **Session GM Utilities** | Combat Tracker | Background Opacity (%) | `0%` | Backdrop opacity behind the Combat Tracker (`0%` = transparent). |
+| **Session GM Utilities** | Combat Tracker | Show Initiative Numbers on Cards | Off | Shows rolled initiative numbers on combatant cards. |
+| **Session GM Utilities** | Combat Tracker | Turn Slide Animation | On | Animates card transitions when changing turns. |
+| **Planning GM Utilities** | Monster & Hazard Builder | Enable Monster & Hazard Builder | On | Enables Monster & Hazard Builder and its macro. |
+| **Planning GM Utilities** | Party Loot Generator | Enable Party Loot Generator | On | Enables Party Loot Generator and its macro. |
+| **Planning GM Utilities** | Custom Item Builder | Enable Custom Item Builder | On | Enables Custom Item Builder and its macro. |
+| **Planning GM Utilities** | Player's Guide Generator | Enable Player's Guide Generator | On | Enables Player's Guide Generator and its macro. |
+| **Planning GM Utilities** | Scene Links | Enable Scene Links | On | Enables drag-to-pin scene links and transition menus. |
+| **Planning GM Utilities** | Scene Links | Scene Link Default Action | Prompt | Action when clicking a scene link (Prompt, View Privately, or Activate). |
+| **Planning GM Utilities** | Scene Links | Default Scene Link Icon | Castle | Default icon used when placing a scene link on the map. |
+| **Planning GM Utilities** | Scene Links | Single-Click Scene Link | Off | Opens scene links on single-click instead of double-click (GM). |
 | **Planning GM Utilities** | AP Journal Editor | Enable AP Journal Editor | On | Enables AP Journal Editor and the journal toolbar feather icon. |
+| **Planning GM Utilities** | Media Finder | Enable Media Finder | On | Enables cross-module Art & Audio search (asks whether to keep or clear cache when turned off). |
 | **Planning GM Utilities** | Quick File Browser | Enable Quick File Browser | On | Enables Quick File Browser (`Shift + F`), toolbar button, and macro. |
-| **Planning GM Utilities** | PF2e Character Checker | Enable PF2e Character Checker | On | Enables PF2e Character Checker and inline character sheet guides. |
-| **Planning GM Utilities** | PF2e Character Checker | Show Character Sheet Completeness Guides | On | Shows inline build progress reminders on PF2e character sheets. |
-| **Planning GM Utilities** | PF2e Character Checker | Allow Players to Auto-Add & Sync Spellcasting | On | Lets players use the auto-create/sync spellcasting buttons on their own sheets. |
-| **Planning GM Utilities** | PF2e Character Checker | Compendium Browser: Quick-Add Button | On | Adds a lightweight `+ Add` button to PF2e Compendium Browser (Feats, Spells, and Equipment without Take/Buy) for GMs and Players. |
-| **Planning GM Utilities** | PF2e Character Checker | Compendium Browser: Auto-Close After Adding Feats | On | Automatically closes the Compendium Browser after quick-adding a Feat. |
-| **Planning GM Utilities** | PF2e Character Checker | Compendium Browser: Auto-Close After Adding Spells & Equipment | Off | Automatically closes the Compendium Browser after quick-adding a Spell or Equipment item. |
-| **Planning GM Utilities** | PF2e Level Planner | Enable PF2e Level Planner | On | Enables PF2e Level Planner and the guided level-up assistant. |
-| **Planning GM Utilities** | Performance Profiler | Enable Performance Profiler | On | Enables Performance Profiler in Planning GM Utilities (`Shift + P`). |
-| **Planning GM Utilities** | Performance Profiler | Stutter / Frame Spike Threshold (ms) | `100ms` | Minimum freeze duration before a frame spike is logged. |
-| **QoL Improvements** | QoL Improvements | Icon-Only Sheet Header Buttons | On | Collapses Actor, Item, and Journal sheet header buttons to icons with hover tooltips (per-user setting for GM & Players). |
-| **QoL Improvements** | QoL Improvements | Right-Click Move to Folder & Bulk Move | On | Adds right-click `Move to Folder...` on World sidebar entries and `Bulk Move Items Here...` on folders (GM-only). |
-| **Macros & General** | Macros & General | Auto-Sync GM Utilities Macros | On | Automatically creates and updates macros in the `PF2e Awesome GM Utilities` folder for enabled utilities. |
+| **Planning GM Utilities** | PF2e Character Checker | Enable PF2e Character Checker | On | Enables PF2e Character Checker and sheet build guides. |
+| **Planning GM Utilities** | PF2e Character Checker | Show Character Sheet Completeness Guides | On | Shows compact build progress reminders on character sheets. |
+| **Planning GM Utilities** | PF2e Character Checker | Allow Players to Auto-Add & Sync Spellcasting | On | Lets players use the auto-create/sync spellcasting buttons on their sheets. |
+| **Planning GM Utilities** | PF2e Character Checker | Compendium Browser: Quick-Add Button | On | Adds an **Add** button and actor picker inside PF2e's Compendium Browser (GM & Players). |
+| **Planning GM Utilities** | PF2e Character Checker | Compendium Browser: Auto-Close After Adding Feats | On | Closes the Compendium Browser after quick-adding a Feat (per-user). |
+| **Planning GM Utilities** | PF2e Character Checker | Compendium Browser: Auto-Close After Adding Spells & Equipment | Off | Closes the Compendium Browser after quick-adding a Spell or Equipment item (per-user). |
+| **Planning GM Utilities** | PF2e Level Planner | Enable PF2e Level Planner | On | Enables PF2e Level Planner and guided level-ups. |
+| **Planning GM Utilities** | Performance Profiler | Enable Performance Profiler | On | Enables Performance Profiler (`Shift + P`). |
+| **Planning GM Utilities** | Performance Profiler | Stutter / Frame Spike Threshold (ms) | `100ms` | Minimum freeze length before a frame spike is logged. |
+| **QoL Improvements** | QoL Improvements | Icon-Only Sheet Header Buttons | On | Collapses Actor, Item, and Journal header buttons to icons with hover tooltips (per-user). |
+| **QoL Improvements** | QoL Improvements | Right-Click Move to Folder & Bulk Move | On | Adds right-click **Move to Folder...** and folder **Bulk Move Here...** options (GM). |
+| **QoL Improvements** | QoL Improvements | Item Property Runes (Item Sheet) | On | Shows attached Property Rune names and descriptions on Weapon and Armor sheets (per-user). |
+| **QoL Improvements** | QoL Improvements | Item Property Runes (Actor Sheet) | On | Shows attached Property Rune names and descriptions in expanded Actor item summaries (per-user). |
+| **QoL Improvements** | QoL Improvements | Weapon Base Damage | On | Shows base weapon damage (including Striking runes) below price on Weapon sheets (per-user). |
+| **QoL Improvements** | QoL Improvements | Hide 'Sell All Treasure' Button | On | Hides the Sell All Treasure button on inventory sheets. |
+| **QoL Improvements** | QoL Improvements | Highlight Party-Known Creature Languages | On | Highlights NPC sheet languages by party familiarity with a hover tooltip (GM). |
+| **Macros & General** | Macros & General | Auto-Sync GM Utilities Macros | On | Automatically creates and updates macros in the `PF2e Awesome GM Utilities` folder for enabled tools. |
 
 ---
 
-## 22. Default Keybindings
+## 24. Default Keybindings
 
 All shortcuts can be changed under **Configure Controls → PF2e Awesome GM Utilities**:
 
 | Utility | Default Shortcut | Who |
 | :--- | :--- | :--- |
-| Music & SFX Sound Pad | `Shift + M` | GM |
-| Session Scene Switcher | `Shift + S` | GM |
-| Resource & Subsystem Tracker | `Shift + R` | GM |
-| Floating Trackers HUD | `Shift + H` | GM & Players |
+| Sound Pad | `Shift + M` | GM |
+| Scene Switcher | `Shift + S` | GM |
+| Resource Tracker | `Shift + R` | GM |
+| Trackers HUD | `Shift + H` | GM & Players |
 | PF2e GM Screen | `Shift + G` | GM |
 | Quick File Browser | `Shift + F` | GM |
 | GM Sticky Note | `Shift + N` | GM |
+| Performance Profiler | `Shift + P` | GM |
 | Quick Shapes | *(Unbound by default)* | GM |
-| Performance Checker *(when enabled)* | `Shift + P` | GM |
+| Media Finder | *(Unbound by default)* | GM |
+| Roll Prompter | *(Unbound by default)* | GM |
