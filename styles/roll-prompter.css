@@ -1,0 +1,784 @@
+/**
+ * PF2e Awesome GM Utilities — Roll Prompter Stylesheet
+ * Strictly uses centralized CSS custom properties from styles/theme.css (zero raw hex, zero green).
+ */
+
+.pf2e-rp-gm-window .window-content,
+.pf2e-rp-player-window .window-content,
+.pf2e-rp-dialog .window-content {
+  padding: 0 !important;
+  background: var(--pf2e-gm-bg-main) !important;
+  color: var(--pf2e-gm-text-primary);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pf2e-rp-dialog .window-content {
+  padding: 12px 14px !important;
+}
+
+.rp-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.rp-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Cards & Form Controls                                                     */
+/* ------------------------------------------------------------------------- */
+
+.rp-card {
+  background: var(--pf2e-gm-bg-card);
+  border: 1px solid var(--pf2e-gm-border-card);
+  border-radius: 7px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.rp-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--pf2e-gm-text-cream);
+}
+
+.rp-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rp-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.71rem;
+  font-weight: 600;
+  color: var(--pf2e-gm-text-muted);
+}
+
+.rp-switch input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  --checkbox-size: 0px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.rp-switch input[type="checkbox"]::before,
+.rp-switch input[type="checkbox"]::after {
+  display: none !important;
+}
+
+.rp-switch-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 30px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--pf2e-gm-bg-input);
+  border: 1px solid var(--pf2e-gm-border-input);
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.rp-switch-thumb {
+  width: 12px;
+  height: 12px;
+  margin-left: 1px;
+  border-radius: 50%;
+  background: var(--pf2e-gm-text-muted);
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.rp-switch input[type="checkbox"]:checked + .rp-switch-track {
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.3);
+  border-color: var(--pf2e-gm-cyan);
+}
+
+.rp-switch input[type="checkbox"]:checked + .rp-switch-track .rp-switch-thumb {
+  transform: translateX(14px);
+  background: var(--pf2e-gm-cyan-bright);
+}
+
+.rp-switch input[type="checkbox"]:checked ~ .rp-switch-label {
+  color: var(--pf2e-gm-cyan-tint-text);
+}
+
+.rp-input,
+.rp-select,
+.rp-textarea {
+  width: 100%;
+  background: var(--pf2e-gm-bg-input) !important;
+  border: 1px solid var(--pf2e-gm-border-input) !important;
+  border-radius: 5px !important;
+  color: var(--pf2e-gm-text-white) !important;
+  font-size: 0.79rem !important;
+  padding: 4px 8px !important;
+  box-sizing: border-box;
+}
+
+.rp-input,
+.rp-select {
+  height: 29px !important;
+}
+
+.rp-textarea {
+  resize: vertical;
+  min-height: 48px;
+  line-height: 1.35;
+  font-family: inherit;
+}
+
+.rp-input:focus,
+.rp-select:focus,
+.rp-textarea:focus {
+  border-color: var(--pf2e-gm-cyan) !important;
+  outline: none;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Quick DC Chips & Option Rows                                              */
+/* ------------------------------------------------------------------------- */
+
+.rp-dc-chips,
+.rp-head-btns {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.rp-chip {
+  height: auto !important;
+  min-height: 21px !important;
+  padding: 2px 7px !important;
+  line-height: 1.15 !important;
+  border-radius: 4px !important;
+  background: var(--pf2e-gm-bg-inset) !important;
+  border: 1px solid var(--pf2e-gm-border-subtle) !important;
+  color: var(--pf2e-gm-text-subtle) !important;
+  font-size: 0.69rem !important;
+  font-weight: 600 !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  cursor: pointer;
+}
+
+.rp-chip:hover {
+  background: var(--pf2e-gm-bg-btn-hover) !important;
+  border-color: var(--pf2e-gm-border-btn) !important;
+  color: var(--pf2e-gm-text-white) !important;
+}
+
+.rp-chip.is-party {
+  background: rgba(var(--pf2e-gm-yellow-rgb), 0.16) !important;
+  border-color: rgba(var(--pf2e-gm-yellow-rgb), 0.5) !important;
+  color: var(--pf2e-gm-yellow-bright) !important;
+}
+
+.rp-opt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rp-opt-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: 5px;
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+}
+
+.rp-opt-row.is-selected {
+  border-color: rgba(var(--pf2e-gm-cyan-rgb), 0.5);
+}
+
+.rp-opt-type {
+  flex: 1 1 155px;
+  min-width: 120px;
+}
+
+.rp-opt-lore {
+  flex: 1 1 130px;
+  min-width: 100px;
+}
+
+.rp-dc-wrap {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--pf2e-gm-text-muted);
+}
+
+.rp-opt-dc {
+  width: 58px !important;
+  text-align: center;
+}
+
+.rp-check-inline {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.74rem;
+  color: var(--pf2e-gm-text-secondary);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.rp-check-inline input[type="checkbox"],
+.rp-target-pill input[type="checkbox"] {
+  --checkbox-size: 14px;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  flex: 0 0 auto;
+  accent-color: var(--pf2e-gm-cyan);
+  cursor: pointer;
+}
+
+.rp-opt-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Target Character Pills & Settings Row                                     */
+/* ------------------------------------------------------------------------- */
+
+.rp-target-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.rp-target-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 5px;
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  font-size: 0.76rem;
+  color: var(--pf2e-gm-text-subtle);
+  cursor: pointer;
+  user-select: none;
+}
+
+.rp-target-pill.is-checked {
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.14);
+  border-color: rgba(var(--pf2e-gm-cyan-rgb), 0.5);
+  color: var(--pf2e-gm-text-white);
+}
+
+.rp-empty-note {
+  font-size: 0.75rem;
+  color: var(--pf2e-gm-text-muted);
+  padding: 4px 0;
+}
+
+.rp-settings-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding-top: 6px;
+  border-top: 1px solid var(--pf2e-gm-border-subtle);
+}
+
+.rp-push-right {
+  margin-left: auto;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Active Live Results Tracker                                               */
+/* ------------------------------------------------------------------------- */
+
+.rp-tracker-card {
+  border-color: rgba(var(--pf2e-gm-yellow-rgb), 0.45);
+}
+
+.rp-track-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rp-track-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: var(--pf2e-gm-bg-inset);
+  border: 1px solid var(--pf2e-gm-border-subtle);
+  font-size: 0.77rem;
+}
+
+.rp-track-name {
+  flex: 0 0 135px;
+  min-width: 90px;
+  color: var(--pf2e-gm-text-cream);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rp-track-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--pf2e-gm-text-secondary);
+}
+
+.rp-track-waiting {
+  flex: 1 1 auto;
+  color: var(--pf2e-gm-text-muted);
+  font-style: italic;
+}
+
+.rp-gm-roll-wrap {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.rp-gm-roll-opt {
+  width: 145px !important;
+  height: 24px !important;
+  font-size: 0.72rem !important;
+  padding: 1px 6px !important;
+}
+
+.rp-deg-badge,
+.pf2e-rp-sum-deg {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.deg-crit-success {
+  background: rgba(var(--pf2e-gm-yellow-rgb), 0.24);
+  border: 1px solid var(--pf2e-gm-yellow);
+  color: var(--pf2e-gm-yellow-bright);
+}
+
+.deg-success {
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.22);
+  border: 1px solid var(--pf2e-gm-cyan);
+  color: var(--pf2e-gm-cyan-tint-text);
+}
+
+.deg-failure {
+  background: rgba(var(--pf2e-gm-rose-rgb), 0.22);
+  border: 1px solid var(--pf2e-gm-rose);
+  color: var(--pf2e-gm-rose-soft);
+}
+
+.deg-crit-failure {
+  background: rgba(var(--pf2e-gm-pink-rgb), 0.26);
+  border: 1px solid var(--pf2e-gm-pink);
+  color: var(--pf2e-gm-text-white);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Buttons & Footer                                                          */
+/* ------------------------------------------------------------------------- */
+
+.rp-footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--pf2e-gm-bg-sidebar);
+  border-top: 1px solid var(--pf2e-gm-border-card);
+}
+
+.rp-footer-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rp-icon-btn {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 4px !important;
+  background: var(--pf2e-gm-bg-btn) !important;
+  border: 1px solid var(--pf2e-gm-border-subtle) !important;
+  color: var(--pf2e-gm-text-btn) !important;
+  cursor: pointer;
+}
+
+.rp-icon-btn.is-danger:hover {
+  background: var(--pf2e-gm-danger-btn-bg) !important;
+  color: var(--pf2e-gm-text-white) !important;
+}
+
+.rp-mini-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 26px !important;
+  padding: 0 10px !important;
+  line-height: 1 !important;
+  border-radius: 5px !important;
+  background: var(--pf2e-gm-bg-btn) !important;
+  border: 1px solid var(--pf2e-gm-border-btn) !important;
+  color: var(--pf2e-gm-text-btn) !important;
+  font-size: 0.74rem !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rp-mini-btn:hover:not(:disabled) {
+  background: var(--pf2e-gm-bg-btn-hover) !important;
+  color: var(--pf2e-gm-text-white) !important;
+}
+
+.rp-mini-btn.is-danger {
+  border-color: rgba(var(--pf2e-gm-rose-rgb), 0.5) !important;
+  color: var(--pf2e-gm-rose-soft) !important;
+}
+
+.rp-mini-btn.is-danger:hover:not(:disabled) {
+  background: var(--pf2e-gm-danger-btn-bg) !important;
+  color: var(--pf2e-gm-text-white) !important;
+}
+
+.rp-cta-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 30px !important;
+  padding: 0 14px !important;
+  line-height: 1 !important;
+  border-radius: 5px !important;
+  background: var(--pf2e-gm-cta-bg) !important;
+  border: 1px solid var(--pf2e-gm-cta-border) !important;
+  color: var(--pf2e-gm-text-white) !important;
+  font-size: 0.79rem !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+
+.rp-cta-btn:hover:not(:disabled) {
+  background: var(--pf2e-gm-cta-bg-hover) !important;
+}
+
+.rp-cta-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Player Prompt Popup                                                       */
+/* ------------------------------------------------------------------------- */
+
+.rp-player-root {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.rp-player-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rp-player-head strong {
+  font-size: 0.96rem;
+  color: var(--pf2e-gm-text-cream);
+}
+
+.rp-player-pc-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.18);
+  border: 1px solid rgba(var(--pf2e-gm-cyan-rgb), 0.45);
+  color: var(--pf2e-gm-cyan-tint-text);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rp-player-actor-sel {
+  width: auto !important;
+  max-width: 170px;
+  height: 26px !important;
+  font-size: 0.74rem !important;
+}
+
+.rp-player-desc {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--pf2e-gm-bg-card);
+  border: 1px solid var(--pf2e-gm-border-card);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--pf2e-gm-text-secondary);
+  white-space: pre-wrap;
+}
+
+.rp-player-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rp-player-opt-btn {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 36px !important;
+  padding: 7px 12px !important;
+  border-radius: 6px !important;
+  background: var(--pf2e-gm-bg-card) !important;
+  border: 1px solid var(--pf2e-gm-border-btn) !important;
+  color: var(--pf2e-gm-text-primary) !important;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.rp-player-opt-btn:hover:not(:disabled) {
+  background: var(--pf2e-gm-bg-btn-hover) !important;
+  border-color: var(--pf2e-gm-yellow) !important;
+  color: var(--pf2e-gm-text-white) !important;
+}
+
+.rp-player-opt-left,
+.rp-player-opt-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rp-player-opt-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.rp-player-opt-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+
+.rp-player-opt-tag.is-untrained {
+  background: var(--pf2e-gm-bg-inset);
+  color: var(--pf2e-gm-text-muted);
+}
+
+.rp-player-opt-tag.is-secret {
+  background: rgba(var(--pf2e-gm-purple-rgb), 0.25);
+  border: 1px solid var(--pf2e-gm-purple-bright);
+  color: var(--pf2e-gm-purple-pale);
+}
+
+.rp-player-opt-dc {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(var(--pf2e-gm-yellow-rgb), 0.18);
+  color: var(--pf2e-gm-yellow-bright);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.rp-player-opt-mod {
+  min-width: 32px;
+  text-align: right;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--pf2e-gm-cyan-bright);
+}
+
+.rp-player-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  color: var(--pf2e-gm-text-muted);
+}
+
+.rp-rolled-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.2);
+  color: var(--pf2e-gm-cyan-bright);
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Save-to-Journal Dialog, Journal Cards, Inline Pull Button & Chat Summary  */
+/* ------------------------------------------------------------------------- */
+
+.rp-dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.rp-dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--pf2e-gm-text-secondary);
+}
+
+.rp-dialog-hint {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--pf2e-gm-text-muted);
+  line-height: 1.4;
+}
+
+.pf2e-rp-journal-card {
+  padding: 8px 12px;
+  margin: 8px 0;
+  border-radius: 6px;
+  border: 1px solid rgba(var(--pf2e-gm-purple-rgb), 0.45);
+  background: rgba(var(--pf2e-gm-purple-rgb), 0.08);
+}
+
+.pf2e-rp-journal-links {
+  margin: 6px 0 0 !important;
+  font-size: 0.88em;
+}
+
+.pf2e-rp-journal-action {
+  cursor: pointer;
+}
+
+.pf2e-rp-inline-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  padding: 0 !important;
+  margin: 0 3px 0 2px !important;
+  vertical-align: middle;
+  border-radius: 4px !important;
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.18) !important;
+  border: 1px solid rgba(var(--pf2e-gm-cyan-rgb), 0.5) !important;
+  color: var(--pf2e-gm-cyan-bright) !important;
+  font-size: 0.68rem !important;
+  line-height: 1 !important;
+  cursor: pointer;
+}
+
+.pf2e-rp-inline-btn:hover {
+  background: rgba(var(--pf2e-gm-cyan-rgb), 0.35) !important;
+  color: var(--pf2e-gm-text-white) !important;
+}
+
+.pf2e-rp-summary-card {
+  background: var(--pf2e-gm-bg-card);
+  border: 1px solid var(--pf2e-gm-border-red);
+  border-radius: 6px;
+  overflow: hidden;
+  color: var(--pf2e-gm-text-primary);
+}
+
+.pf2e-rp-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  background: var(--pf2e-gm-header-bg);
+  color: var(--pf2e-gm-text-header);
+  font-size: 0.8rem;
+}
+
+.pf2e-rp-summary-head span {
+  font-size: 0.68rem;
+  opacity: 0.85;
+}
+
+.pf2e-rp-summary-body {
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pf2e-rp-sum-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+}
+
+.pf2e-rp-sum-row.is-waiting {
+  opacity: 0.65;
+}
+
+.pf2e-rp-sum-name {
+  font-weight: 700;
+  color: var(--pf2e-gm-text-cream);
+}
+
+.pf2e-rp-sum-detail,
+.pf2e-rp-sum-val {
+  flex: 1 1 auto;
+  color: var(--pf2e-gm-text-secondary);
+}

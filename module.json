@@ -1,7 +1,7 @@
 {
   "id": "pf2e-awesome-gm-utilities",
   "title": "PF2e Awesome GM Utilities",
-  "version": "2.1.9",
+  "version": "2.2.1",
   "compatibility": {
     "minimum": "14",
     "verified": "14"
@@ -34,6 +34,7 @@
     "styles/browser-quick-add.css",
     "styles/creature-builder.css",
     "styles/media-finder.css",
+    "styles/roll-prompter.css",
     "styles/qol-tweaks.css"
   ],
   "languages": [

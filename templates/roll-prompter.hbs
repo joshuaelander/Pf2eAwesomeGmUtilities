@@ -1,0 +1,192 @@
+<div class="rp-root">
+  <div class="rp-scroll">
+
+    {{!-- 1. Prompt Narrative (Optional Toggle) --}}
+    <section class="rp-card">
+      <div class="rp-card-head">
+        <div class="rp-head-left">
+          <span>Prompt</span>
+          <label class="rp-switch" title="Include title and prompt text on the players' popup">
+            <input type="checkbox" id="rp-include-prompt" {{#if includePrompt}}checked{{/if}} />
+            <span class="rp-switch-track"><span class="rp-switch-thumb"></span></span>
+            <span class="rp-switch-label">{{#if includePrompt}}Shown{{else}}Off{{/if}}</span>
+          </label>
+        </div>
+        {{#if includePrompt}}
+        <button type="button" class="rp-mini-btn" id="rp-clear-prompt-btn" title="Clear title and prompt text">Clear</button>
+        {{/if}}
+      </div>
+      {{#if includePrompt}}
+      <input type="text" id="rp-title-input" class="rp-input" value="{{title}}" placeholder="Title (e.g. The Farm in Disrepair)" />
+      <textarea id="rp-desc-input" class="rp-textarea" rows="2" placeholder="Optional prompt shown to players (e.g. The barn is sagging — roll Nature or Survival to help.)">{{description}}</textarea>
+      {{/if}}
+    </section>
+
+    {{!-- 2. Check Options --}}
+    <section class="rp-card">
+      <div class="rp-card-head">
+        <span>Check Options</span>
+        <div class="rp-dc-chips" title="Set DC on the focused option row">
+          <button type="button" class="rp-chip is-party" data-rp-quick-dc="{{partyDc}}" title="Party Level {{partyLevel}} standard DC">Lv {{partyLevel}} ({{partyDc}})</button>
+          {{#each simpleDcs}}
+          <button type="button" class="rp-chip" data-rp-quick-dc="{{this.dc}}" title="{{this.label}} Simple DC">{{this.dc}}</button>
+          {{/each}}
+        </div>
+      </div>
+
+      <div class="rp-opt-list">
+        {{#each options}}
+        <div class="rp-opt-row {{#if this.isSelected}}is-selected{{/if}}" data-rp-row-id="{{this.id}}">
+          <select class="rp-select rp-opt-type" aria-label="Check type">
+            <optgroup label="Skills">
+              {{#each this.skills}}
+              <option value="{{this.slug}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+              {{/each}}
+            </optgroup>
+            <optgroup label="Lore">
+              <option value="lore" {{#if this.isLore}}selected{{/if}}>Custom Lore...</option>
+            </optgroup>
+            <optgroup label="Other Checks">
+              <option value="perception" {{#if this.isPerception}}selected{{/if}}>Perception</option>
+              {{#each this.saves}}
+              <option value="{{this.slug}}" {{#if this.selected}}selected{{/if}}>{{this.label}} Save</option>
+              {{/each}}
+              <option value="flat" {{#if this.isFlat}}selected{{/if}}>Flat Check</option>
+            </optgroup>
+          </select>
+
+          {{#if this.isLore}}
+          <input type="text" class="rp-input rp-opt-lore" value="{{this.loreName}}" placeholder="e.g. Farming Lore" />
+          {{/if}}
+
+          <label class="rp-dc-wrap" title="Difficulty Class (leave blank for open roll)">
+            <span>DC</span>
+            <input type="number" class="rp-input rp-opt-dc" min="0" max="99" value="{{this.dc}}" placeholder="—" />
+          </label>
+
+          <label class="rp-check-inline" title="Blind GM roll (Secret trait)">
+            <input type="checkbox" class="rp-opt-secret" {{#if this.secret}}checked{{/if}} />
+            <span>Secret</span>
+          </label>
+
+          {{#if ../canRemoveOption}}
+          <button type="button" class="rp-icon-btn is-danger rp-opt-remove" title="Remove option">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+          {{/if}}
+        </div>
+        {{/each}}
+      </div>
+
+      <div class="rp-opt-footer">
+        <button type="button" class="rp-mini-btn" id="rp-add-opt-btn">
+          <i class="fa-solid fa-plus"></i> Add Option
+        </button>
+      </div>
+    </section>
+
+    {{!-- 3. Target Characters & Delivery Options --}}
+    <section class="rp-card">
+      <div class="rp-card-head">
+        <span>Target Characters</span>
+        <div class="rp-head-btns">
+          <button type="button" class="rp-chip" id="rp-sel-party">Party</button>
+          <button type="button" class="rp-chip" id="rp-sel-tokens" title="Use currently selected character tokens on the canvas">Selected Tokens</button>
+          <button type="button" class="rp-chip" id="rp-sel-none">None</button>
+        </div>
+      </div>
+
+      {{#if hasTargets}}
+      <div class="rp-target-grid">
+        {{#each targets}}
+        <label class="rp-target-pill {{#if this.checked}}is-checked{{/if}}">
+          <input type="checkbox" data-rp-target-id="{{this.id}}" {{#if this.checked}}checked{{/if}} />
+          <span>{{this.name}}</span>
+        </label>
+        {{/each}}
+      </div>
+      {{else}}
+      <div class="rp-empty-note">No player characters found. Enable "All PCs" or add characters to your Party.</div>
+      {{/if}}
+
+      <div class="rp-settings-row">
+        <label class="rp-check-inline" title="Display the DC numbers on the players' popup">
+          <input type="checkbox" id="rp-show-dc" {{#if showDc}}checked{{/if}} />
+          <span>Show DCs</span>
+        </label>
+        <label class="rp-check-inline" title="Keep the popup open after a player rolls so they can roll again">
+          <input type="checkbox" id="rp-allow-multi" {{#if allowMultiple}}checked{{/if}} />
+          <span>Allow Multiple</span>
+        </label>
+        <label class="rp-check-inline" title="Automatically whisper a GM-only results summary to chat once all targeted PCs roll">
+          <input type="checkbox" id="rp-auto-summary" {{#if autoSummary}}checked{{/if}} />
+          <span>Auto GM Summary</span>
+        </label>
+        <label class="rp-check-inline rp-push-right" title="Include world PCs outside the active Party">
+          <input type="checkbox" id="rp-show-all-pcs" {{#if showAllPcs}}checked{{/if}} />
+          <span>All PCs</span>
+        </label>
+      </div>
+    </section>
+
+    {{!-- 4. Active Prompt Live Results Tracker (Shown When Live) --}}
+    {{#if activeSession}}
+    <section class="rp-card rp-tracker-card">
+      <div class="rp-card-head">
+        <span>Live Results: {{activeSession.title}} ({{activeSession.rolledCount}}/{{activeSession.totalCount}})</span>
+        <div class="rp-head-btns">
+          <button type="button" class="rp-mini-btn" id="rp-post-summary-btn" title="Whisper summary card to GM in chat">Post GM Summary</button>
+          <button type="button" class="rp-mini-btn is-danger" id="rp-close-session-btn" title="Close popup for all players">Close for Players</button>
+        </div>
+      </div>
+
+      <div class="rp-track-list">
+        {{#each activeSession.rows}}
+        <div class="rp-track-row">
+          <strong class="rp-track-name">{{this.actorName}}</strong>
+          {{#if this.hasResult}}
+          <span class="rp-track-detail">
+            {{this.optionLabel}}{{#if this.secret}} (Secret){{/if}}: <strong>{{this.total}}</strong>{{#if this.hasDc}} vs DC {{this.dc}}{{/if}}
+          </span>
+          {{#if this.degreeLabel}}
+          <span class="rp-deg-badge {{this.degreeCls}}">{{this.degreeLabel}}</span>
+          {{/if}}
+          {{else}}
+          <span class="rp-track-waiting">Waiting…</span>
+          <div class="rp-gm-roll-wrap">
+            <select class="rp-select rp-gm-roll-opt" aria-label="Skill to roll for {{this.actorName}}">
+              {{#each ../activeSession.options}}
+              <option value="{{this.id}}">{{this.label}}{{#if this.dc}} (DC {{this.dc}}){{/if}}</option>
+              {{/each}}
+            </select>
+            <button type="button" class="rp-mini-btn" data-rp-gm-roll="{{this.actorId}}" title="Roll on behalf of {{this.actorName}} (Shift+Click for dialog)">
+              Roll
+            </button>
+            <button type="button" class="rp-icon-btn" data-rp-resend="{{this.actorId}}" title="Resend prompt to {{this.actorName}}">
+              <i class="fa-solid fa-paper-plane"></i>
+            </button>
+          </div>
+          {{/if}}
+        </div>
+        {{/each}}
+      </div>
+    </section>
+    {{/if}}
+
+  </div>
+
+  {{!-- Pinned Bottom Action Bar --}}
+  <footer class="rp-footer">
+    <div class="rp-footer-left">
+      <button type="button" class="rp-mini-btn" id="rp-save-journal-btn" title="Save this challenge to a Journal page (pinnable to maps)">
+        <i class="fa-solid fa-book-open"></i> Save to Journal
+      </button>
+      <button type="button" class="rp-mini-btn is-danger" id="rp-clear-all-btn" title="Reset title, text, and all check options">
+        Clear All
+      </button>
+    </div>
+    <button type="button" class="rp-cta-btn" id="rp-send-btn" {{#unless selectedTargetCount}}disabled{{/unless}}>
+      <i class="fa-solid fa-paper-plane"></i> Send to Players
+    </button>
+  </footer>
+</div>

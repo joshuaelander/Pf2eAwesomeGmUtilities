@@ -26,6 +26,8 @@ import {
   FILE_BROWSER_MACRO_ICON,
   MEDIA_FINDER_MACRO_NAME,
   MEDIA_FINDER_MACRO_ICON,
+  ROLL_PROMPTER_MACRO_NAME,
+  ROLL_PROMPTER_MACRO_ICON,
   STICKY_NOTES_MACRO_NAME,
   STICKY_NOTES_MACRO_ICON,
   QUICK_SHAPES_MACRO_NAME,
@@ -90,6 +92,12 @@ import {
   stopMediaFinderLiveAudio,
   promptClearMediaFinderIndexOnDisable
 } from "./tools/media-finder.js";
+import {
+  ROLL_PROMPTER_ENABLE_SETTING,
+  isRollPrompterEnabled,
+  setRollPrompterEnabled,
+  getRollPrompter
+} from "./tools/roll-prompter.js";
 import {
   stickyNotesManager,
   STICKY_NOTE_SETTING_KEY,
@@ -996,6 +1004,20 @@ function registerSettings() {
     }
   });
 
+  // ---- Roll Prompter ----
+  game.settings.register(MODULE_ID, ROLL_PROMPTER_ENABLE_SETTING, {
+    name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableRollPrompter.Name"),
+    hint: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableRollPrompter.Hint"),
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: (enabled) => {
+      setRollPrompterEnabled(Boolean(enabled));
+      if (game.user?.isGM) ui.controls?.render?.({ reset: true });
+    }
+  });
+
   // ---- Media Finder ----
   game.settings.register(MODULE_ID, MEDIA_FINDER_ENABLE_SETTING, {
     name: game.i18n.localize("PF2E_AWESOME_GM.Settings.EnableMediaFinder.Name"),
@@ -1322,6 +1344,11 @@ function injectSettingsSectionHeaders(html) {
           id: "pf2e-gm-hdr-gmscreen",
           title: "PF2e GM Screen",
           keys: ["enableGmScreen"]
+        },
+        {
+          id: "pf2e-gm-hdr-rollprompter",
+          title: "Roll Prompter",
+          keys: [ROLL_PROMPTER_ENABLE_SETTING]
         },
         {
           id: "pf2e-gm-hdr-soundpad",
@@ -1672,6 +1699,19 @@ function registerKeybindings() {
     restricted: true,
     precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL
   });
+
+  game.keybindings.register(MODULE_ID, "toggleRollPrompter", {
+    name: "Toggle Roll Prompter",
+    hint: "Open or close Roll Prompter.",
+    editable: [],
+    onDown: () => {
+      if (!game.user?.isGM || !isRollPrompterEnabled()) return false;
+      getRollPrompter().toggle();
+      return true;
+    },
+    restricted: true,
+    precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL
+  });
 }
 
 function countVisibleTrackers(isGM) {
@@ -1853,6 +1893,14 @@ const SCENE_CONTROL_TOOLS = {
     button: true,
     onClick: () => getMediaFinder().toggle()
   },
+  rollPrompter: {
+    name: "pf2e-roll-prompter",
+    title: "Roll Prompter",
+    icon: "fa-solid fa-dice-d20",
+    visible: true,
+    button: true,
+    onClick: () => getRollPrompter().toggle()
+  },
   characterChecker: {
     name: "pf2e-character-checker",
     title: "PF2e Character Checker",
@@ -1934,6 +1982,7 @@ function registerSceneControls(controls) {
   const journalEditorEnabled = isGM && isFeatureEnabled("enableJournalEditor");
   const fileBrowserEnabled = isGM && isFeatureEnabled("enableFileBrowser");
   const mediaFinderEnabled = isGM && isMediaFinderEnabled();
+  const rollPrompterEnabled = isGM && isRollPrompterEnabled();
   const stickyNotesEnabled = isGM && isFeatureEnabled("enableStickyNotes");
   const characterCheckerEnabled = isGM && isCharacterCheckerEnabled();
   const quickShapesEnabled = isGM && isQuickShapesEnabled();
@@ -2009,6 +2058,7 @@ function registerSceneControls(controls) {
   const sessionUtilityTools = isGM
     ? [
         ...(gmScreenEnabled ? [T.gmScreen] : []),
+        ...(rollPrompterEnabled ? [T.rollPrompter] : []),
         ...(soundPadEnabled ? [T.soundPad] : []),
         ...(mediaFinderEnabled ? [T.mediaFinder] : []),
         ...(sceneSwitcherEnabled ? [T.sceneSwitcher] : []),
@@ -2148,6 +2198,11 @@ const DESIRED_MACROS = [
     command: `game.pf2eAwesomeGmUtilities.mediaFinder.toggle();`
   },
   {
+    name: ROLL_PROMPTER_MACRO_NAME,
+    icon: ROLL_PROMPTER_MACRO_ICON,
+    command: `game.pf2eAwesomeGmUtilities.rollPrompter.toggle();`
+  },
+  {
     name: STICKY_NOTES_MACRO_NAME,
     icon: STICKY_NOTES_MACRO_ICON,
     command: `game.pf2eAwesomeGmUtilities.stickyNotes.createNote();`
@@ -2233,6 +2288,7 @@ async function syncMacros() {
     [GM_SCREEN_MACRO_NAME]: () => isFeatureEnabled("enableGmScreen"),
     [FILE_BROWSER_MACRO_NAME]: () => isFeatureEnabled("enableFileBrowser"),
     [MEDIA_FINDER_MACRO_NAME]: () => isMediaFinderEnabled(),
+    [ROLL_PROMPTER_MACRO_NAME]: () => isRollPrompterEnabled(),
     [STICKY_NOTES_MACRO_NAME]: () => isFeatureEnabled("enableStickyNotes"),
     [QUICK_SHAPES_MACRO_NAME]: () => isQuickShapesEnabled(),
     [PLAYERS_GUIDE_MACRO_NAME]: () => isPlayersGuideEnabled(),
@@ -2494,6 +2550,7 @@ Hooks.once("ready", async () => {
   // Performance Checker & Module Profiler API + Quick-Reference GM Screen API (Strictly GM-Only)
   performanceMonitor.onReady();
   setMediaFinderEnabled(isMediaFinderEnabled());
+  setRollPrompterEnabled(isRollPrompterEnabled());
   if (game.user.isGM) {
     game.pf2eAwesomeGmUtilities.gmScreen = {
       get app() { return getGmScreen(); },
@@ -2515,6 +2572,15 @@ Hooks.once("ready", async () => {
       open: (opts) => getMediaFinder().open(opts),
       stopLiveAudio: () => stopMediaFinderLiveAudio({ broadcast: true }),
       render: (options = { force: true }) => getMediaFinder().render(options)
+    };
+
+    game.pf2eAwesomeGmUtilities.rollPrompter = {
+      get app() { return getRollPrompter(); },
+      isEnabled: () => isRollPrompterEnabled(),
+      toggle: () => getRollPrompter().toggle(),
+      open: () => getRollPrompter().open(),
+      loadPromptData: (data, opts) => getRollPrompter().loadPromptData(data, opts),
+      render: (options = { force: true }) => getRollPrompter().render(options)
     };
 
     game.pf2eAwesomeGmUtilities.stickyNotes = {

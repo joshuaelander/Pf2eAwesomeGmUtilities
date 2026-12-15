@@ -38,6 +38,9 @@ export const FILE_BROWSER_MACRO_ICON = "icons/svg/chest.svg";
 export const MEDIA_FINDER_MACRO_NAME = "PF2e Media Finder";
 export const MEDIA_FINDER_MACRO_ICON = "icons/svg/eye.svg";
 
+export const ROLL_PROMPTER_MACRO_NAME = "PF2e Roll Prompter";
+export const ROLL_PROMPTER_MACRO_ICON = "icons/svg/d20-highlight.svg";
+
 export const STICKY_NOTES_MACRO_NAME = "PF2e GM Sticky Notes";
 export const STICKY_NOTES_MACRO_ICON = "icons/svg/book.svg";
 

@@ -245,6 +245,10 @@
     "MediaFinder": {
       "Title": "Media Finder"
     },
+    "RollPrompter": {
+      "Title": "Roll Prompter",
+      "PlayerTitle": "Roll Prompt"
+    },
     "StickyNotes": {
       "Title": "GM Sticky Notes",
       "HeaderDragHint": "Drag to move \u00b7 Double-click to collapse",
@@ -354,6 +358,10 @@
       "EnableMediaFinder": {
         "Name": "Enable Media Finder",
         "Hint": "GM cross-module Art & Audio search (including disabled modules), cached locally in your browser."
+      },
+      "EnableRollPrompter": {
+        "Name": "Enable Roll Prompter",
+        "Hint": "Send multi-choice PF2e skill/save/Lore/flat check prompts to players, save challenges to Journals, and pull inline @Check links from AP journals."
       },
       "EnableStickyNotes": {
         "Name": "Enable GM Sticky Note",

@@ -1,0 +1,49 @@
+<div class="rp-player-root">
+  <div class="rp-player-head">
+    <strong>{{title}}</strong>
+    {{#if hasMultipleActors}}
+    <select id="rp-player-actor" class="rp-select rp-player-actor-sel" aria-label="Rolling character">
+      {{#each actors}}
+      <option value="{{this.id}}" {{#if this.selected}}selected{{/if}}>{{this.name}}{{#if this.alreadyRolled}} ✓{{/if}}</option>
+      {{/each}}
+    </select>
+    {{else}}
+    <span class="rp-player-pc-tag">{{activeActorName}}</span>
+    {{/if}}
+  </div>
+
+  {{#if hasDescription}}
+  <div class="rp-player-desc">{{description}}</div>
+  {{/if}}
+
+  <div class="rp-player-options">
+    {{#each options}}
+    <button type="button" class="rp-player-opt-btn" data-rp-opt-id="{{this.id}}" {{#if ../rolling}}disabled{{/if}}>
+      <span class="rp-player-opt-left">
+        <span class="rp-player-opt-label">{{this.label}}</span>
+        {{#if this.untrainedNote}}
+        <span class="rp-player-opt-tag is-untrained">{{this.untrainedNote}}</span>
+        {{/if}}
+        {{#if this.secret}}
+        <span class="rp-player-opt-tag is-secret">Secret</span>
+        {{/if}}
+      </span>
+      <span class="rp-player-opt-right">
+        {{#if this.showDcBadge}}
+        <span class="rp-player-opt-dc">DC {{this.dc}}</span>
+        {{/if}}
+        <span class="rp-player-opt-mod">{{this.modText}}</span>
+      </span>
+    </button>
+    {{/each}}
+  </div>
+
+  <div class="rp-player-foot">
+    <span>Click to roll · Shift+Click for modifier dialog</span>
+    {{#if activeActorRolled}}
+      {{#if allowMultiple}}
+      <span class="rp-rolled-pill">Rolled</span>
+      {{/if}}
+    {{/if}}
+  </div>
+</div>
