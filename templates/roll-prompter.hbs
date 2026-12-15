@@ -159,7 +159,7 @@
               <option value="{{this.id}}">{{this.label}}{{#if this.dc}} (DC {{this.dc}}){{/if}}</option>
               {{/each}}
             </select>
-            <button type="button" class="rp-mini-btn" data-rp-gm-roll="{{this.actorId}}" title="Roll on behalf of {{this.actorName}} (Shift+Click for dialog)">
+            <button type="button" class="rp-mini-btn" data-rp-gm-roll="{{this.actorId}}" title="Roll on behalf of {{this.actorName}}">
               Roll
             </button>
             <button type="button" class="rp-icon-btn" data-rp-resend="{{this.actorId}}" title="Resend prompt to {{this.actorName}}">
@@ -181,7 +181,7 @@
       <button type="button" class="rp-mini-btn" id="rp-save-journal-btn" title="Save this challenge to a Journal page (pinnable to maps)">
         <i class="fa-solid fa-book-open"></i> Save to Journal
       </button>
-      <button type="button" class="rp-mini-btn is-danger" id="rp-clear-all-btn" title="Reset title, text, and all check options">
+      <button type="button" class="rp-mini-btn is-danger" id="rp-clear-all-btn" title="Reset form and close active prompt for players">
         Clear All
       </button>
     </div>

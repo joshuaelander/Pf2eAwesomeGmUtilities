@@ -38,12 +38,11 @@
     {{/each}}
   </div>
 
-  <div class="rp-player-foot">
-    <span>Click to roll · Shift+Click for modifier dialog</span>
-    {{#if activeActorRolled}}
-      {{#if allowMultiple}}
+  {{#if activeActorRolled}}
+    {{#if allowMultiple}}
+    <div class="rp-player-foot">
       <span class="rp-rolled-pill">Rolled</span>
-      {{/if}}
+    </div>
     {{/if}}
-  </div>
+  {{/if}}
 </div>

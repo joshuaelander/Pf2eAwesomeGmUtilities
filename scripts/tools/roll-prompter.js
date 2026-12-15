@@ -298,7 +298,7 @@ function findMatchingLoreStatistic(actor, opt) {
   return null;
 }
 
-async function executePf2eOptionRoll(actor, opt, { showDc = false, event = null, skipDialog = null } = {}) {
+async function executePf2eOptionRoll(actor, opt, { showDc = false, event = null } = {}) {
   if (!actor || !opt) return null;
 
   const rollMode = opt.secret
@@ -313,9 +313,6 @@ async function executePf2eOptionRoll(actor, opt, { showDc = false, event = null,
     traits,
     rollMode
   };
-  if (typeof skipDialog === "boolean") {
-    baseArgs.skipDialog = skipDialog;
-  }
 
   let roll = null;
 
@@ -342,8 +339,7 @@ async function executePf2eOptionRoll(actor, opt, { showDc = false, event = null,
           type: "skill-check",
           dc: dcObj,
           traits,
-          rollMode,
-          ...(typeof skipDialog === "boolean" ? { skipDialog } : {})
+          rollMode
         }, event || null);
       } else {
         const intMod = Number(actor.abilities?.int?.mod ?? actor.system?.abilities?.int?.mod ?? 0);
@@ -364,8 +360,7 @@ async function executePf2eOptionRoll(actor, opt, { showDc = false, event = null,
           type: "flat-check",
           dc: dcObj,
           traits,
-          rollMode,
-          ...(typeof skipDialog === "boolean" ? { skipDialog } : {})
+          rollMode
         }, event || null);
       } else {
         roll = await new Roll("1d20").evaluate();
@@ -545,12 +540,9 @@ class PlayerRollPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
         this._rolling = true;
         try {
-          // Clicking rolls immediately unless holding Shift (which opens PF2e's modifier dialog)
-          const skipDialog = !ev.shiftKey;
           const outcome = await executePf2eOptionRoll(actor, opt, {
             showDc: Boolean(this._prompt.showDc),
-            event: ev,
-            skipDialog
+            event: ev
           });
           if (!outcome) return; // Canceled in dialog
 
@@ -835,8 +827,7 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const outcome = await executePf2eOptionRoll(actor, opt, {
       showDc: this._activeSession.showDc,
-      event,
-      skipDialog: !event?.shiftKey
+      event
     });
     if (!outcome) return;
 
@@ -1201,6 +1192,13 @@ export class RollPrompterApp extends HandlebarsApplicationMixin(ApplicationV2) {
     });
 
     root.querySelector("#rp-clear-all-btn")?.addEventListener("click", () => {
+      if (this._activeSession) {
+        game.socket?.emit(SOCKET_EVENT, {
+          type: "rollPrompterClose",
+          promptId: this._activeSession.promptId
+        });
+        this._activeSession = null;
+      }
       const { dc } = getPartyLevelAndDc();
       this._title = "";
       this._description = "";
