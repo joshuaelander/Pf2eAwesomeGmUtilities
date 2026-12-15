@@ -1359,10 +1359,15 @@ function registerSettings() {
   });
 }
 
+let settingsStateInitialized = false;
+const settingsExpandedSections = new Set();
+const settingsCollapsedGroups = new Set();
+
 /**
- * Injects clean plain-text top-level category banners (Session GM Utilities,
- * Planning GM Utilities, QoL Improvements, Macros & General) and utility
- * sub-headers into the module's Configure Settings tab (zero icons).
+ * Enhances the module's native Configure Settings tab with collapsible category
+ * banners (Session GM Utilities, Planning GM Utilities, QoL Improvements,
+ * Macros & General) and compact collapsible utility rows with inline Enable
+ * checkboxes. Auto-expands matching sections when using Foundry's Settings search.
  * @param {HTMLElement|jQuery} html
  */
 function injectSettingsSectionHeaders(html) {
@@ -1370,6 +1375,10 @@ function injectSettingsSectionHeaders(html) {
   if (!root) return;
 
   const isGM = Boolean(game.user?.isGM);
+  if (!settingsStateInitialized) {
+    settingsStateInitialized = true;
+    if (isGM) settingsCollapsedGroups.add("pf2e-gm-grp-qol");
+  }
 
   const groups = [
     {
@@ -1526,60 +1535,334 @@ function injectSettingsSectionHeaders(html) {
     }
   ];
 
-  const findFirstSettingRow = (keys) => {
-    for (const key of keys) {
-      const target = root.querySelector(`[name="${MODULE_ID}.${key}"]`)
-        || root.querySelector(`[data-setting-id="${MODULE_ID}.${key}"]`);
-      if (target) {
-        const row = target.closest(".form-group") || target;
-        if (row) return row;
-      }
-    }
-    return null;
+  const findSettingRow = (key) => {
+    const target = root.querySelector(`[name="${MODULE_ID}.${key}"]`)
+      || root.querySelector(`[data-setting-id="${MODULE_ID}.${key}"]`);
+    if (!target) return null;
+    return target.closest(".form-group") || target;
   };
 
+  // Prevent double-binding if renderSettingsConfig fires on the same DOM container
+  if (root.dataset?.pf2eGmSettingsEnhanced === "1") return;
+
+  const builtGroups = [];
   let injectedGroupCount = 0;
 
   for (const grp of groups) {
+    const groupEntry = {
+      id: grp.id,
+      title: grp.title,
+      banner: null,
+      chevronEl: null,
+      countEl: null,
+      toggleCheckboxes: [],
+      allRows: [],
+      sections: [],
+      flatRows: []
+    };
+
     let groupAnchor = null;
 
     if (Array.isArray(grp.sections)) {
       for (const sec of grp.sections) {
-        const existingHdr = root.querySelector(`#${sec.id}`);
-        if (existingHdr) {
-          if (!groupAnchor) groupAnchor = existingHdr;
-          continue;
+        const keyRows = [];
+        for (const k of sec.keys) {
+          const row = findSettingRow(k);
+          if (row) keyRows.push({ key: k, row });
         }
-        const firstRow = findFirstSettingRow(sec.keys);
-        if (!firstRow) continue;
+        if (keyRows.length === 0) continue;
 
-        const subHeader = document.createElement("h4");
-        subHeader.id = sec.id;
-        subHeader.className = "pf2e-gm-settings-header";
-        subHeader.textContent = sec.title;
-        firstRow.before(subHeader);
+        const first = keyRows[0];
+        const firstCheckbox = first.row.querySelector('input[type="checkbox"]');
+        const isEnableHeaderRow = first.key === sec.keys[0] && Boolean(firstCheckbox);
 
-        if (!groupAnchor) groupAnchor = subHeader;
+        if (isEnableHeaderRow) {
+          const enableRow = first.row;
+          const childRows = keyRows.slice(1).map((kr) => kr.row);
+          const hasChildren = childRows.length > 0;
+
+          enableRow.classList.add("pf2e-gm-util-row");
+          if (hasChildren) enableRow.classList.add("has-children");
+
+          const hintEl = enableRow.querySelector("p.hint, .hint, .notes");
+          if (hintEl) {
+            const hintText = hintEl.textContent?.trim() || "";
+            if (hintText) enableRow.title = hintText;
+            hintEl.classList.add("pf2e-gm-sr-hint");
+          }
+
+          const labelEl = enableRow.querySelector("label");
+          let chevEl = null;
+          if (labelEl) {
+            if (hasChildren) labelEl.removeAttribute("for");
+            labelEl.textContent = "";
+
+            chevEl = document.createElement("span");
+            chevEl.className = hasChildren ? "pf2e-gm-chevron" : "pf2e-gm-chevron is-spacer";
+            chevEl.setAttribute("aria-hidden", "true");
+            chevEl.textContent = "▸";
+            labelEl.appendChild(chevEl);
+
+            const titleSpan = document.createElement("span");
+            titleSpan.className = "pf2e-gm-util-title";
+            titleSpan.textContent = sec.title;
+            labelEl.appendChild(titleSpan);
+
+            if (hasChildren) {
+              const countSpan = document.createElement("span");
+              countSpan.className = "pf2e-gm-subcount";
+              countSpan.textContent = `(${childRows.length} ${childRows.length === 1 ? "setting" : "settings"})`;
+              labelEl.appendChild(countSpan);
+            }
+          }
+
+          for (const cRow of childRows) {
+            cRow.classList.add("pf2e-gm-child-row");
+          }
+
+          const syncCheckedState = () => {
+            enableRow.classList.toggle("is-unchecked", !firstCheckbox.checked);
+          };
+          syncCheckedState();
+
+          groupEntry.toggleCheckboxes.push(firstCheckbox);
+          groupEntry.allRows.push(enableRow, ...childRows);
+          groupEntry.sections.push({
+            id: sec.id,
+            headerEl: enableRow,
+            fallbackHeader: null,
+            chevronEl: chevEl,
+            childRows,
+            hasChildren,
+            syncCheckedState
+          });
+
+          if (!groupAnchor) groupAnchor = enableRow;
+        } else {
+          // Non-GM player view where the enable checkbox is hidden (e.g. Character Checker client settings)
+          const childRows = keyRows.map((kr) => kr.row);
+          const subHeader = document.createElement("h4");
+          subHeader.id = sec.id;
+          subHeader.className = "pf2e-gm-settings-header";
+
+          const chevEl = document.createElement("span");
+          chevEl.className = "pf2e-gm-chevron";
+          chevEl.setAttribute("aria-hidden", "true");
+          chevEl.textContent = "▾";
+          subHeader.appendChild(chevEl);
+
+          const titleSpan = document.createElement("span");
+          titleSpan.textContent = sec.title;
+          subHeader.appendChild(titleSpan);
+
+          childRows[0].before(subHeader);
+          for (const cRow of childRows) {
+            cRow.classList.add("pf2e-gm-child-row");
+          }
+
+          groupEntry.allRows.push(...childRows);
+          groupEntry.sections.push({
+            id: sec.id,
+            headerEl: null,
+            fallbackHeader: subHeader,
+            chevronEl: chevEl,
+            childRows,
+            hasChildren: true,
+            defaultExpanded: !isGM
+          });
+
+          if (!groupAnchor) groupAnchor = subHeader;
+        }
       }
     } else if (Array.isArray(grp.keys)) {
-      groupAnchor = findFirstSettingRow(grp.keys);
+      for (const k of grp.keys) {
+        const row = findSettingRow(k);
+        if (!row) continue;
+        row.classList.add("pf2e-gm-qol-row");
+        const cb = row.querySelector('input[type="checkbox"]');
+        if (cb) groupEntry.toggleCheckboxes.push(cb);
+        groupEntry.flatRows.push(row);
+        groupEntry.allRows.push(row);
+        if (!groupAnchor) groupAnchor = row;
+      }
     }
 
     if (!groupAnchor) continue;
-    if (root.querySelector(`#${grp.id}`)) {
-      injectedGroupCount++;
-      continue;
-    }
 
     const banner = document.createElement("h3");
     banner.id = grp.id;
     banner.className = injectedGroupCount === 0
       ? "pf2e-gm-settings-group pf2e-gm-settings-group-first"
       : "pf2e-gm-settings-group";
-    banner.textContent = grp.title;
+
+    const grpChev = document.createElement("span");
+    grpChev.className = "pf2e-gm-group-chevron";
+    grpChev.setAttribute("aria-hidden", "true");
+    grpChev.textContent = "▾";
+    banner.appendChild(grpChev);
+
+    const grpTitle = document.createElement("span");
+    grpTitle.className = "pf2e-gm-group-title";
+    grpTitle.textContent = grp.title;
+    banner.appendChild(grpTitle);
+
+    let grpCount = null;
+    if (groupEntry.toggleCheckboxes.length > 0) {
+      grpCount = document.createElement("span");
+      grpCount.className = "pf2e-gm-group-count";
+      banner.appendChild(grpCount);
+    }
+
     groupAnchor.before(banner);
+    groupEntry.banner = banner;
+    groupEntry.chevronEl = grpChev;
+    groupEntry.countEl = grpCount;
+    builtGroups.push(groupEntry);
     injectedGroupCount++;
   }
+
+  if (builtGroups.length === 0) return;
+  if (root.dataset) root.dataset.pf2eGmSettingsEnhanced = "1";
+  const categoryContainer = builtGroups[0]?.banner?.parentElement;
+  if (categoryContainer) categoryContainer.classList.add("pf2e-gm-settings-category");
+
+  const updateGroupCount = (g) => {
+    if (!g.countEl) return;
+    const enabled = g.toggleCheckboxes.filter((cb) => cb.checked).length;
+    g.countEl.textContent = `${enabled}/${g.toggleCheckboxes.length}`;
+  };
+
+  const isRowVisibleByFoundry = (row) => {
+    if (!row) return false;
+    if (row.hidden) return false;
+    if (row.style.display === "none") return false;
+    if (row.classList.contains("hidden")) return false;
+    return true;
+  };
+
+  const appContainer = root.closest?.(".application, .window-app") || root;
+  const searchInput = appContainer.querySelector('input[type="search"], input[name="filter"], search input');
+  let searchBannerTimer = null;
+
+  const syncSearchBanners = () => {
+    if (!searchInput?.value?.trim()) return;
+    for (const g of builtGroups) {
+      for (const sec of g.sections) {
+        if (sec.fallbackHeader) {
+          const anyChildVis = sec.childRows.some(isRowVisibleByFoundry);
+          sec.fallbackHeader.classList.toggle("pf2e-gm-search-hidden", !anyChildVis);
+        }
+      }
+      const anyGroupVis = g.allRows.some(isRowVisibleByFoundry);
+      g.banner.classList.toggle("pf2e-gm-search-hidden", !anyGroupVis);
+    }
+  };
+
+  const syncAllVisibility = () => {
+    const searching = Boolean(searchInput?.value?.trim());
+    clearTimeout(searchBannerTimer);
+
+    for (const g of builtGroups) {
+      updateGroupCount(g);
+
+      if (searching) {
+        // Temporarily uncollapse everything so Foundry's native search filter decides visibility
+        for (const row of g.allRows) row.classList.remove("pf2e-gm-collapsed");
+        for (const sec of g.sections) {
+          if (sec.fallbackHeader) sec.fallbackHeader.classList.remove("pf2e-gm-collapsed");
+        }
+        continue;
+      }
+
+      g.banner.classList.remove("pf2e-gm-search-hidden");
+      const groupCollapsed = settingsCollapsedGroups.has(g.id);
+      if (g.chevronEl) g.chevronEl.textContent = groupCollapsed ? "▸" : "▾";
+
+      if (g.sections.length > 0) {
+        for (const sec of g.sections) {
+          if (sec.headerEl) {
+            sec.headerEl.classList.toggle("pf2e-gm-collapsed", groupCollapsed);
+            const expanded = sec.hasChildren && settingsExpandedSections.has(sec.id);
+            sec.headerEl.classList.toggle("is-expanded", !groupCollapsed && expanded);
+            if (sec.chevronEl && sec.hasChildren) {
+              sec.chevronEl.textContent = expanded ? "▾" : "▸";
+            }
+            for (const cRow of sec.childRows) {
+              cRow.classList.toggle("pf2e-gm-collapsed", groupCollapsed || !expanded);
+            }
+          } else if (sec.fallbackHeader) {
+            sec.fallbackHeader.classList.remove("pf2e-gm-search-hidden");
+            sec.fallbackHeader.classList.toggle("pf2e-gm-collapsed", groupCollapsed);
+            const expanded = sec.defaultExpanded
+              ? !settingsCollapsedGroups.has(sec.id)
+              : settingsExpandedSections.has(sec.id);
+            if (sec.chevronEl) sec.chevronEl.textContent = expanded ? "▾" : "▸";
+            for (const cRow of sec.childRows) {
+              cRow.classList.toggle("pf2e-gm-collapsed", groupCollapsed || !expanded);
+            }
+          }
+        }
+      } else {
+        for (const row of g.flatRows) {
+          row.classList.toggle("pf2e-gm-collapsed", groupCollapsed);
+        }
+      }
+    }
+
+    if (searching) {
+      requestAnimationFrame(syncSearchBanners);
+      searchBannerTimer = setTimeout(syncSearchBanners, 220);
+    }
+  };
+
+  // Wire click & checkbox listeners
+  for (const g of builtGroups) {
+    g.banner.addEventListener("click", () => {
+      if (searchInput?.value?.trim()) return;
+      if (settingsCollapsedGroups.has(g.id)) settingsCollapsedGroups.delete(g.id);
+      else settingsCollapsedGroups.add(g.id);
+      syncAllVisibility();
+    });
+
+    for (const cb of g.toggleCheckboxes) {
+      cb.addEventListener("change", () => {
+        for (const sec of g.sections) sec.syncCheckedState?.();
+        updateGroupCount(g);
+      });
+    }
+
+    for (const sec of g.sections) {
+      if (sec.headerEl && sec.hasChildren) {
+        sec.headerEl.addEventListener("click", (ev) => {
+          if (searchInput?.value?.trim()) return;
+          if (ev.target?.closest?.(".form-fields, input, select, button, a")) return;
+          if (settingsExpandedSections.has(sec.id)) settingsExpandedSections.delete(sec.id);
+          else settingsExpandedSections.add(sec.id);
+          syncAllVisibility();
+        });
+      } else if (sec.fallbackHeader) {
+        sec.fallbackHeader.addEventListener("click", () => {
+          if (searchInput?.value?.trim()) return;
+          if (sec.defaultExpanded) {
+            if (settingsCollapsedGroups.has(sec.id)) settingsCollapsedGroups.delete(sec.id);
+            else settingsCollapsedGroups.add(sec.id);
+          } else {
+            if (settingsExpandedSections.has(sec.id)) settingsExpandedSections.delete(sec.id);
+            else settingsExpandedSections.add(sec.id);
+          }
+          syncAllVisibility();
+        });
+      }
+    }
+  }
+
+  if (searchInput && !searchInput.dataset?.pf2eGmBound) {
+    searchInput.dataset.pf2eGmBound = "1";
+    searchInput.addEventListener("input", () => syncAllVisibility());
+    searchInput.addEventListener("search", () => syncAllVisibility());
+  }
+
+  syncAllVisibility();
 }
 
 /* ------------------------------------------------------------------------- */
@@ -1768,6 +2051,10 @@ function syncWidgetApp() {
     return;
   }
   const isGM = Boolean(game.user?.isGM);
+  if (!settingsStateInitialized) {
+    settingsStateInitialized = true;
+    if (isGM) settingsCollapsedGroups.add("pf2e-gm-grp-qol");
+  }
   const visibleCount = countVisibleTrackers(isGM);
 
   const widget = getResourceWidget();
@@ -1965,6 +2252,10 @@ const SCENE_CONTROL_TOOLS = {
 
 function registerSceneControls(controls) {
   const isGM = Boolean(game.user?.isGM);
+  if (!settingsStateInitialized) {
+    settingsStateInitialized = true;
+    if (isGM) settingsCollapsedGroups.add("pf2e-gm-grp-qol");
+  }
 
   // Support Array (v12 and earlier), Map/Collection, or Record/Object (v13/v14)
   const findControl = (name) => {
