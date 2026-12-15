@@ -496,6 +496,7 @@ class PlayerRollPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this._actors = ownedActors;
     this._selectedActorId = ownedActors[0]?.id || "";
     this._rolledActorIds = new Set();
+    this._rollCounts = new Map();
     this._rolling = false;
   }
 
@@ -558,6 +559,8 @@ class PlayerRollPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
       alreadyRolled: this._rolledActorIds.has(a.id)
     }));
 
+    const activeRollCount = actor ? (this._rollCounts.get(actor.id) || 0) : 0;
+
     return {
       title: this._prompt.title || "Skill Check Prompt",
       description: this._prompt.description || "",
@@ -565,7 +568,8 @@ class PlayerRollPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
       actors,
       hasMultipleActors: actors.length > 1,
       activeActorName: actor?.name || "",
-      activeActorRolled: actor ? this._rolledActorIds.has(actor.id) : false,
+      activeActorRolled: activeRollCount > 0,
+      rolledBadgeLabel: activeRollCount > 1 ? `Rolled (${activeRollCount})` : "Rolled",
       allowMultiple: Boolean(this._prompt.allowMultiple),
       options,
       rolling: this._rolling
@@ -604,6 +608,8 @@ class PlayerRollPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
         }
 
         this._rolling = true;
+        let shouldRerender = false;
+        let shouldClose = false;
         try {
           const outcome = await executePf2eOptionRoll(actor, rollOpt, {
             showDc: Boolean(this._prompt.showDc),
@@ -612,6 +618,7 @@ class PlayerRollPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
           if (!outcome) return; // Canceled in dialog
 
           this._rolledActorIds.add(actor.id);
+          this._rollCounts.set(actor.id, (this._rollCounts.get(actor.id) || 0) + 1);
 
           // Report outcome back to GM via module socket
           game.socket?.emit(SOCKET_EVENT, {
@@ -632,15 +639,21 @@ class PlayerRollPromptApp extends HandlebarsApplicationMixin(ApplicationV2) {
             const nextUnrolled = this._actors.find((a) => !this._rolledActorIds.has(a.id));
             if (nextUnrolled) {
               this._selectedActorId = nextUnrolled.id;
-              this.render({ force: false });
+              shouldRerender = true;
             } else {
-              await this.close();
+              shouldClose = true;
             }
           } else {
-            this.render({ force: false });
+            shouldRerender = true;
           }
         } finally {
           this._rolling = false;
+        }
+
+        if (shouldClose) {
+          await this.close();
+        } else if (shouldRerender) {
+          await this.render({ force: false });
         }
       });
     }
