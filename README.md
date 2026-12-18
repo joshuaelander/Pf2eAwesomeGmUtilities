@@ -51,3 +51,4 @@ See [WIKI.md](WIKI.md) for usage guides, tips, and settings.
 - **System:** Pathfinder 2e (PF2e)
 - **Author:** Aeneas (Joshua Elander)
 - **Patreon:** https://patreon.com/AeneasPF2e
+- **Ko-fi:** https://ko-fi.com/aeneas_
